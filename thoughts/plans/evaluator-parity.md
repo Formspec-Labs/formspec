@@ -6,7 +6,7 @@
 
 **Evidence base.** formspec HEAD `3f6890ef`, clean; no file under `crates/formspec-eval`, `crates/formspec-core`, `crates/formspec-wasm` or `packages/formspec-engine` changed since d126379b, and the engine dist was built from d126379b. Probes import that dist; "batch" is WASM `evaluateDefinition`, a pass-through to `formspec_eval::evaluate` (`crates/formspec-wasm/src/evaluate.rs:39-77`). Probe scripts lived in an ephemeral scratchpad; every finding below quotes its observed result so it stands without them.
 
-**What changed from revision 1.** A second row-scope engine (`HostFelContext`) and a fourth alias binder (`variables.rs`) are in scope (N8, N9). A default-configuration parity hole (N10/Q6) is in scope. Creation has two explicit entry points (new vs resume) and is fenced behind a cargo feature. The guard asserts the filed-record verdict, a no-invention property, a per-leg ledger, re-derived `expected`, and runs once through the server adapter. `$R.x` without a subscript is a definition error (Q3). Q4 and Q5 are separate tickets. Big-O names the row-site aggregate case and its benchmark.
+**What changed from revision 1.** A second row-scope engine (`HostFelContext`) and a fourth alias binder (`variables.rs`) are in scope (N8, N9). A default-configuration parity hole (N10/Q6) is in scope. Creation has two explicit entry points (new vs resume) and is fenced behind a cargo feature. The guard checks the filed-record verdict, the no-invention rule, and re-derived `expected` values. The server adapter has its own pass through the submit cases. `$R.x` without a subscript is a definition error (Q3). Q4 and Q5 are separate tickets. Big-O names the row-site aggregate case and its benchmark.
 
 ---
 
@@ -129,13 +129,22 @@ Calculate visibility. Build row objects once per phase. A calculate write dirtie
 
 FormEngine calls Rust's `evaluate_filed` for the `on-submit` profile. It feeds each pass's output data back into submit evaluation with one clock until a pass produces the same data. A filing uses that pass's data and findings. The server reruns ordinary submit evaluation once on the filed Response and refuses changed answers or row counts. Omitted empty declared repeats compare equal to `[]` (fs-c1i2). Live reports keep `excludedValue` semantics. A draft snapshot that requests a submit report still uses its own Response profile for draft data.
 
-### 2.7 Parity guard (shared suite; ledger mandatory)
+### 2.7 Parity guard (shared suite)
 
 One corpus, `tests/conformance/suite/*.json` against `schemas/conformance-suite.schema.json`. Schema additions (S12): `origin: "new" | "saved"` (new = creation over the payload as host prefill; saved = resume, no creation); optional `operations` (`setValue` / `addRow` / `removeRow`); FEL_EVALUATION gains optional `definitionPath`, `inputData`, `origin` and `site` for site-scoped ("when-style") expressions; ENGINE_PROCESSING `expected` may carry `undeclaredDataPaths`. Description corrected (runners are TS FormEngine + WASM and native Rust; Python is a pass-through).
 
-**Scope of a leg.** Until ADRs 0172/0173 land, every leg compares Response `data` and the validation report only. Once they land, each leg passes the whole Response to `evaluate` and `assemble_candidate` and projects the whole Response (data, `resolvedInstances`, `explanations`), so the guard covers what the server re-runs at Sign and Submit.
+**Scope of a leg.** Processing legs compare Response data and the validation
+report. Cases with `expectedCandidate` also compare the complete assembled
+Response, including the subject, resolved Response instances, and explanations.
 
-**Options.** The session legs (`P`, `F`) load the case's registries, as the browser does. The server legs (`S`, its fixpoint, `FR`) use exactly what every server recheck builds today: the trigger and the clock (fs-20e3 adds the pinned registries). No-invention exempts a calculated value only in rows the input already has, and under a non-relevant node only null or removal.
+**Options.** The session loads the case's registry documents, subject, resolved
+instances, explanations, and option lists. The recheck legs use fixture
+deliveries, stored subject keys, stamped explanations, pinned registry
+documents, and trusted option lists to model the server's inputs. These
+fixtures exercise evaluation and candidate assembly. The server's own tests
+exercise retrieval and admission of those inputs. No-invention exempts a
+calculated value only in rows the input already has, and under a non-relevant
+node only null or removal.
 
 **Legs** for every processing case:
 - `P` = `evaluate(def, origin == new ? create(payload) : payload)` in the case's mode — in-session evaluation.
@@ -152,9 +161,21 @@ For submit cases with `operations`, both runners start `S` from `expected.data`.
 
 **Coverage rules.** The Rust runner discovers every case of every kind (no allowlist); FEL_EVALUATION cases run as a calculate (no `site`) or through the site-scope module (`site`); every ITEM_TEXT case. The TS runner passes the authored Definition (delete `normalizeDefinitionForEngine`). Every existing case's `expected` is re-derived from Core with the section cited in the case, not from an engine run (today's `expected.data` came from FormEngine, `shared_suite.rs:129-135`).
 
-**Ledger** `tests/conformance/parity-ledger.json`: `{ "entries": { "<case id>": { "ts" | "rust": { "<leg>": { "ticket": "fs-…", "why": "…", "problems": ["…"] } } } } }`; a listed leg must fail with exactly its recorded problem lines, so any new difference fails CI with legs `P`, `S`, `F`, `F_submit`, `FR`, `noInvention`, `text`, `value`. The ticket is the one whose landing turns the leg green under the order in §8; `why` names every cause. Results are compared to `expected` on the fields each expected result lists (processor-generated messages and `$formspec*` envelope markers are left out of `expected`); leg-to-leg comparisons use full results and data. A listed leg must fail; a listed leg that passes fails the build; an unlisted leg must pass. Each fix deletes its entries; the epic closes when the file is deleted. Prior art: ODK Web Forms' `it.fails` on its ported Scenario suite.
+**Passing criteria.** Every applicable leg must pass. The suite no longer uses
+`tests/conformance/parity-ledger.json` or its known-failure allowlist gate. The
+shared runners compare the fields listed in each authored `expected` result.
+Comparisons between legs use full results and data.
 
-**Server path, once.** After fs-i731, a formspec-server test rechecks each submit-mode case's settled `S.data` through `FormspecEvalAdapter` with JSON text (`composition.rs:2041`). One end-to-end seed flow (new Response with instances → browser files → server rechecks) runs on the real path.
+**Server verification for Stage 2.** Use
+`formspec-server/crates/formspec-server/src/evaluator_parity_tests.rs` to verify
+the submit cases through `FormspecEvalAdapter`. Feed `resolvedInstances.*.value`
+alongside named instance inputs, pass the exact stored subject and case clock,
+and forward the saved explanation array as JSON. Compare the report with the
+authored fixture for every submit case, then use the typed deliveries and
+`verify_hidden_answers_and_candidate` to check completed candidates. Keep
+the separate service tests for trusted response-instance selection and saved
+explanation stamps. Keep the server
+`assert!(!formspec_eval::CREATION_COMPILED)` assertion.
 
 **What the guard cannot see:** a rule both runtimes and the case author get wrong together (mitigation: each `expected` cites its Core section; review checks the citation); renderer-only behaviour (webcomponent/react tests); a live operation outside `operations`.
 
@@ -180,7 +201,7 @@ In the after-benchmark report, measure alias binding and textual rewrite cost se
 |---|---|---|
 | One engine, all preprocessing inside it (Orbeon compiles once and runs the same runtime on JVM and JS; CommCare Formplayer; SurveyJS `survey-core` in Node) | Adopt | The defects are host-side rewrites around an engine that already exists once. |
 | Data-only shared corpus (JSON-Schema-Test-Suite, CEL conformance data) | Adopt (already the suite) | ODK ported JavaRosa tests as code and they drifted. |
-| ODK `it.fails` known-failure markers | Adopt, tests only | The strict ledger. |
+| ODK `it.fails` known-failure markers | Retired | The temporary parity ledger tracked differences during remediation. Every applicable leg now has to pass. |
 | Native Rust as reference | Conformance oracle | The server is the authority. |
 | Generated forms/responses, native vs WASM (Csmith-style, proptest) | Tests only, later | After the guard is green. |
 | XForms §7.2 row context | Adopt for R1, R3, R5, R7 | Core §3.2.2 "mirrors XForms scoping". |
@@ -220,7 +241,7 @@ Spec text (canonical `specs/core/spec.md` + hand-maintained `spec.llm.md` in the
 
 ## 4. Files to change (by ticket)
 
-- **fs-qg98 guard:** `packages/formspec-engine/tests/shared-suite.test.mjs`; `crates/formspec-eval/tests/integration/shared_suite.rs`; `schemas/conformance-suite.schema.json`; `tests/conformance/schemas/test_conformance_suite_schema.py`; `tests/conformance/parity-ledger.json` (new); suite cases and fixtures; re-derived `expected` of every existing case.
+- **fs-qg98 guard:** `packages/formspec-engine/tests/shared-suite.test.mjs`; `crates/formspec-eval/tests/integration/shared_suite.rs`; `schemas/conformance-suite.schema.json`; `tests/conformance/schemas/test_conformance_suite_schema.py`; suite cases and fixtures; re-derived `expected` of every existing case.
 - **fs-6q36 Definition:** `crates/formspec-eval/src/{pipeline.rs, rebuild/item_tree.rs, types/item_tree.rs, recalculate/bind_pass.rs}`; `packages/formspec-engine/src/engine/{FormEngine.ts, reactive-patches.ts}`.
 - **fs-rxih scope:** `crates/formspec-eval/src/scope.rs` (new), `host_context.rs`, `recalculate/{mod,walk,bind_pass,calculate_pass,repeats,text_pass,variables}.rs`, `revalidate/{mod,env,items,shapes,expr}.rs`, `rebuild/{wildcard,repeat_expand,nested_data}.rs`, `types/paths.rs`, `interpolation.rs`; `crates/formspec-wasm/src/{fel.rs, fel_context.rs}`; `crates/formspec-py/src/fel.rs`, `src/formspec/_rust.py`; `packages/formspec-engine/src/engine/{wasm-fel.ts, FormEngine.ts, fel-context.ts}`, `src/wasm-bridge-runtime.ts`; `crates/formspec-eval/tests/integration/repeat_scaling.rs`; shared resolver in formspec-core consumed by formspec-lint E304 and evaluator Rebuild; Core S5-S8.
 - **fs-i731 creation:** `crates/formspec-eval/src/create.rs` (new), `Cargo.toml` (feature), `pipeline.rs`, `runtime_seed.rs`, `rebuild/initial_values.rs`, `rebuild/repeat_expand.rs`, `eval_options.rs`, `eval_json.rs`, `types/evaluation.rs`, `lib.rs`; `crates/formspec-wasm/{Cargo.toml, src/evaluate.rs, src/wasm_tests.rs}`; `packages/formspec-engine/src/engine/{FormEngine.ts, helpers.ts, instance-seeding.ts, reactive-patches.ts, wasm-fel.ts}`, `src/wasm-bridge-runtime.ts`, README; formspec-web respondent call sites; formspec-server adapter test; `CREATION_COMPILED` compile-time assertions in formspec-server, wos-server and `wos-formspec-binding`; Core S1-S2; `.changeset/`.
@@ -263,7 +284,12 @@ Each case cites its Core section. Origin `saved` unless noted. "Leg" = which inv
 | `undeclared-keys-kept-in-place` | `{a:'x', bogus:'kept', rows:[{a2:'r', legacy:'old'}]}` | valid; data identical to input; `undeclaredDataPaths` `['bogus','rows[0].legacy']` | S3 | fs-8xnt |
 | `non-canonical-decimal-string` (submit) | `d` decimal; `t = $d + 1`; `{d:'12.5'}` | invalid; `d` TYPE_MISMATCH; data `{d:'12.5', t:null}` | §2.1.3 types, Q2 | fs-8xnt |
 
-**Implemented (fs-qg98):** after review fixes the ledger lists 81 TypeScript legs and 46 native legs across 42 cases, each with its exact problem lines; details in the fs-qg98 notes. Existing cases already RED under the guard: `all-codes-validation` (`F_submit`/`FR`: browser files `[{},{}]` for `[]`); `bind-merge-document-order`, `clinical-intake-submit-valid`, `grant-application-submit-valid`, `grant-report-short-submit-valid` (`F` data: `''`/`null` for untouched fields; fs-i731); `invoice-single-submit-valid` (`F` data: `"150.00"` filed as `"150"`; fs-8xnt). Re-derived `expected` may turn further legs RED; fs-qg98 ledgers each one it finds.
+**Implementation history (fs-qg98).** After review, the temporary ledger recorded
+81 TypeScript legs and 46 native legs across 42 cases. The first failures covered
+empty groups in `all-codes-validation`, untouched values in four existing cases
+(fs-i731), and decimal scale in `invoice-single-submit-valid` (fs-8xnt). The
+fs-qg98 notes record the original failures. The current guard requires every
+applicable leg to pass (§2.7).
 
 Unit tests outside the suite: `create.rs` (padding, seedFrom N/min/max, relative miss, absolute prePopulate, `=expr` once, pending source blocks initialValue); `canonicalize_response_data`; engine `setValue('12.5')` stores 12.5; widgets render null as `''`.
 
@@ -286,7 +312,7 @@ Unit tests outside the suite: `create.rs` (padding, seedFrom N/min/max, relative
 
 ## 8. Order of work
 
-1. **fs-qg98** guard, ledger (mandatory), re-derived `expected`, every case in §5 (all now writable: Q1-Q6 are ruled). Architecture review before and after (new seams, multi-file).
+1. **fs-qg98** guard, re-derived `expected`, and every case in §5. Architecture review before and after.
 2. **fs-6q36** Definition normalisation.
 3. **fs-pod9** cardinality results carry no `source` (small; before fs-i731 so the guard's cardinality lines settle first).
 4. **fs-rxih** one site-scope module for `evaluate` and `HostFelContext`; delete the prepare path; variables; `RowCounts` (inputs: flatten pass plus host `repeatCounts` until fs-i731).
@@ -298,7 +324,8 @@ Unit tests outside the suite: `create.rs` (padding, seedFrom N/min/max, relative
 10. **fs-5n76** fel-core deletions (after fs-rxih).
 11. **fs-en4w** precision (independent; out of parity scope). Then fs-4a4a and fs-qvwk residue.
 
-Each ledger entry names the ticket whose landing turns its leg green under this order (the last of its causes); a child is done when every entry naming it is deleted.
+Each child is done when the cases covering its change pass. The parity guard is
+done when every applicable leg in the shared suite passes (§2.7).
 
 Each ticket: failing cases first; `cargo nextest run -p formspec-eval` (with `--features create` where relevant), `-p formspec-wasm`; engine `npm test`; webcomponent/react/studio-core `npm test`; Python `python3 -m pytest tests/` in the formspec venv; `npm run docs:check`; independent semi-formal code review.
 
@@ -309,7 +336,7 @@ Stack-root `.tickets/`, tags per `TAG_CORPUS.md`.
 | Id | Scope | Type / P | Depends on | Items |
 |---|---|---|---|---|
 | **fs-p4kg** | Epic | epic / P1, release-gated, cross-stack | children | all |
-| **fs-qg98** | Guard, ledger, re-derived `expected`, all cases | task / P1, release-gated | — | N6; every §5 case |
+| **fs-qg98** | Guard, re-derived `expected`, all cases | task / P1, release-gated | — | N6; every §5 case |
 | **fs-6q36** | Definition normalisation | bug / P1 | fs-qg98 | F1, F22 |
 | **fs-rxih** | One site-scope module (evaluate + HostFelContext), one row count, Q3 | bug / P1 | fs-qg98 | F13, F18, F21, F26b, F26c, N2, N3, N8, N9 |
 | **fs-i731** | Creation (new) vs resume, feature fence, adapter leg, seed end to end | bug / P1, release-gated, cross-stack | fs-qg98, fs-rxih | F2, F12, F14, F32, N1, N5 |

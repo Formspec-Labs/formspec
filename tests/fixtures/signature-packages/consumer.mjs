@@ -1,9 +1,9 @@
 /** @filedesc Native ESM consumer of packed signature packages, without workspace source aliases. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as port from '@formspec/signature-port';
-import * as cose from '@formspec/signature-cose';
-import { WebCryptoVerifier, decodeCoseSign1 } from '@formspec/signature-adapter-webcrypto';
+import * as port from '@formspec-org/signature-port';
+import * as cose from '@formspec-org/signature-cose';
+import { WebCryptoVerifier, decodeCoseSign1 } from '@formspec-org/signature-adapter-webcrypto';
 
 const json = name => JSON.parse(readFileSync(new URL(`./${name}`, import.meta.url), 'utf8'));
 const bytes = hex => new Uint8Array(Buffer.from(hex, 'hex'));
@@ -45,7 +45,7 @@ for (const name of ['receipt-on-response', 'sig-on-receipt']) {
 }
 for (const name of ['signature-port', 'signature-cose', 'signature-adapter-webcrypto']) {
   for (const path of ['src/index.ts', 'dist/index.js']) {
-    await assert.rejects(import(`@formspec/${name}/${path}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+    await assert.rejects(import(`@formspec-org/${name}/${path}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
   }
 }
 console.log('PASS: packed native ESM imports, ring fixtures, overrides, failure boundaries and restricted exports');

@@ -797,7 +797,8 @@ function resolveItems(form: FormTraceIndex, path: string | undefined): readonly 
       return [];
     }
   }
-  return form.itemsByPath.get(itemPath) ?? [];
+  const item = unique(form.itemsByPath.get(itemPath));
+  return item ? [item] : [];
 }
 
 function targetedOwners(form: FormTraceIndex, path: string | undefined): readonly CollectedNode[] {

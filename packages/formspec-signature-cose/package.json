@@ -1,5 +1,5 @@
 {
-  "name": "@formspec/signature-cose",
+  "name": "@formspec-org/signature-cose",
   "version": "0.1.0",
   "description": "Formspec COSE_Sign1 decode helpers for signature adapters",
   "type": "module",

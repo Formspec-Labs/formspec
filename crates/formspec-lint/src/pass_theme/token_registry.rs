@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 use serde_json::Value;
 
 use crate::metadata;
+use crate::semantic_helpers::json_path_member;
 use crate::types::LintDiagnostic;
 
 use super::PASS;
@@ -186,25 +187,20 @@ impl TokenRegistry {
         self.default_values.get(key).cloned()
     }
 
-    /// Check whether a Theme override changes this token directly or by derivation.
-    pub(crate) fn is_affected(&self, authored: &serde_json::Map<String, Value>, key: &str) -> bool {
-        self.is_affected_inner(authored, key, &mut HashSet::new())
-    }
-
-    fn is_affected_inner(
-        &self,
+    /// Find the authored key that changes this token directly or through derivation.
+    pub(crate) fn authored_override<'a>(
+        &'a self,
         authored: &serde_json::Map<String, Value>,
-        key: &str,
-        visited: &mut HashSet<String>,
-    ) -> bool {
-        if !visited.insert(key.to_string()) {
-            return false;
+        mut key: &'a str,
+    ) -> Option<&'a str> {
+        let mut visited = HashSet::new();
+        while visited.insert(key) {
+            if authored.contains_key(key) {
+                return Some(key);
+            }
+            key = self.derived_from.get(key)?;
         }
-        authored.contains_key(key)
-            || self
-                .derived_from
-                .get(key)
-                .is_some_and(|source| self.is_affected_inner(authored, source, visited))
+        None
     }
 }
 
@@ -306,7 +302,7 @@ pub(crate) fn lint_declared_tokens(theme: &Value, diags: &mut Vec<LintDiagnostic
     };
 
     for (name, value) in tokens {
-        let path = format!("$.tokens.{name}");
+        let path = json_path_member("$.tokens", name);
 
         if let Some((code, message)) = unregistered_token_finding(registry, name) {
             diags.push(metadata::with_metadata(LintDiagnostic::warning(
@@ -428,4 +424,31 @@ pub(crate) fn lint_declared_tokens(theme: &Value, diags: &mut Vec<LintDiagnostic
             sources.join(", and ")
         ),
     )));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flat_token_paths_for_declared_tokens() {
+        let theme = serde_json::json!({
+            "tokens": { "color.accent": "#fff", "color.\"label": "#fff", "color.\\label": "#fff" }
+        });
+        let mut diagnostics = Vec::new();
+        lint_declared_tokens(&theme, &mut diagnostics);
+        let paths: Vec<_> = diagnostics
+            .iter()
+            .filter(|finding| finding.code == crate::LintCode::W708)
+            .map(|finding| finding.path.as_str())
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                r#"$.tokens["color.accent"]"#,
+                r#"$.tokens["color.\"label"]"#,
+                r#"$.tokens["color.\\label"]"#,
+            ]
+        );
+    }
 }

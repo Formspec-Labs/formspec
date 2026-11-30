@@ -12,14 +12,12 @@ import {
   runCase,
   same,
   show,
-  validateLedger,
 } from '../conformance/index.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const suiteDir = path.join(repoRoot, 'tests', 'conformance', 'suite');
 const realExamplesManifestPath = path.join(suiteDir, 'real-examples.manifest.json');
-const ledgerPath = path.join(repoRoot, 'tests', 'conformance', 'parity-ledger.json');
 const RUNNER = 'ts';
 
 test('shared-suite comparisons preserve exact decimal digits', () => {
@@ -31,15 +29,6 @@ test('shared-suite comparisons preserve exact decimal digits', () => {
 });
 
 const CASES = loadSuite(suiteDir, repoRoot);
-const LEDGER = readJson(ledgerPath);
-// Set PARITY_LEDGER_OBSERVED to a file path to record every failing leg's exact problem lines, for
-// writing ledger entries from a real run. It never changes a test's verdict.
-const OBSERVED = {};
-test.after(() => {
-  if (process.env.PARITY_LEDGER_OBSERVED) {
-    fs.writeFileSync(process.env.PARITY_LEDGER_OBSERVED, `${JSON.stringify(OBSERVED, null, 2)}\n`);
-  }
-});
 
 test('shared-suite real examples manifest references existing case files', () => {
   const manifest = readJson(realExamplesManifestPath);
@@ -64,44 +53,24 @@ test('shared-suite case ids are unique and every case cites its spec sections', 
   }
 });
 
-test('parity ledger entries name an existing case, a runner, a ticket and a reason', () => {
-  const ids = new Set(CASES.map(({ doc }) => doc.id));
-  validateLedger(LEDGER, ids, { ticketPattern: /^fs-[a-z0-9]{4}$/ });
-});
-
 for (const { file, doc } of CASES) {
   test(`shared suite: ${file}`, async () => {
     const legs = await runCase(doc, repoRoot, {
       serverRegistries: true,
       serverResolvedOptions: true,
     });
-    for (const [leg, problems] of legs) {
-      if (problems.length > 0) (OBSERVED[doc.id] ??= {})[leg] = problems;
-    }
-    const listed = LEDGER.entries?.[doc.id]?.[RUNNER] ?? {};
-    const violations = legViolations(legs, listed, RUNNER);
+    const violations = legViolations(legs, {}, RUNNER);
     assert.deepEqual(violations, [], `${doc.id} (${RUNNER}; specRefs: ${doc.specRefs.join('; ')})\n  ${violations.join('\n  ')}`);
   });
 }
 
 test('server-leg registry and resolved-option pins clear all fs-20e3 and fs-oxsy suite cases', async () => {
-  const ledgerPinnedIds = new Set(
-    Object.entries(LEDGER.entries ?? {})
-      .filter(([, runners]) =>
-        Object.values(runners ?? {}).some((legs) =>
-          Object.values(legs ?? {}).some(
-            (entry) => entry?.ticket === 'fs-20e3' || entry?.ticket === 'fs-oxsy',
-          ),
-        ),
-      )
-      .map(([caseId]) => caseId),
-  );
   const checkedIds = new Set();
   for (const { doc } of CASES) {
     const hasRegistries = Array.isArray(doc.registryPaths) && doc.registryPaths.length > 0;
     const hasRemoteOptions =
       doc.resolvedOptions !== undefined || doc.id.startsWith('parity.remote-options-');
-    if (!hasRegistries && !hasRemoteOptions && !ledgerPinnedIds.has(doc.id)) continue;
+    if (!hasRegistries && !hasRemoteOptions) continue;
     const legs = await runCase(doc, repoRoot, {
       serverRegistries: true,
       serverResolvedOptions: true,
@@ -112,9 +81,4 @@ test('server-leg registry and resolved-option pins clear all fs-20e3 and fs-oxsy
     checkedIds.add(doc.id);
   }
   assert.equal(checkedIds.size, 10);
-  assert.equal(
-    ledgerPinnedIds.size,
-    0,
-    `parity-ledger.json must have 0 remaining fs-20e3 or fs-oxsy entries: ${[...ledgerPinnedIds].join(', ')}`,
-  );
 });

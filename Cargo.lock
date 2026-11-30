@@ -419,7 +419,7 @@ checksum = "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6"
 
 [[package]]
 name = "fel-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "indexmap",
  "intl_pluralrules",
@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-changeset"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "regex",
  "serde",
@@ -488,7 +488,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "fel-core",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-document-kernel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "automerge",
  "ring",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-eval"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "fancy-regex 0.14.0",
@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-lint"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "csscolorparser",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-py"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fel-core",
  "formspec-core",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "formspec-wasm"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "fel-core",
  "formspec-changeset",

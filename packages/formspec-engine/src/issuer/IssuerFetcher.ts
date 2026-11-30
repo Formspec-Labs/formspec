@@ -1,7 +1,7 @@
 /** @filedesc Issuer document HTTP fetcher port and default fetch-backed adapter. */
 
 import { canonicalJsonBytes, parseJsonExact } from '@formspec-org/integrity-canonical';
-import type { Issuer } from './types';
+import type { Issuer } from './types.js';
 
 export interface IssuerFetchOptions {
     ifNoneMatch?: string;

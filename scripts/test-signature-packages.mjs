@@ -43,7 +43,7 @@ try {
   const typescript = JSON.parse(readFileSync(join(workspace, 'node_modules/typescript/package.json'), 'utf8')).version;
   run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescript}`,
     ...results.packages.map(pack => join(archives, pack.filename))], consumer);
-  for (const name of ['@formspec/signature-port', '@formspec/signature-cose', '@formspec/signature-adapter-webcrypto',
+  for (const name of ['@formspec-org/signature-port', '@formspec-org/signature-cose', '@formspec-org/signature-adapter-webcrypto',
     '@formspec-org/integrity-signature-port', '@formspec-org/integrity-cose', '@formspec-org/integrity-signature-adapter-webcrypto']) {
     const installed = join(consumer, 'node_modules', name);
     assert.equal(lstatSync(installed).isSymbolicLink(), false, name);

@@ -319,8 +319,7 @@ fn sorted_results(results: &[Value]) -> Vec<Value> {
 pub(super) enum Caller {
     /// The session (legs P): the case's registries and subject, as the browser loads them.
     Session,
-    /// A server recheck (legs S and the fixpoint). Registry documents and subject are omitted
-    /// until fs-20e3 and fs-hrx7 reach the deployed adapters.
+    /// A recheck (leg S and its fixpoint) using the context supplied by the host.
     Server,
 }
 
@@ -331,7 +330,6 @@ pub(super) struct Evaluator<'a> {
     pub(super) context: EvalContext,
     pub(super) raw_subject: Option<Value>,
     pub(super) instances: HashMap<String, Value>,
-    pub(super) server_instances: HashMap<String, Value>,
     pub(super) resolved_instances: BTreeMap<String, DeliveredSelection>,
     pub(super) resolved_options: ResolvedOptionLists,
     pub(super) supply_server_registries: bool,
@@ -409,15 +407,17 @@ impl Evaluator<'_> {
             recheck_eval_options(
                 trigger,
                 self.context.now_iso.clone(),
-                self.server_instances.clone(),
+                self.instances.clone(),
                 regs,
                 resolved_options,
             )
             .expect("valid suite registry documents")
+            .with_subject(self.context.subject.clone())
+            .with_explanations(self.context.explanations.clone())
         }
     }
 
-    fn has_session_only_inputs(&self, expected_candidate: Option<&Value>) -> bool {
+    fn check_session_candidate(&self, expected_candidate: Option<&Value>) -> bool {
         self.context.subject.is_some()
             || !self.context.explanations.is_empty()
             || !self.resolved_instances.is_empty()
@@ -425,11 +425,7 @@ impl Evaluator<'_> {
             || expected_candidate.is_some()
     }
 
-    fn assemble_response_candidate(
-        &self,
-        result: &EvaluationResult,
-        caller: Caller,
-    ) -> Result<Value, String> {
+    fn assemble_response_candidate(&self, result: &EvaluationResult) -> Result<Value, String> {
         let eval_json = evaluation_result_to_json_value(result);
         let has_errors = result
             .validations
@@ -471,9 +467,7 @@ impl Evaluator<'_> {
         response_map.insert("authored".into(), Value::String(authored));
         response_map.insert("validationResults".into(), Value::Array(validation_results));
 
-        if matches!(caller, Caller::Session)
-            && let Some(raw_subject) = &self.raw_subject
-        {
+        if let Some(raw_subject) = &self.raw_subject {
             let mut subject_val = raw_subject.clone();
             if self.definition.get("subject").is_some()
                 && !result.refused
@@ -496,17 +490,7 @@ impl Evaluator<'_> {
         let has_response_instances = self.definition["instances"]
             .as_object()
             .is_some_and(|map| map.values().any(|inst| inst["response"].is_object()));
-        let draft_explanations: &[Value] = if matches!(caller, Caller::Session) {
-            &self.context.explanations
-        } else {
-            &[]
-        };
-        let resolutions: BTreeMap<String, DeliveredSelection> = if matches!(caller, Caller::Session)
-        {
-            self.resolved_instances.clone()
-        } else {
-            BTreeMap::new()
-        };
+        let draft_explanations = &self.context.explanations;
 
         if status == "completed" {
             if has_response_instances || !draft_explanations.is_empty() {
@@ -529,7 +513,7 @@ impl Evaluator<'_> {
                     if let Some(obj) = response.as_object_mut() {
                         obj.insert(
                             "explanations".into(),
-                            Value::Array(draft_explanations.to_vec()),
+                            Value::Array(draft_explanations.clone()),
                         );
                     }
                     let mut assembled_eval = Map::new();
@@ -538,9 +522,13 @@ impl Evaluator<'_> {
                 } else {
                     Value::Null
                 };
-                response =
-                    assemble_candidate(self.definition, response, &eval_for_assembly, &resolutions)
-                        .map_err(|error| error.to_string())?;
+                response = assemble_candidate(
+                    self.definition,
+                    response,
+                    &eval_for_assembly,
+                    &self.resolved_instances,
+                )
+                .map_err(|error| error.to_string())?;
             }
         } else if !draft_explanations.is_empty() {
             let saved: Vec<Value> = draft_explanations
@@ -584,14 +572,14 @@ impl Evaluator<'_> {
             &verdict_for_fixpoint,
         ));
         if let Some(want_candidate) = expected_candidate {
-            match self.assemble_response_candidate(&result, caller) {
+            match self.assemble_response_candidate(&result) {
                 Ok(got_candidate) => {
                     problems.extend(candidate_problems(
                         "complete filed Response differs from the fixture",
                         &got_candidate,
                         want_candidate,
                     ));
-                    match self.assemble_response_candidate(&again_raw, caller) {
+                    match self.assemble_response_candidate(&again_raw) {
                         Ok(fix_candidate) => {
                             problems.extend(candidate_problems(
                                 "fixpoint complete filed Response differs from settled candidate",
@@ -619,7 +607,7 @@ impl Evaluator<'_> {
         expected: &Value,
         expected_candidate: Option<&Value>,
     ) {
-        if self.has_session_only_inputs(expected_candidate) {
+        if self.check_session_candidate(expected_candidate) {
             legs.insert(
                 "P".to_string(),
                 self.check_filed(data, expected, expected_candidate, Caller::Session),
@@ -1370,14 +1358,13 @@ fn run_processing(
         })
         .unwrap_or_default();
     let resolved_instances = case_resolved_instances(case);
-    let session_instances = case_session_instances(case, &resolved_instances);
-    let server_instances = case_instances(case);
+    // The fixture deliveries stand in for the host’s resolved instance values.
+    let instances = case_session_instances(case, &resolved_instances);
     let mut evaluator = Evaluator {
         definition: &definition,
         context: case_context(case),
         raw_subject: case.get("subject").cloned(),
-        instances: session_instances,
-        server_instances,
+        instances,
         resolved_instances,
         resolved_options: case_resolved_options(case),
         supply_server_registries,

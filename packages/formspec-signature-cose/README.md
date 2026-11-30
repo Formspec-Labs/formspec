@@ -1,4 +1,4 @@
-# `@formspec/signature-cose`
+# `@formspec-org/signature-cose`
 
 Formspec's response and receipt signing bindings over
 `@formspec-org/integrity-cose`. The generic package owns COSE encoding, decoding,
@@ -20,7 +20,7 @@ which exact methods and signed bytes are supported.
 import {
   decodeCoseSign1WithMethodUri,
   FORMSPEC_SIG_METHOD_URI_PREFIX,
-} from '@formspec/signature-cose';
+} from '@formspec-org/signature-cose';
 
 const { cose, methodUri } = decodeCoseSign1WithMethodUri(
   signatureBytes,

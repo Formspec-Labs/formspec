@@ -55,8 +55,17 @@ describe('theme token registry lint', () => {
     expect(diagnostic.phase).toBe('cross-artifact');
     expect(diagnostic.message).toContain(PLATFORM_BRAND_TOKEN_KEY);
     expect(diagnostic.message).toContain('color.accent');
-    expect(diagnostic.details?.lintPath).toBe('$.tokens.color.accent');
+    expect(diagnostic.details?.lintPath).toBe('$.tokens["color.accent"]');
     expect(diagnostic.primarySource?.jsonPointer).toBe('/tokens/color.accent');
+  });
+
+  it('points inferred contrast findings to the authored flat token key', () => {
+    const diagnostics = documentLintDiagnostics(lintDocument, themeHandle({ 'color.input': '#fdfaf4' }), {});
+    const contrast = diagnostics.filter(({ code }) => code === 'E1903');
+    expect(contrast.length).toBeGreaterThan(0);
+    for (const finding of contrast) {
+      expect(finding.primarySource?.jsonPointer).toBe('/tokens/color.input');
+    }
   });
 
   it('reports any other undeclared non-extension token', () => {

@@ -7,6 +7,7 @@
 use serde_json::{Map, Value};
 
 use crate::metadata;
+use crate::semantic_helpers::json_path_member;
 use crate::types::LintDiagnostic;
 
 use super::PASS;
@@ -53,12 +54,9 @@ pub(crate) fn lint_contrast_pairs(
         .unwrap_or(&empty_tokens);
 
     for pair in registry.contrast_pairs() {
-        if !registry.is_affected(authored, &pair.foreground_token)
-            && !registry.is_affected(authored, &pair.background_token)
-        {
+        let Some(path) = inferred_path(authored, registry, pair) else {
             continue;
-        }
-        let path = inferred_path(authored, registry, pair);
+        };
         lint_pair(
             &ContrastPair::from(pair),
             path,
@@ -91,13 +89,11 @@ fn inferred_path(
     authored: &Map<String, Value>,
     registry: &TokenRegistry,
     pair: &PlatformContrastPair,
-) -> String {
-    let token = if registry.is_affected(authored, &pair.foreground_token) {
-        &pair.foreground_token
-    } else {
-        &pair.background_token
-    };
-    format!("$.tokens.{token}")
+) -> Option<String> {
+    registry
+        .authored_override(authored, &pair.foreground_token)
+        .or_else(|| registry.authored_override(authored, &pair.background_token))
+        .map(|token| json_path_member("$.tokens", token))
 }
 
 fn parse_authored_pair(value: &Value) -> Option<ContrastPair> {
@@ -263,6 +259,29 @@ mod tests {
     fn wcag_ratio_has_expected_extremes() {
         assert!((contrast_ratio([0.0; 3], [255.0; 3]) - 21.0).abs() < 0.001);
         assert!((contrast_ratio([255.0; 3], [255.0; 3]) - 1.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn flat_token_paths_for_inferred_contrast() {
+        for (token, expected) in [
+            ("color.accent", r#"$.tokens["color.accent"]"#),
+            ("color.\"label", r#"$.tokens["color.\"label"]"#),
+            ("color.\\label", r#"$.tokens["color.\\label"]"#),
+        ] {
+            let mut authored = Map::new();
+            authored.insert(token.into(), Value::String("#fff".into()));
+            let pair = PlatformContrastPair {
+                id: "test".into(),
+                foreground_token: token.into(),
+                background_token: "color.background".into(),
+                usage: "normalText".into(),
+                minimum_ratio: None,
+            };
+            assert_eq!(
+                inferred_path(&authored, token_registry(), &pair).as_deref(),
+                Some(expected)
+            );
+        }
     }
 
     #[test]

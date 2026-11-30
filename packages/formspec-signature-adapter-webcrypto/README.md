@@ -1,4 +1,4 @@
-# `@formspec/signature-adapter-webcrypto`
+# `@formspec-org/signature-adapter-webcrypto`
 
 Thin Formspec-stamping facade over `@formspec-org/integrity-signature-adapter-webcrypto`. Extends `IntegrityWebCryptoVerifier` and supplies Formspec-owned defaults:
 
@@ -6,7 +6,7 @@ Thin Formspec-stamping facade over `@formspec-org/integrity-signature-adapter-we
 - `adapterVersion` — `0.1.0`
 - `methodUriPrefix` — `urn:formspec:sig-method:` (the prefix `MethodRegistry` dispatches on; [ADR 0109](../../../thoughts/adr/0109-stack-protected-header-dispatch-consolidation.md))
 
-The response method prefix comes from `@formspec/signature-cose`; explicit constructor options can override the defaults.
+The response method prefix comes from `@formspec-org/signature-cose`; explicit constructor options can override the defaults.
 
 The package ships native ESM JavaScript and declarations from its root export.
 `npm run build:signatures` builds the family in dependency order; `npm run

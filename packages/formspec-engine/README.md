@@ -46,12 +46,10 @@ New section-signing claims refuse. Keep each later gesture in its own immutable 
 The legacy single-record attachment and `getResponse(authoredSignatures)` paths refuse
 these new claims rather than discard their required root data.
 
-This source cohort uses the maintained sibling package
-`file:../../../integrity-stack/packages/integrity-canonical`. Build that package first
-(`npm run build -w packages/integrity-canonical` in the sibling Integrity workspace),
-then build the Formspec signature facades (`npm run build:signatures`) and engine.
-The sibling path is intentional until the canonical package is published; a standalone
-registry installation of this new dependency is not qualified by the local tests.
+The development workspace links the sibling `@formspec-org/integrity-canonical`
+checkout. Build it before building the engine from source. The published engine
+manifest uses a version range for Integrity Canonical and for
+`@formspec-org/signature-port` and `@formspec-org/signature-cose`.
 
 ---
 

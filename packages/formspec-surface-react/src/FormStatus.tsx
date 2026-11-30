@@ -622,7 +622,7 @@ export function FormStatus({ plan: originalPlan, context, level, text }: {
       const first = entries[0]!;
       return <div key={id} className="fs-surface-filing__group" {...needTraceAttributes(first.needAnchors)}>
         <Heading level={level}>{first.label}</Heading>
-        {first.member && waiting.length > 0 && <div data-state="waiting-on-named-members">
+        {first.member && waiting.length > 0 && <div data-state="waiting-on-named-items">
           <p>{first.member.waitingLabel}</p>
           <ul aria-label={first.member.waitingLabel}>{waiting.map((name, index) => <li key={index}>{name}</li>)}</ul>
         </div>}

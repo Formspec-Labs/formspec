@@ -1186,7 +1186,7 @@ fn inferred_input_boundary_regression_emits_e1903() {
     assert_eq!(found.len(), 2);
     assert!(
         found.iter()
-            .all(|diagnostic| diagnostic.path == "$.tokens.color.input")
+            .all(|diagnostic| diagnostic.path == r#"$.tokens["color.input"]"#)
     );
     assert!(
         found.iter()
@@ -1225,7 +1225,10 @@ fn primary_override_also_checks_derived_focus_indicator() {
     );
     assert!(
         found.iter()
-            .any(|diagnostic| diagnostic.message.contains("focus-indicator-on-card"))
+            .any(|diagnostic| {
+                diagnostic.message.contains("focus-indicator-on-card")
+                    && diagnostic.path == r#"$.tokens["color.primary"]"#
+            })
     );
 }
 

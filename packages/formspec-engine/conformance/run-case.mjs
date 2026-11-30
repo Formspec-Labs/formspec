@@ -297,7 +297,6 @@ function assembleCandidateFromEvaluation(definition, evalRaw, now, {
   subject,
   resolvedInstances,
   explanations,
-  server,
 }) {
   try {
     const timestamp = new Date(now).toISOString();
@@ -316,7 +315,7 @@ function assembleCandidateFromEvaluation(definition, evalRaw, now, {
       authored: timestamp,
       validationResults,
     };
-    if (!server && subject) {
+    if (subject) {
       const subjectCopy = clone(subject);
       if (definition.subject && !evalRaw.refused) {
         subjectCopy.id = responseSubjectId(subjectCopy.type, subjectCopy.keys);
@@ -325,8 +324,8 @@ function assembleCandidateFromEvaluation(definition, evalRaw, now, {
     }
 
     const hasResponseInstances = Object.values(definition.instances ?? {}).some((inst) => Boolean(inst?.response));
-    const draftExplanations = !server && Array.isArray(explanations) ? explanations : [];
-    const resolutions = !server && isPlainObject(resolvedInstances) ? resolvedInstances : {};
+    const draftExplanations = Array.isArray(explanations) ? explanations : [];
+    const resolutions = isPlainObject(resolvedInstances) ? resolvedInstances : {};
 
     if (status === 'completed') {
       if (hasResponseInstances || draftExplanations.length > 0) {
@@ -381,7 +380,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
   const resolvedOptionsContext = isPlainObject(caseDoc.resolvedOptions)
     ? { resolvedOptions: clone(caseDoc.resolvedOptions) }
     : {};
-  const hasSessionOnlyInputs = Boolean(
+  const checkSessionCandidate = Boolean(
     caseDoc.subject
     || (isPlainObject(caseDoc.resolvedInstances) && Object.keys(caseDoc.resolvedInstances).length > 0)
     || (Array.isArray(caseDoc.explanations) && caseDoc.explanations.length > 0)
@@ -390,36 +389,24 @@ async function runProcessingCase(caseDoc, root, options, legs) {
   );
 
   const { engine, activeInstances } = await openEngineSession(caseDoc, definition, payload, root, now);
-  const sessionInstances = clone(activeInstances);
+  const resolvedInstances = clone(activeInstances);
   if (isPlainObject(caseDoc.resolvedInstances)) {
     for (const [name, delivery] of Object.entries(caseDoc.resolvedInstances)) {
-      if (!Object.hasOwn(sessionInstances, name)) {
-        sessionInstances[name] = clone(delivery.value);
+      if (!Object.hasOwn(resolvedInstances, name)) {
+        resolvedInstances[name] = clone(delivery.value);
       }
     }
   }
-  const serverInstanceContext = Object.keys(activeInstances).length > 0 ? { instances: clone(activeInstances) } : {};
-  const sessionInstanceContext = Object.keys(sessionInstances).length > 0 ? { instances: clone(sessionInstances) } : {};
-
-  // The session loads registry, subject, resolvedInstances, explanations, and resolvedOptions.
-  // The server legs omit those inputs unless opted in (or until Stage 2 wires formspec-server's
-  // FormVersionRecord.registry_documents_json and trusted option snapshots) so remaining
-  // Source-side parity discrepancies stay visible in parity-ledger.json.
-  const evalOptions = (server) => (server
-    ? {
-      nowIso: now,
-      ...(options?.serverRegistries ? { registryDocuments: documents } : {}),
-      ...(options?.serverResolvedOptions ? resolvedOptionsContext : {}),
-      ...serverInstanceContext,
-    }
-    : {
-      nowIso: now,
-      registryDocuments: documents,
-      ...subjectContext,
-      ...sessionInstanceContext,
-      ...explanationsContext,
-      ...resolvedOptionsContext,
-    });
+  // Fixture deliveries represent the resolved values the host supplies to the recheck.
+  const instanceContext = Object.keys(resolvedInstances).length > 0 ? { instances: resolvedInstances } : {};
+  const evalOptions = (server) => ({
+    nowIso: now,
+    ...(!server || options?.serverRegistries ? { registryDocuments: documents } : {}),
+    ...(!server || options?.serverResolvedOptions ? resolvedOptionsContext : {}),
+    ...subjectContext,
+    ...instanceContext,
+    ...explanationsContext,
+  });
 
   const evaluate = (label, data, trigger, { server = false } = {}) => {
     const context = { ...evalOptions(server), trigger };
@@ -432,11 +419,10 @@ async function runProcessingCase(caseDoc, root, options, legs) {
     };
   };
 
-  const assembleForLeg = (evalRaw, server) => assembleCandidateFromEvaluation(definition, evalRaw, now, {
+  const assembleForLeg = (evalRaw) => assembleCandidateFromEvaluation(definition, evalRaw, now, {
     subject: caseDoc.subject,
     resolvedInstances: caseDoc.resolvedInstances,
     explanations: caseDoc.explanations,
-    server,
   });
 
   const settle = (data, { server = true } = {}) => {
@@ -453,14 +439,14 @@ async function runProcessingCase(caseDoc, root, options, legs) {
     ];
     let candidate = null;
     if (caseDoc.expectedCandidate) {
-      candidate = assembleForLeg(raw, server);
+      candidate = assembleForLeg(raw);
       if (candidate.ok) {
         problems.push(...candidateProblems(
           'complete filed Response differs from the fixture',
           candidate.value,
           caseDoc.expectedCandidate,
         ));
-        const fixCandidate = assembleForLeg(again.raw, server);
+        const fixCandidate = assembleForLeg(again.raw);
         if (fixCandidate.ok) {
           problems.push(...candidateProblems(
             'fixpoint complete filed Response differs from settled candidate',
@@ -480,7 +466,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
   const checkSubmitLegs = (data) => {
     const server = settle(data, { server: true });
     legs.set('S', server.problems);
-    if (!hasSessionOnlyInputs) return server;
+    if (!checkSessionCandidate) return server;
     const session = settle(data, { server: false });
     legs.set('P', session.problems);
     return session;
@@ -499,8 +485,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
 
   let filedData;
   try {
-    // Refused subject: preserve the browser's on-demand refusal + getResponseSnapshot throw check (fs-ug1c/fs-aght)
-    // while keeping server legs without subject inputs (fs-hrx7).
+    // A refused subject must also fail on-demand submission and snapshot creation in FormEngine.
     const refusal = expected.results?.find(({ path: p }) => p.startsWith('#subject'));
     if (refusal && caseDoc.subject) {
       const refusalProblems = [];
@@ -547,7 +532,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
           ));
           if (reference.candidate?.ok) {
             fSubmit.push(...candidateProblems(
-              `${hasSessionOnlyInputs ? 'FormEngine submit vs P' : 'FormEngine submit vs S'} complete filed Response differs`,
+              `${checkSessionCandidate ? 'FormEngine submit vs P' : 'FormEngine submit vs S'} complete filed Response differs`,
               filedOutcome.response,
               reference.candidate.value,
             ));
@@ -557,15 +542,15 @@ async function runProcessingCase(caseDoc, root, options, legs) {
         const frEval = evaluate('FR', filedData, 'submit', { server: true });
         const frProblems = againstExpected(frEval, expected);
         if (caseDoc.expectedCandidate && reference.candidate?.ok) {
-          const frCand = assembleForLeg(frEval.raw, true);
+          const frCand = assembleForLeg(frEval.raw);
           if (frCand.ok) {
             frProblems.push(...candidateProblems(
-              `recheck of FormEngine submit data vs ${hasSessionOnlyInputs ? 'P' : 'S'} complete filed Response differs`,
+              `recheck of FormEngine submit data vs ${checkSessionCandidate ? 'P' : 'S'} complete filed Response differs`,
               frCand.value,
               reference.candidate.value,
             ));
           } else {
-            frProblems.push(`recheck of FormEngine submit data vs ${hasSessionOnlyInputs ? 'P' : 'S'} candidate assembly failed: ${frCand.error}`);
+            frProblems.push(`recheck of FormEngine submit data vs ${checkSessionCandidate ? 'P' : 'S'} candidate assembly failed: ${frCand.error}`);
           }
         }
         legs.set('FR', frProblems);
@@ -578,7 +563,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
       }
     } else {
       const sessionInput = caseDoc.origin === 'new'
-        ? createResponse(definition, payload, { nowIso: now, ...subjectContext, ...sessionInstanceContext }).data
+        ? createResponse(definition, payload, { nowIso: now, ...subjectContext, ...instanceContext }).data
         : payload;
       const live = evaluate('P(continuous)', sessionInput, 'continuous');
       if (!submit) {
@@ -597,7 +582,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
         const reference = checkSubmitLegs(sessionInput);
         const session = engineOutcome(engine, 'on-submit');
         filedData = session.data;
-        const refLabel = hasSessionOnlyInputs ? 'P' : 'S';
+        const refLabel = checkSessionCandidate ? 'P' : 'S';
         const fSubmit = betweenLegs(`FormEngine submit vs ${refLabel}`,
           session, reference.verdict, { data: compareDraftData });
         if (caseDoc.kind === 'RESPONSE_VALIDATION') {
@@ -627,7 +612,7 @@ async function runProcessingCase(caseDoc, root, options, legs) {
           stripHiddenAnswerExplanations(reference.verdict),
         );
         if (caseDoc.expectedCandidate && reference.candidate?.ok) {
-          const frCand = assembleForLeg(filed.raw, true);
+          const frCand = assembleForLeg(filed.raw);
           if (frCand.ok) {
             frProblems.push(...candidateProblems(
               `recheck of FormEngine submit data vs ${refLabel} complete filed Response differs`,

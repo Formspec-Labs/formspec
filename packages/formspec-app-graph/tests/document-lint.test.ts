@@ -351,8 +351,9 @@ describe('document lint through the real engine', () => {
     expect(validate(graph([mappingHandle]))).toContainEqual(expect.objectContaining({ code: 'E1100' }));
   });
 
-  it('refuses Definition E302 and Response Action E1805 in a bundle report', async () => {
+  it('reports Definition E302, W1902 and Response Action E1805 once in a bundle report', async () => {
     const def = definition();
+    def.items.push({ ...def.items[0]!, key: 'duplicate_label' });
     Object.assign(def.items[0]!, { optionSet: 'missing' });
     const responseActions = { ...actions, version: '1.0.0', actions: [{ id: 'save', intent: 'save',
       effects: [{ type: 'serviceRequest', requestRef: 'save-plan', idempotencyKey: '@invocation.id' }] }],
@@ -365,10 +366,18 @@ describe('document lint through the real engine', () => {
       crossArtifactValidators: [documentLintValidator(lintDocument)],
     });
     expect(report.ok).toBe(false);
-    expect(report.diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'E302', origin: 'x-formspec-lint' }),
-      expect.objectContaining({ code: 'E1805', origin: 'x-formspec-lint' }),
-    ]));
+    for (const [code, severity, artifactKind] of [
+      ['E302', 'error', 'definition'],
+      ['W1902', 'warning', 'definition'],
+      ['E1805', 'error', 'responseActions'],
+    ]) {
+      expect(report.diagnostics.filter(finding => finding.code === code)).toEqual([
+        expect.objectContaining({
+          code, severity, origin: 'x-formspec-lint',
+          primarySource: expect.objectContaining({ artifactKind }),
+        }),
+      ]);
+    }
   });
 
   it('does not report false W1401 when a Locale fallback is loaded', () => {

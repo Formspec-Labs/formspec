@@ -19,8 +19,9 @@
  *   node scripts/generate-filemap.mjs --stats      # print coverage stats
  */
 
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
-import { resolve, dirname, relative, extname } from 'path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, readdirSync } from 'fs';
+import { resolve, dirname, relative, extname, sep } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -115,7 +116,7 @@ function walkDir(dir) {
     } else if (entry.isFile()) {
       const ext = extname(entry.name);
       if (!INCLUDE_EXTENSIONS.has(ext)) continue;
-      const rel = relative(ROOT, full);
+      const rel = relative(ROOT, full).split(sep).join('/');
       if (EXCLUDE_PATTERNS.some(p => p.test(rel))) continue;
       results.push(rel);
     }
@@ -273,7 +274,15 @@ const EXTRACTORS = {
 };
 
 function buildFilemap() {
-  const files = walkDir(ROOT);
+  let files = walkDir(ROOT);
+  if (existsSync(resolve(ROOT, '.git'))) {
+    // Keep tracked files and new source files without indexing ignored local output.
+    const sourceFiles = new Set(execFileSync(
+      'git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    ).split('\0'));
+    files = files.filter(file => sourceFiles.has(file));
+  }
   const map = {};
   let described = 0;
 

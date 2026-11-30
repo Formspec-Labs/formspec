@@ -590,7 +590,7 @@ it('requires confirmed matched subject on range rows, verifies decoded URL param
     return dom;
   };
   const distinctRosterDom = await visitRoster([2024, 2027]);
-  expect([...distinctRosterDom.querySelectorAll('[data-state="waiting-on-named-members"] li')].map(item => item.textContent)).toEqual(['2024', '2027']);
+  expect([...distinctRosterDom.querySelectorAll('[data-state="waiting-on-named-items"] li')].map(item => item.textContent)).toEqual(['2024', '2027']);
   expect(distinctRosterDom.querySelectorAll('a[href="/report/2024/2026?slot=form"]').length).toBe(1);
 
   const collidingRosterDom = await visitRoster([2024, 2025]);

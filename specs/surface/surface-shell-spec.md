@@ -1062,7 +1062,7 @@ For a repeated group the shell MUST authorize the catalog read at the active
 route, validate the fresh delivery against its schema, and expand members before
 reading summaries. A confirmed empty roster has zero members. An unavailable
 roster leaves the other groups visible with partial counts. The
-`waiting-on-named-members` state lists each authorized member once under the
+`waiting-on-named-items` state lists each authorized member once under the
 authored waiting label when a summary confirms an outstanding filing. A
 missing, denied, stale, or unavailable observation cannot establish a wait.
 

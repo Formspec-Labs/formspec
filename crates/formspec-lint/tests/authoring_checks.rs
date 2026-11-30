@@ -185,8 +185,8 @@ fn unregistered_and_uncategorized_tokens_have_one_code_each() {
     assert_eq!(
         codes,
         vec![
-            ("W708", "$.tokens.color.accent"),
-            ("W710", "$.tokens.madeUpCategory.weird")
+            ("W708", r#"$.tokens["color.accent"]"#),
+            ("W710", r#"$.tokens["madeUpCategory.weird"]"#)
         ]
     );
     assert!(

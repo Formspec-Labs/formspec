@@ -28,9 +28,9 @@ sync-lint-schemas:
 
 test-unit: build-js
 	npm run test:unit
-	npm run --workspace=@formspec/signature-port test
-	npm run --workspace=@formspec/signature-cose test
-	npm run --workspace=@formspec/signature-adapter-webcrypto test
+	npm run --workspace=@formspec-org/signature-port test
+	npm run --workspace=@formspec-org/signature-cose test
+	npm run --workspace=@formspec-org/signature-adapter-webcrypto test
 
 test-e2e: node_modules
 	npm run test:e2e

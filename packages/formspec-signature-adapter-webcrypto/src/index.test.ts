@@ -7,9 +7,9 @@ import {
   encodeCoseSign1,
   protectedHeaderBytes,
   sigStructureBytes,
-} from '@formspec/signature-cose';
+} from '@formspec-org/signature-cose';
 import { protectedHeaderBytesForAlg } from '@formspec-org/integrity-cose';
-import { WebCryptoVerifier, decodeCoseSign1 } from './index';
+import { WebCryptoVerifier, decodeCoseSign1 } from './index.js';
 import {
   keyRefKid,
   keyRefRawPublicKey,
@@ -19,7 +19,7 @@ import {
   StaticKeyResolver,
   uri,
   VerifierError,
-} from '@formspec/signature-port';
+} from '@formspec-org/signature-port';
 
 // Method-URI constants used to build COSE protected headers in tests. Per
 // ADR 0109 these are the dispatch axis carried inside the signed protected

@@ -9,9 +9,9 @@ import {
 import {
   canonicalJsonBytes, canonicalResponseSignedPayloadBytes, parseJsonExact,
 } from '@formspec-org/integrity-canonical';
-import { protectedHeaderBytes, sigStructureBytes, encodeCoseSign1 } from '@formspec/signature-cose';
-import { keyRefKid, keyRefRawPublicKey, StaticKeyResolver } from '@formspec/signature-port';
-import { WebCryptoVerifier } from '@formspec/signature-adapter-webcrypto';
+import { protectedHeaderBytes, sigStructureBytes, encodeCoseSign1 } from '@formspec-org/signature-cose';
+import { keyRefKid, keyRefRawPublicKey, StaticKeyResolver } from '@formspec-org/signature-port';
+import { WebCryptoVerifier } from '@formspec-org/signature-adapter-webcrypto';
 
 const EXTENSION = 'x-formspec-document-attestations';
 const METHOD = 'urn:formspec:sig-method:ed25519-cose-sign1@1';

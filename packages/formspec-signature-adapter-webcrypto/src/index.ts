@@ -1,6 +1,6 @@
 /** @filedesc Formspec facade over the generic WebCrypto signature adapter. */
 
-import { FORMSPEC_SIG_METHOD_URI_PREFIX } from '@formspec/signature-cose';
+import { FORMSPEC_SIG_METHOD_URI_PREFIX } from '@formspec-org/signature-cose';
 
 import {
   WebCryptoVerifier as IntegrityWebCryptoVerifier,

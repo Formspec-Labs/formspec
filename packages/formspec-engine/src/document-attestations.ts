@@ -4,8 +4,8 @@ import type {
     FormResponse, ResolvedDocument, WitnessedSignatureReference,
 } from '@formspec-org/types';
 import { canonicalJsonBytes, canonicalResponseSignedPayloadBytes, parseJsonExact } from '@formspec-org/integrity-canonical';
-import { extractMethodUri, FORMSPEC_SIG_METHOD_URI_PREFIX } from '@formspec/signature-cose';
-import { uri, type KeyRef, type SignatureMethodRegistry, type VerificationReceipt, type Verifier } from '@formspec/signature-port';
+import { extractMethodUri, FORMSPEC_SIG_METHOD_URI_PREFIX } from '@formspec-org/signature-cose';
+import { uri, type KeyRef, type SignatureMethodRegistry, type VerificationReceipt, type Verifier } from '@formspec-org/signature-port';
 import { toNormalizedAuthoredSignatureRecord } from './engine/response-assembly.js';
 import type { AuthoredSignatureInput } from './interfaces.js';
 import { lintDocument } from './fel/fel-api-tools.js';

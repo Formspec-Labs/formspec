@@ -92,17 +92,6 @@ function handleUrlMatches(handle: ResolvedArtifactHandle, url: string): boolean 
   return handle.ref?.url === url && stringProp(record(handle.document), 'url') === url;
 }
 
-function findingJsonPointer(handle: ResolvedArtifactHandle, path: string | undefined): string {
-  // Rust emits flat Theme token keys as dot paths. Quote an actual token key so
-  // `color.accent` remains one JSON Pointer segment rather than two.
-  const token = path?.startsWith('$.tokens.') ? path.slice('$.tokens.'.length) : undefined;
-  const tokens = record(ownProp(record(handle.document), 'tokens'));
-  if (token && tokens && Object.prototype.hasOwnProperty.call(tokens, token)) {
-    return lintPathToJsonPointer(`$.tokens[${JSON.stringify(token)}]`);
-  }
-  return lintPathToJsonPointer(path);
-}
-
 /** Map lint findings once for authoring and publication consumers; each gate chooses its severity policy. */
 export function documentLintDiagnostics(
   lint: AppGraphDocumentLinter,
@@ -119,7 +108,7 @@ export function documentLintDiagnostics(
       phase: 'cross-artifact',
       origin: DOCUMENT_LINT_ORIGIN,
       message: `${handle.artifactKind} '${handle.slot}': ${finding.suggestedFix ? `${message.replace(/\.$/, '')}. ${finding.suggestedFix}` : message}`,
-      primarySource: diagnosticSourceForHandle(handle, findingJsonPointer(handle, finding.path)),
+      primarySource: diagnosticSourceForHandle(handle, lintPathToJsonPointer(finding.path)),
       details: {
         lintPath: finding.path,
         ...(finding.suggestedFix !== undefined ? { suggestedFix: finding.suggestedFix } : {}),

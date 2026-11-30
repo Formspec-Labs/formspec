@@ -673,8 +673,8 @@ ahead counts after the plan moved into the archive.
   example (**3**) checks.
 - `npm run check:deps` passed all 11 package fences. It retained three
   non-blocking baseline warnings because
-  `@formspec/signature-adapter-webcrypto`, `@formspec/signature-cose`, and
-  `@formspec/signature-port` have no layer assignment.
+  `@formspec-org/signature-adapter-webcrypto`, `@formspec-org/signature-cose`, and
+  `@formspec-org/signature-port` have no layer assignment.
 - `npm run docs:formspec-lint` regenerated the Rust API mirror. It returned 0
   with five existing broken intra-doc-link warnings in `expressions.rs` for
   `[N]` and `[M]`; those warnings are outside this plan.

@@ -1,7 +1,7 @@
 /** @filedesc NodeNext type consumer of installed public signature declarations. */
-import { WebCryptoVerifier, type WebCryptoVerifierOptions } from '@formspec/signature-adapter-webcrypto';
-import { decodeCoseSign1, FORMSPEC_SIG_METHOD_URI_PREFIX, type CoseSign1 } from '@formspec/signature-cose';
-import { keyRefRawPublicKey, uri, type Verifier, type VerifyRequest, type VerificationReceipt, type SignatureMethodRegistry } from '@formspec/signature-port';
+import { WebCryptoVerifier, type WebCryptoVerifierOptions } from '@formspec-org/signature-adapter-webcrypto';
+import { decodeCoseSign1, FORMSPEC_SIG_METHOD_URI_PREFIX, type CoseSign1 } from '@formspec-org/signature-cose';
+import { keyRefRawPublicKey, uri, type Verifier, type VerifyRequest, type VerificationReceipt, type SignatureMethodRegistry } from '@formspec-org/signature-port';
 
 const options: WebCryptoVerifierOptions = { methodUriPrefix: FORMSPEC_SIG_METHOD_URI_PREFIX };
 const verifier: Verifier = new WebCryptoVerifier(options);

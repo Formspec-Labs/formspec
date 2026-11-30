@@ -1,5 +1,5 @@
 {
-  "name": "@formspec/signature-port",
+  "name": "@formspec-org/signature-port",
   "version": "0.1.0",
   "description": "Formspec signature verifier port — Verifier interface and VerificationReceipt types",
   "main": "./dist/index.js",

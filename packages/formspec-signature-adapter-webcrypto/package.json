@@ -1,5 +1,5 @@
 {
-  "name": "@formspec/signature-adapter-webcrypto",
+  "name": "@formspec-org/signature-adapter-webcrypto",
   "version": "0.1.0",
   "description": "Formspec WebCrypto signature adapter — implements Verifier port using Web Crypto API",
   "type": "module",
@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@formspec/signature-cose": "0.1.0",
-    "@formspec/signature-port": "0.1.0",
+    "@formspec-org/signature-cose": "0.1.0",
+    "@formspec-org/signature-port": "0.1.0",
     "@formspec-org/integrity-signature-adapter-webcrypto": "^0.1.0"
   },
   "devDependencies": {

@@ -9,13 +9,10 @@ mod conformance;
 use std::collections::{BTreeMap, HashMap};
 
 use conformance::{
-    Caller, Evaluator, Outcome, inventions, load_suite, parse, read_json, repo_root, run_case,
+    Caller, Evaluator, Outcome, inventions, load_suite, parse, repo_root, run_case,
     run_case_with_server_pins, run_case_with_server_registries,
 };
 use formspec_eval::{EvalContext, EvalTrigger, ResolvedOptionLists, filed_response_data_matches};
-
-/// The runner's name in the ledger.
-const RUNNER: &str = "rust";
 
 #[test]
 fn no_invention_allows_empty_repeat_under_a_field() {
@@ -32,7 +29,6 @@ fn no_invention_allows_empty_repeat_under_a_field() {
         context: EvalContext::default(),
         raw_subject: None,
         instances: HashMap::new(),
-        server_instances: HashMap::new(),
         resolved_instances: BTreeMap::new(),
         resolved_options: ResolvedOptionLists::default(),
         supply_server_registries: false,
@@ -99,86 +95,20 @@ fn no_invention_refuses_a_new_row_with_only_an_empty_repeat() {
     );
 }
 
-/// Every case through every leg, judged against `tests/conformance/parity-ledger.json`.
+/// Every leg of every shared-suite case must pass.
 #[test]
 fn shared_suite_parity_guard() {
     let root = repo_root();
-    let ledger = read_json(&root, "tests/conformance/parity-ledger.json");
     let cases = load_suite(&root.join("tests/conformance/suite"));
     let mut violations = Vec::new();
-    let mut observed = Vec::new();
-    for (file, case) in &cases {
-        let id = case["id"].as_str().expect("case id");
-        let legs = run_case_with_server_pins(&root, case);
-        let listed = ledger["entries"][id][RUNNER]
-            .as_object()
-            .cloned()
-            .unwrap_or_default();
-        for leg in listed.keys().filter(|leg| !legs.contains_key(leg.as_str())) {
-            violations.push(format!(
-                "{file}: parity-ledger.json lists {RUNNER} leg {leg}, which this runner does not run"
-            ));
-        }
-        for (leg, problems) in &legs {
+    for (file, case) in cases {
+        for (leg, problems) in run_case_with_server_pins(&root, &case) {
             if !problems.is_empty() {
-                observed.push(format!(
-                    "{}: {}",
-                    serde_json::to_string(&[id, leg.as_str()]).expect("strings"),
-                    serde_json::to_string(problems).expect("strings")
+                violations.push(format!(
+                    "{file}: Rust leg {leg} fails:\n    {}",
+                    problems.join("\n    ")
                 ));
             }
-            match (listed.get(leg), problems.is_empty()) {
-                (Some(entry), true) => violations.push(format!(
-                    "{file}: {RUNNER} leg {leg} now passes; delete its parity-ledger.json entry ({})",
-                    entry["ticket"]
-                )),
-                // A listed leg must fail with exactly its recorded problems: any new difference fails CI.
-                (Some(entry), false) => {
-                    let mut recorded: Vec<String> = entry["problems"]
-                        .as_array()
-                        .map(|a| {
-                            a.iter()
-                                .filter_map(|p| p.as_str().map(str::to_string))
-                                .collect()
-                        })
-                        .unwrap_or_default();
-                    let mut got = problems.clone();
-                    recorded.sort();
-                    got.sort();
-                    if recorded != got {
-                        let new: Vec<&String> =
-                            got.iter().filter(|p| !recorded.contains(p)).collect();
-                        let gone: Vec<&String> =
-                            recorded.iter().filter(|p| !got.contains(p)).collect();
-                        violations.push(format!(
-                            "{file}: {RUNNER} leg {leg} fails differently from its parity-ledger.json entry ({}):\n    new: {new:?}\n    gone: {gone:?}",
-                            entry["ticket"]
-                        ));
-                    }
-                }
-                (None, false) => {
-                    violations.push(format!(
-                        "{file}: {RUNNER} leg {leg} fails:\n    {}",
-                        problems.join("\n    ")
-                    ));
-                }
-                (None, true) => {}
-            }
-        }
-    }
-    // PARITY_LEDGER_OBSERVED=<file> records every failing leg's exact problem lines (one JSON pair per
-    // line), for writing ledger entries from a real run. It never changes the verdict.
-    if let Ok(path) = std::env::var("PARITY_LEDGER_OBSERVED") {
-        std::fs::write(&path, observed.join("\n")).expect("observed ledger file");
-    }
-    let ids: Vec<&str> = cases.iter().filter_map(|(_, c)| c["id"].as_str()).collect();
-    for case_id in ledger["entries"]
-        .as_object()
-        .expect("ledger entries")
-        .keys()
-    {
-        if !ids.contains(&case_id.as_str()) {
-            violations.push(format!("parity-ledger.json lists unknown case {case_id}"));
         }
     }
     assert!(
@@ -312,24 +242,8 @@ fn recheck_eval_options_clears_all_registry_suite_cases() {
 #[test]
 fn recheck_eval_options_clears_all_registry_and_remote_option_suite_cases() {
     let root = repo_root();
-    let ledger = read_json(&root, "tests/conformance/parity-ledger.json");
     let cases = load_suite(&root.join("tests/conformance/suite"));
-    let mut ledger_pinned_ids = Vec::new();
-    for (case_id, runners) in ledger["entries"].as_object().expect("ledger entries") {
-        let is_target_ticket = runners.as_object().is_some_and(|by_runner| {
-            by_runner.values().any(|legs| {
-                legs.as_object().is_some_and(|by_leg| {
-                    by_leg.values().any(|entry| {
-                        matches!(entry["ticket"].as_str(), Some("fs-20e3" | "fs-oxsy"))
-                    })
-                })
-            })
-        });
-        if is_target_ticket {
-            ledger_pinned_ids.push(case_id.as_str());
-        }
-    }
-    let mut checked_ids = Vec::new();
+    let mut checked = 0;
     for (_, case) in &cases {
         let id = case["id"].as_str().expect("case id");
         let has_registries = case["registryPaths"]
@@ -337,25 +251,21 @@ fn recheck_eval_options_clears_all_registry_and_remote_option_suite_cases() {
             .is_some_and(|paths| !paths.is_empty());
         let has_remote_options =
             case.get("resolvedOptions").is_some() || id.starts_with("parity.remote-options-");
-        if !has_registries && !has_remote_options && !ledger_pinned_ids.contains(&id) {
+        if !has_registries && !has_remote_options {
             continue;
         }
         let legs = run_case_with_server_pins(&root, case);
-        assert_eq!(
-            legs["S"],
-            Vec::<String>::new(),
-            "{id}: server leg S failed even with recheck_eval_options(registry_documents, resolved_option_lists)"
-        );
-        assert_eq!(
-            legs["noInvention"],
-            Vec::<String>::new(),
-            "{id}: noInvention failed"
-        );
-        checked_ids.push(id);
+        for leg in ["S", "noInvention"] {
+            assert!(legs.contains_key(leg), "{id}: missing leg {leg}");
+        }
+        for (leg, problems) in legs {
+            assert!(
+                problems.is_empty(),
+                "{id}: leg {leg} failed:\n{}",
+                problems.join("\n")
+            );
+        }
+        checked += 1;
     }
-    assert_eq!(checked_ids.len(), 10);
-    assert!(
-        ledger_pinned_ids.is_empty(),
-        "parity-ledger.json must have 0 remaining fs-20e3 or fs-oxsy entries: {ledger_pinned_ids:?}"
-    );
+    assert_eq!(checked, 10);
 }

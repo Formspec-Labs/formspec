@@ -176,6 +176,22 @@ describe('ADR 0174 effective publication trace', () => {
       .toEqual({ needIds: [], via: [at('effective', '/items/0/children/3')] });
   });
 
+  it.each([false, true])('resolves Bind ownership only for a unique item path (duplicated: %s)', (duplicated) => {
+    const field = { key: 'answer', type: 'field' };
+    const ctx = graph(form({
+      ...current,
+      items: [{ ...field, ...details }, ...(duplicated ? [field] : [])],
+      binds: [{ path: 'answer' }],
+    }));
+    expect(inventory(ctx).find((node) => node.source.jsonPointer === '/binds/0')?.effective)
+      .toEqual(duplicated
+        ? { needIds: [], via: [] }
+        : { needIds: ['details'], via: [at('effective', '/items/0')] });
+    const findings = validateRenderedNeedTrace(ctx)
+      .filter((finding) => finding.primarySource?.jsonPointer === '/binds/0');
+    expect(findings.map(({ code }) => code)).toEqual(duplicated ? [RENDERED_NEED_TRACE_CODES.missing] : []);
+  });
+
   it('(e) reports a stale root once for all nodes that inherit its pin', () => {
     const ctx = graph(form({
       ...generation('need:current@1'),

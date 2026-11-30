@@ -70,7 +70,7 @@ it('reads fixed and expanded forms together and names only confirmed waiting mem
     expect([authorize.mock.calls.length, load.mock.calls.length, validate.mock.calls.length]).toEqual([1, 1, 1]);
     expect(read).toHaveBeenCalledTimes(1);
     expect(read.mock.calls[0]![0].map(query => query.subject?.keys.unit)).toEqual([undefined, 'north', 'south', 'west']);
-    const waiting = () => container.querySelector('[data-state="waiting-on-named-members"]');
+    const waiting = () => container.querySelector('[data-state="waiting-on-named-items"]');
     expect(waiting()?.textContent).toContain('Waiting for');
     expect([...waiting()!.querySelectorAll('li')].map(item => item.textContent)).toEqual(['North']);
     expect(container.querySelector('a[href="/report/north?slot=form"]')?.closest('li')?.textContent).toContain('1 of 1 answered');

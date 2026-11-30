@@ -22,10 +22,7 @@ function sourceKey({ artifactSlot, jsonPointer }: Source): string {
   return JSON.stringify([artifactSlot, jsonPointer]);
 }
 
-/**
- * Index graph nodes from a validated, digest-paired AppGraph. Run document lint
- * before deriving traces so duplicate item keys are refused (fs-03af).
- */
+/** Index graph nodes from a validated, digest-paired AppGraph. */
 export function indexOutcomeNeedTraces(nodes: readonly TraceNode[]) {
   const bySource = new Map<string, TraceNode | undefined>();
   for (const node of nodes) {

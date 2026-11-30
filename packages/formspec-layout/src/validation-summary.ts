@@ -1,6 +1,6 @@
 /** @filedesc ValidationSummary rows every renderer draws: which results show, deduped, worded as the field shows them, linked to their control. */
 import { validationResultIdentity, type ValidationResult } from '@formspec-org/types';
-import type { ChromeStringKey } from './ui-strings';
+import type { ChromeStringKey } from './ui-strings.js';
 
 /** The ValidationSummary component's own props (component spec), as the planner carries them. */
 export interface ValidationSummaryComp {
