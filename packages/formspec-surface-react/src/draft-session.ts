@@ -5,8 +5,10 @@ import {
 } from '@formspec-org/engine';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence, type PageSequenceEntry, type ProgressCounts } from '@formspec-org/layout';
-import type {
-  BrowserDraftPort, DataSourceSubject, DraftKey, DraftLoadResult, DraftPort, DraftRecord, DraftSaveInput,
+import {
+  collectReferencedRowKeys,
+  extractRowReferences,
+  type BrowserDraftPort, DataSourceSubject, DraftKey, DraftLoadResult, DraftPort, DraftRecord, DraftSaveInput,
   FilingLoadResult, FormProgressCounts, MatchedFilingObservation,
 } from '@formspec-org/surface';
 import { definitionResponseRequests, resolveDefinitionReads, responseDeliveries, type DraftDefinitionResponsePort } from './definition-response-reads.js';
@@ -277,6 +279,12 @@ export function createDraftSession(
             const expectedRevision = loaded.status === 'initialized' ? loaded.revision : draft?.revision ?? null;
             const read = await resolveReads(definition, key, pins, expectedRevision, lifetime.signal);
             resolutions = read.deliveries;
+            const referencedRowKeys = await collectReferencedRowKeys(
+              definition,
+              storage.responses,
+              { scope: key.scope, ...(key.subject && { consumerSubject: key.subject.keys }) },
+              lifetime.signal,
+            );
             const afterReadsEpoch = commitEpoch.get(id) ?? 0;
             if (afterReadsEpoch !== epoch) {
               epoch = afterReadsEpoch;
@@ -301,6 +309,7 @@ export function createDraftSession(
             const savedExplanations = response?.explanations ?? (!draftSnapshot ? filedResponse?.explanations : undefined);
             const engine = createFormEngine(definition, {
               responseInstanceResolutions: resolutions,
+              ...(Object.keys(referencedRowKeys).length > 0 && { referencedRowKeys }),
               ...(key.subject && { responseSubject: key.subject }),
               ...(draftSnapshot && { draftSnapshot }),
               ...(savedExplanations && { savedExplanations }),
@@ -328,6 +337,21 @@ export function createDraftSession(
                 invoker: input.responseActionInvoker,
                 checkpointPorts,
                 waitForReview: () => pendingReviews.get(id),
+                ...(extractRowReferences(definition).length > 0 && {
+                  refreshBeforeSubmit: async () => {
+                    const refreshed = await collectReferencedRowKeys(
+                      definition,
+                      storage.responses,
+                      {
+                        scope: key.scope,
+                        ...(key.subject && { consumerSubject: key.subject.keys }),
+                        failClosed: true,
+                      },
+                      lifetime.signal,
+                    );
+                    engine.setReferencedRowKeys(refreshed);
+                  },
+                }),
                 report: (notice, options) => { for (const notify of consumers.keys()) notify(notice, options); },
                 onActionFinding: (finding) => {
                   created.autosaveFinding = finding;

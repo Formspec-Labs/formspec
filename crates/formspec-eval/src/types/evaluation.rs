@@ -1,8 +1,9 @@
 //! Evaluation trigger, context, and output types.
+// Rust guideline compliant 2026-02-21
 
 use super::taxonomy::{ConstraintKind, Severity, ValidationCode, ValidationSource};
 use fel_core::exact_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Validation result for a single field.
 #[derive(Debug, Clone, PartialEq)]
@@ -126,6 +127,8 @@ pub struct EvalContext {
     pub now_iso: Option<String>,
     /// Paths that were non-relevant in the prior evaluation cycle.
     pub previous_non_relevant: Option<Vec<String>>,
+    /// Referenced row keys per `(groupPath, keyField)` enforced against removal on Submit (Core §4.2.2.2).
+    pub referenced_row_keys: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
 }
 
 /// The parts of `Response.subject` that the evaluator checks and reads.

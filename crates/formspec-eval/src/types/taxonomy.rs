@@ -1,4 +1,5 @@
 //! Closed taxonomies for validation diagnostics (SWEEP-001).
+// Rust guideline compliant 2026-02-21
 
 use std::borrow::Cow;
 use std::fmt;
@@ -174,6 +175,8 @@ pub enum ValidationCode {
     OptionsUnavailable,
     /// Constraint expression evaluated to false.
     ConstraintFailed,
+    /// A repeatable row referenced by another form's filed Response was removed before Submit.
+    ReferencedRowRemoved,
     /// An authored FEL expression calls an undefined function (Core §3.10.1).
     UndefinedFunction,
     /// An authored FEL expression does not conform to the grammar (Core §3.10.1).
@@ -224,6 +227,7 @@ impl ValidationCode {
             "TYPE_MISMATCH" => Self::TypeMismatch,
             "OPTIONS_UNAVAILABLE" => Self::OptionsUnavailable,
             "CONSTRAINT_FAILED" => Self::ConstraintFailed,
+            "REFERENCED_ROW_REMOVED" => Self::ReferencedRowRemoved,
             "UNDEFINED_FUNCTION" => Self::UndefinedFunction,
             "SYNTAX_ERROR" => Self::SyntaxError,
             "ARITY_MISMATCH" => Self::ArityMismatch,
@@ -254,6 +258,7 @@ impl ValidationCode {
             ValidationCode::TypeMismatch => "TYPE_MISMATCH",
             ValidationCode::OptionsUnavailable => "OPTIONS_UNAVAILABLE",
             ValidationCode::ConstraintFailed => "CONSTRAINT_FAILED",
+            ValidationCode::ReferencedRowRemoved => "REFERENCED_ROW_REMOVED",
             ValidationCode::UndefinedFunction => "UNDEFINED_FUNCTION",
             ValidationCode::SyntaxError => "SYNTAX_ERROR",
             ValidationCode::ArityMismatch => "ARITY_MISMATCH",

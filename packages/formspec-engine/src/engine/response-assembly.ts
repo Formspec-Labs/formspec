@@ -343,11 +343,20 @@ export function buildFormspecResponseEnvelope(options: {
         definitionUrl,
         definitionVersion,
     });
+    const declaredSubjectType = options.definition.subject?.type;
+    const missingDeclaredSubject = Boolean(options.definition.subject)
+        && (
+            !options.subject?.type
+            || (Boolean(declaredSubjectType) && options.subject.type !== declaredSubjectType)
+            || typeof options.subject.keys !== 'object'
+            || options.subject.keys === null
+            || Array.isArray(options.subject.keys)
+        );
     const response: Record<string, unknown> = {
         $formspecResponse: '1.0',
         definitionUrl,
         definitionVersion,
-        status: options.completionEligible && options.report?.valid ? 'completed' : 'in-progress',
+        status: options.completionEligible && options.report?.valid && !missingDeclaredSubject ? 'completed' : 'in-progress',
         data: options.data,
         authored: options.timestamp,
     };

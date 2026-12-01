@@ -1,4 +1,5 @@
 //! Shared Response-selection vectors from the Core spec.
+// Rust guideline compliant 2026-02-21
 
 use formspec_core::response_selection::select_json;
 use serde_json::Value;
@@ -236,4 +237,106 @@ fn a_completed_list_pin_cannot_contain_two_revisions_of_one_subject() {
     pinned_context["pin"] = pin;
     let result = select(json!([suite["records"]["filed"], old]), &pinned_context);
     assert_eq!(result, json!({"status":"unavailable"}));
+}
+
+#[test]
+fn latest_per_subject_mapped_delivery_delivers_only_mapping_output_without_leaking_extra_fields() {
+    use formspec_core::subject_key::{SubjectKey, subject_id};
+    use serde_json::json;
+    use std::collections::BTreeMap;
+
+    let suite: Value = serde_json::from_str(CASES).unwrap();
+    let first = suite["records"]["filed"].clone();
+    let mut second = suite["records"]["filed"].clone();
+    let subject_type = second["response"]["subject"]["type"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut second_keys: BTreeMap<String, SubjectKey> =
+        serde_json::from_value(second["response"]["subject"]["keys"].clone()).unwrap();
+    second_keys.insert("agency".to_owned(), SubjectKey::String("B".to_owned()));
+    let second_id = subject_id(&subject_type, &second_keys).unwrap();
+    second["response"]["id"] = json!("filed-b");
+    second["response"]["authored"] = json!("2025-07-11T00:00:00Z");
+    second["response"]["subject"] = json!({
+        "id": second_id,
+        "type": subject_type,
+        "keys": second_keys,
+    });
+    second["response"]["data"] = json!({"result": "second-filed", "internal": true, "secret": "hidden"});
+
+    let selection = merged(
+        &suite["selection"],
+        &json!({
+            "cardinality": "latest-per-subject",
+            "mapping": "urn:example:plan-summary",
+        }),
+    );
+    let context = merged(
+        &suite["context"],
+        &json!({
+            "source": "catalog",
+            "projection": null,
+            "mapping": {
+                "reference": {
+                    "url": "urn:example:plan-summary",
+                    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                },
+                "document": {
+                    "$formspecMapping": "1.0",
+                    "version": "1.0.0",
+                    "definitionRef": "urn:example:plan",
+                    "definitionVersion": "1.3.0",
+                    "targetSchema": {"format": "json"},
+                    "rules": [
+                        {"sourcePath": "[0].result", "targetPath": "firstResult", "transform": "preserve"},
+                        {"sourcePath": "[1].result", "targetPath": "secondResult", "transform": "preserve"}
+                    ]
+                }
+            }
+        }),
+    );
+
+    let out: Value = serde_json::from_str(
+        &select_json(&json!([second, first]).to_string(), &selection, &context).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(out["status"], "available", "{out}");
+    assert_eq!(
+        out["value"],
+        json!({"firstResult": "filed", "secondResult": "second-filed"}),
+        "{out}"
+    );
+    assert!(out["value"].get("secret").is_none());
+    assert!(out["value"].get("internal").is_none());
+
+    let auto_map_context = merged(
+        &suite["context"],
+        &json!({
+            "source": "catalog",
+            "projection": null,
+            "mapping": {
+                "reference": {
+                    "url": "urn:example:plan-summary",
+                    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+                },
+                "document": {
+                    "$formspecMapping": "1.0",
+                    "version": "1.0.0",
+                    "definitionRef": "urn:example:plan",
+                    "definitionVersion": "1.3.0",
+                    "targetSchema": {"format": "json"},
+                    "autoMap": true,
+                    "rules": [
+                        {"sourcePath": "[0].result", "targetPath": "firstResult", "transform": "preserve"}
+                    ]
+                }
+            }
+        }),
+    );
+    let refused: Value = serde_json::from_str(
+        &select_json(&json!([second, first]).to_string(), &selection, &auto_map_context).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(refused, json!({"status": "unavailable"}));
 }

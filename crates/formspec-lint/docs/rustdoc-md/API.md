@@ -60,7 +60,7 @@ Definition/Screener Bind advisories (W900-W902, Core §3.10.3).
 
 ### [`formspec_lint`](formspec_lint.md)
 
-*14 modules, 2 functions*
+*15 modules, 2 functions*
 
 ### [`app_graph_report`](app_graph_report.md)
 
@@ -71,6 +71,10 @@ Definition/Screener Bind advisories (W900-W902, Core §3.10.3).
 *1 enum, 4 functions*
 
 ### [`dependencies`](dependencies.md)
+
+*1 function*
+
+### [`expression_semantics`](expression_semantics.md)
 
 *1 function*
 
@@ -85,6 +89,10 @@ Definition/Screener Bind advisories (W900-W902, Core §3.10.3).
 ### [`generated::lint_code`](generated/lint_code.md)
 
 *1 enum*
+
+### [`instance_projection`](instance_projection.md)
+
+*1 function, 1 struct*
 
 ### [`lint_json`](lint_json.md)
 
@@ -159,6 +167,7 @@ Definition/Screener Bind advisories (W900-W902, Core §3.10.3).
 - [`dependencies`](#dependencies) - Pass 5: dependency analysis — E500 for every cycle in the Core §3.6.1 dependency graph.
 - [`expressions`](#expressions) - Pass 4: Expression compilation — parses all FEL expression slots in a definition,
 - [`extensions`](#extensions) - Pass 3b: Extension validation (E600/E601/E602).
+- [`instance_projection`](#instance_projection) - Mapping-backed catalog projection checks using `formspec-lint`'s rule analyzer and JSON Schema validator.
 - [`pass_component`](#pass_component) - Pass 7: Component document semantic checks (E800-E807, W800-W807), and E400 for `when`.
 - [`pass_mapping`](#pass_mapping) - Pass 9: Mapping document semantic checks and static-analysis facts.
 - [`pass_modules`](#pass_modules) - Pass 3c: Module contribution resolution (E603 / E604) and bundle-graph
@@ -284,6 +293,12 @@ Registry construction and item walks beyond [`check_extensions`] are internal.
 
 
 
+## Module: instance_projection
+
+Mapping-backed catalog projection checks using `formspec-lint`'s rule analyzer and JSON Schema validator.
+
+
+
 ## formspec_lint::lint
 
 *Function*
@@ -399,6 +414,7 @@ Emits:
 - E901: `signedPayload.definitionUrl` != top-level `definitionUrl`
 - E902: `signedPayload.definitionVersion` != top-level `definitionVersion`
 - E905: Signature method URI not registered in signature-method-registry.json or deprecated (FORMSPEC-SIG-METHOD-REGISTERED-001)
+- E906: Duplicate warning explanation identity (`(shapeId, path)` or `(code, partyRef)`) in `explanations[]` (Core §2.1.6)
 
 Parity target: Python `_pass_signed_payload_validation` in
 `src/formspec/validate.py` (SIGNED_PAYLOAD_RESPONSE_ID_MISMATCH and
@@ -700,6 +716,34 @@ fn analyze_dependencies(compiled: &[crate::expressions::CompiledExpression], ite
 
 ---
 
+## Source: formspec_lint/expression_semantics.md
+
+**formspec_lint > expression_semantics**
+
+# Module: expression_semantics
+
+## Contents
+
+**Functions**
+
+- [`analyze_expression_in_definition`](#analyze_expression_in_definition) - Check a draft expression against the same declarations as whole-Definition lint.
+
+---
+
+## formspec_lint::expression_semantics::analyze_expression_in_definition
+
+*Function*
+
+Check a draft expression against the same declarations as whole-Definition lint.
+
+Without a target, only function names are resolved. An empty target selects the root.
+
+```rust
+fn analyze_expression_in_definition(document: &serde_json::Value, expression: &str, registries: &[serde_json::Value], target: Option<&str>, mapping: bool) -> serde_json::Value
+```
+
+---
+
 ## Source: formspec_lint/expressions.md
 
 **formspec_lint > expressions**
@@ -911,8 +955,15 @@ Canonical lint diagnostic code (registry-driven).
 - `E318` - Registry code `E318`.
 - `W300` - Registry code `W300`.
 - `E400` - Registry code `E400`.
+- `E401` - Registry code `E401`.
+- `E402` - Registry code `E402`.
+- `E403` - Registry code `E403`.
+- `E404` - Registry code `E404`.
+- `E405` - Registry code `E405`.
+- `W405` - Registry code `W405`.
 - `E406` - Registry code `E406`.
 - `E407` - Registry code `E407`.
+- `E408` - Registry code `E408`.
 - `E500` - Registry code `E500`.
 - `E600` - Registry code `E600`.
 - `E601` - Registry code `E601`.
@@ -1043,6 +1094,7 @@ Canonical lint diagnostic code (registry-driven).
 - `E903` - Registry code `E903`.
 - `E904` - Registry code `E904`.
 - `E905` - Registry code `E905`.
+- `E906` - Registry code `E906`.
 - `W900` - Registry code `W900`.
 - `W901` - Registry code `W901`.
 - `W902` - Registry code `W902`.
@@ -1088,6 +1140,70 @@ Canonical lint diagnostic code (registry-driven).
   - `fn eq(self: &Self, other: &str) -> bool`
 - **Serialize**
   - `fn serialize<S>(self: &Self, serializer: S) -> Result<<S as >::Ok, <S as >::Error>`
+
+---
+
+## Source: formspec_lint/instance_projection.md
+
+**formspec_lint > instance_projection**
+
+# Module: instance_projection
+
+## Contents
+
+**Structs**
+
+- [`ResolvedMappingInput`](#resolvedmappinginput) - A resolved Mapping document keyed by its canonical URL.
+
+**Functions**
+
+- [`check_response_projection`](#check_response_projection) - Validates a mapped catalog projection against resolved Mapping documents.
+
+---
+
+## formspec_lint::instance_projection::ResolvedMappingInput
+
+*Struct*
+
+A resolved Mapping document keyed by its canonical URL.
+
+**Fields:**
+- `url: String` - Canonical Mapping URL matched against `responseSelection.mapping`.
+- `document: serde_json::Value` - Parsed Mapping JSON document.
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> ResolvedMappingInput`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **Deserialize**
+  - `fn deserialize<__D>(__deserializer: __D) -> _serde::__private228::Result<Self, <__D as >::Error>`
+
+
+
+## formspec_lint::instance_projection::check_response_projection
+
+*Function*
+
+Validates a mapped catalog projection against resolved Mapping documents.
+
+Direct response instances, unmapped catalogs, and catalogs referencing missing mappings still
+follow [`formspec_core::check_instance_projection`] rules and fail closed when unprovable.
+
+# Examples
+
+```
+use formspec_lint::check_response_projection;
+use serde_json::json;
+
+let instance = json!({"data": {"rate": 5}});
+assert!(check_response_projection(&instance, None, &[], &[]).is_empty());
+```
+
+```rust
+fn check_response_projection(instance: &serde_json::Value, consumer: Option<&formspec_core::ProjectionConsumer>, upstream_definitions: &[serde_json::Value], mappings: &[ResolvedMappingInput]) -> Vec<formspec_core::InstanceProjectionDiagnostic>
+```
 
 ---
 
@@ -1590,7 +1706,7 @@ fn lint_ontology(ontology: &serde_json::Value, definition: Option<&serde_json::V
 **Functions**
 
 - [`is_registered_signature_method`](#is_registered_signature_method) - Returns `true` if `uri` is an active, registered signature method in the registry.
-- [`lint_response`](#lint_response) - Run the Response pass: cross-field signature pin invariants and signature method checks.
+- [`lint_response`](#lint_response) - Run the Response pass: cross-field signature pin invariants, signature method checks,
 
 ---
 
@@ -1610,9 +1726,8 @@ fn is_registered_signature_method(uri: &str) -> bool
 
 *Function*
 
-Run the Response pass: cross-field signature pin invariants and signature method checks.
-
-Returns no diagnostics for Response documents that omit `authoredSignatures`.
+Run the Response pass: cross-field signature pin invariants, signature method checks,
+and warning explanation identity uniqueness.
 
 ```rust
 fn lint_response(doc: &serde_json::Value) -> Vec<crate::types::LintDiagnostic>
@@ -1899,6 +2014,7 @@ Metadata for one item in the definition tree.
 - `json_path: String` - JSONPath for diagnostics (e.g., `$.items[0].children[1]`).
 - `parent_full_path: Option<String>` - The parent's full dotted path, if nested.
 - `data_type: Option<String>` - The item's `dataType` value, if present.
+- `is_group: bool` - Whether this item declares a Group.
 - `is_repeatable: bool` - Whether this item declares a repeatable Group.
 
 **Trait Implementations:**

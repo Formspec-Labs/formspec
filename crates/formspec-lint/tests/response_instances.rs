@@ -231,3 +231,108 @@ fn local_keys_can_differ_from_upstream_keys_and_fallback_is_allowed() {
     doc["instances"]["inline"] = json!({"data": null});
     assert_clean(&doc);
 }
+
+#[test]
+fn row_references_validate_key_field_target_path_and_completed_status() {
+    let mut doc = definition();
+    doc["items"] = json!([
+        {
+            "key": "entries",
+            "type": "group",
+            "repeatable": true,
+            "label": "Entries",
+            "rowReferences": [{
+                "keyField": "entryId",
+                "selection": {
+                    "definition": {"url": "urn:example:followup"},
+                    "subject": [{"key": "orgId", "op": "eq", "from": {"subject": "orgId"}}],
+                    "status": "completed",
+                    "cardinality": "latest-per-subject",
+                    "pin": "none"
+                },
+                "targetPath": "refs[*].entryId"
+            }],
+            "children": [
+                {"key": "entryId", "type": "field", "dataType": "string", "label": "Entry ID"}
+            ]
+        }
+    ]);
+    assert_clean(&doc);
+
+    let mut bad_key = doc.clone();
+    bad_key["items"][0]["rowReferences"][0]["keyField"] = json!("missing");
+    assert_error(&bad_key, "E300", "$.items[0].rowReferences[0].keyField");
+
+    let mut bad_status = doc.clone();
+    bad_status["items"][0]["rowReferences"][0]["selection"]["status"] = json!("current");
+    assert_error(
+        &bad_status,
+        "E305",
+        "$.items[0].rowReferences[0].selection.status",
+    );
+
+    let mut bad_subject = doc.clone();
+    bad_subject["items"][0]["rowReferences"][0]["selection"]["subject"][0]["from"] =
+        json!({"subject": "unknownKey"});
+    assert_error(
+        &bad_subject,
+        "E307",
+        "$.items[0].rowReferences[0].selection.subject[0].from.subject",
+    );
+
+    let mut bad_route = doc.clone();
+    bad_route["items"][0]["rowReferences"][0]["selection"]["subject"][0]["from"] =
+        json!({"routeParam": "org"});
+    assert_error(
+        &bad_route,
+        "E306",
+        "$.items[0].rowReferences[0].selection.subject[0].from.routeParam",
+    );
+
+    // Definition without top-level `instances` must still lint `rowReferences` thoroughly.
+    let mut no_instances = doc;
+    no_instances.as_object_mut().unwrap().remove("instances");
+    assert_clean(&no_instances);
+
+    let mut no_inst_bad_status = no_instances.clone();
+    no_inst_bad_status["items"][0]["rowReferences"][0]["selection"]["status"] = json!("current");
+    assert_error(
+        &no_inst_bad_status,
+        "E305",
+        "$.items[0].rowReferences[0].selection.status",
+    );
+
+    let mut no_inst_bad_mapping = no_instances.clone();
+    no_inst_bad_mapping["items"][0]["rowReferences"][0]["selection"]["mapping"] =
+        json!("https://example.org/mappings/disallow");
+    assert_error(
+        &no_inst_bad_mapping,
+        "E305",
+        "$.items[0].rowReferences[0].selection.mapping",
+    );
+
+    let mut non_keyable_decimal = no_instances.clone();
+    non_keyable_decimal["items"][0]["children"][0]["dataType"] = json!("decimal");
+    assert_error(
+        &non_keyable_decimal,
+        "E300",
+        "$.items[0].rowReferences[0].keyField",
+    );
+
+    let mut nested_repeat = no_instances;
+    let inner = nested_repeat["items"][0].clone();
+    nested_repeat["items"] = json!([
+        {
+            "key": "outer",
+            "type": "group",
+            "repeatable": true,
+            "label": "Outer",
+            "children": [inner]
+        }
+    ]);
+    assert_error(
+        &nested_repeat,
+        "E300",
+        "$.items[0].children[0].rowReferences[0]",
+    );
+}

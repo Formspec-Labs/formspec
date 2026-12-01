@@ -1258,6 +1258,14 @@
               "seedFrom": {
                 "$ref": "#/$defs/SeedFrom"
               },
+              "rowReferences": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/RowReference"
+                },
+                "description": "Referential integrity rules blocking Submit removal of rows referenced by filed Responses of other forms within the same scope (core §4.2.2.2)."
+              },
               "$ref": {
                 "type": "string",
                 "format": "uri",
@@ -1293,21 +1301,42 @@
                 ]
               }
             ],
-            "if": {
-              "required": [
-                "seedFrom"
-              ]
-            },
-            "then": {
-              "properties": {
-                "repeatable": {
-                  "const": true
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "seedFrom"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "repeatable": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "repeatable"
+                  ]
                 }
               },
-              "required": [
-                "repeatable"
-              ]
-            }
+              {
+                "if": {
+                  "required": [
+                    "rowReferences"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "repeatable": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "repeatable"
+                  ]
+                }
+              }
+            ]
           }
         },
         {
@@ -1943,6 +1972,33 @@
           "minLength": 1,
           "description": "FEL Boolean predicate evaluated at creation for each source element. Use $.field for the candidate, subject() for the Response subject, and literal names for declared instances.",
           "examples": ["empty($.closed)"]
+        }
+      }
+    },
+    "RowReference": {
+      "type": "object",
+      "description": "Referential integrity rule refusing Submit removal of repeat rows still referenced by filed Responses within the same scope (Core §4.2.2.2).",
+      "required": ["keyField", "selection", "targetPath"],
+      "additionalProperties": false,
+      "properties": {
+        "keyField": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Direct scalar child field key identifying each row of this repeatable Group."
+        },
+        "selection": {
+          "$ref": "https://formspec.org/schemas/response/1.0#/$defs/ResponseSelection",
+          "description": "Same-scope completed ResponseSelection whose delivered data may reference row identifiers."
+        },
+        "targetPath": {
+          "type": "string",
+          "minLength": 1,
+          "description": "FieldRef path within selected Response.data holding referenced key values (use [*] for repeated segments)."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional domain-neutral refusal message surfaced when a referenced row is missing at Submit."
         }
       }
     },

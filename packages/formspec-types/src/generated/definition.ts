@@ -1337,6 +1337,27 @@ export interface SeedFrom {
   where?: string;
 }
 /**
+ * Referential integrity rule refusing Submit removal of repeat rows still referenced by filed Responses within the same scope (Core §4.2.2.2).
+ *
+ * This interface was referenced by `FormDefinition`'s JSON-Schema
+ * via the `definition` "RowReference".
+ */
+export interface RowReference {
+  /**
+   * Direct scalar child field key identifying each row of this repeatable Group.
+   */
+  keyField: string;
+  selection: ResponseSelection;
+  /**
+   * FieldRef path within selected Response.data holding referenced key values (use [*] for repeated segments).
+   */
+  targetPath: string;
+  /**
+   * Optional domain-neutral refusal message surfaced when a referenced row is missing at Submit.
+   */
+  message?: string;
+}
+/**
  * Advisory presentation hints for an Item. All properties OPTIONAL. A conforming processor MAY ignore any property. Presentation hints MUST NOT affect data capture, validation, calculation, or submission semantics. These are Tier 1 hints; overridden by Theme (Tier 2) and Component (Tier 3) specifications. Properties do NOT cascade from parent Group to child Items.
  *
  * This interface was referenced by `FormDefinition`'s JSON-Schema

@@ -33,6 +33,7 @@ pub enum ProjectionConsumer {
 }
 
 impl ProjectionConsumer {
+    /// Return the consumer Definition targeted by this projection.
     fn definition(&self) -> &Value {
         match self {
             Self::Instance { definition, .. } | Self::Prefill { definition, .. } => definition,
@@ -103,7 +104,7 @@ pub struct InstanceProjectionDiagnostic {
 
 impl InstanceProjectionDiagnostic {
     /// Builds a finding pointing into the consuming instance.
-    fn new(
+    pub fn new(
         code: InstanceProjectionCode,
         json_pointer: impl Into<String>,
         upstream_version: Option<&str>,
@@ -117,6 +118,15 @@ impl InstanceProjectionDiagnostic {
         }
     }
 }
+
+/// Validates a mapped catalog `definition-response` source against eligible upstream Definition versions.
+pub type MappedCatalogCheck<'a> = &'a dyn Fn(
+    &Value,
+    &Value,
+    &[(&str, &Value)],
+    Option<&ProjectionConsumer>,
+    &mut Vec<InstanceProjectionDiagnostic>,
+);
 
 /// Checks a response projection against every eligible upstream Definition version.
 ///
@@ -150,6 +160,31 @@ pub fn check_instance_projection(
     instance: &Value,
     consumer: Option<&ProjectionConsumer>,
     upstream_definitions: &[Value],
+) -> Vec<InstanceProjectionDiagnostic> {
+    check_instance_projection_with_mapped_checker(instance, consumer, upstream_definitions, None)
+}
+
+/// Checks a response projection with an optional mapped-catalog validator.
+///
+/// Passing `None` preserves the standalone core behavior (reporting `SchemaUnsupported` for
+/// mapped catalog sources). Higher-level linters such as `formspec-lint` supply a callback that
+/// resolves the Mapping document, validates its upstream reads against each eligible Definition,
+/// and verifies that every mapped output conforms to the catalog `schema`.
+///
+/// # Examples
+///
+/// ```
+/// use formspec_core::check_instance_projection_with_mapped_checker;
+/// use serde_json::json;
+///
+/// let instance = json!({"data": {"rate": 5}});
+/// assert!(check_instance_projection_with_mapped_checker(&instance, None, &[], None).is_empty());
+/// ```
+pub fn check_instance_projection_with_mapped_checker(
+    instance: &Value,
+    consumer: Option<&ProjectionConsumer>,
+    upstream_definitions: &[Value],
+    mapped_checker: Option<MappedCatalogCheck<'_>>,
 ) -> Vec<InstanceProjectionDiagnostic> {
     use InstanceProjectionCode as Code;
 
@@ -253,11 +288,16 @@ pub fn check_instance_projection(
         ));
     }
 
+    let mapped_catalog = catalog && response.get("mapping").is_some() && mapped_checker.is_some();
     let (catalog_fields, catalog_shape_known) = if catalog {
         check_catalog_subject_keys(response, consumer_subject, &mut diagnostics);
-        let diagnostic_count = diagnostics.len();
-        let fields = catalog_schema_properties(instance, response, &mut diagnostics);
-        (fields, diagnostics.len() == diagnostic_count)
+        if mapped_catalog {
+            (None, true)
+        } else {
+            let diagnostic_count = diagnostics.len();
+            let fields = catalog_schema_properties(instance, response, &mut diagnostics);
+            (fields, diagnostics.len() == diagnostic_count)
+        }
     } else {
         (None, false)
     };
@@ -284,6 +324,7 @@ pub fn check_instance_projection(
         a.cmp(b).then_with(|| a_text.cmp(b_text))
     });
     let mut baseline = None;
+    let mut mapped_eligible = Vec::new();
     for versions in eligible.chunk_by(|(_, a, _), (_, b, _)| a == b) {
         let (_, version, definition) = versions[0];
         if versions.len() > 1 {
@@ -294,6 +335,9 @@ pub fn check_instance_projection(
                 format!("More than one supplied Definition has version '{version}'."),
             ));
             continue;
+        }
+        if mapped_catalog {
+            mapped_eligible.push((version, definition));
         }
         if let Some((schema_pointer, properties)) = catalog_fields {
             check_catalog_fields(
@@ -351,6 +395,15 @@ pub fn check_instance_projection(
             subject,
             version,
             member,
+            &mut diagnostics,
+        );
+    }
+    if mapped_catalog && let Some(checker) = mapped_checker {
+        checker(
+            instance,
+            response,
+            &mapped_eligible,
+            consumer,
             &mut diagnostics,
         );
     }

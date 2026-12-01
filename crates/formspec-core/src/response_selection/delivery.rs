@@ -1,4 +1,5 @@
 //! Exact JSON delivery, schema-path projection and digesting.
+// Rust guideline compliant 2026-02-21
 
 use std::collections::BTreeMap;
 
@@ -158,6 +159,9 @@ pub(super) fn deliver(
                 .as_ref()
                 .filter(|resolved| &resolved.reference.url == url)?;
             let document = parse_mapping_document_from_value(&resolved.document).ok()?;
+            if document.auto_map && context.projection.is_none() {
+                return None;
+            }
             let source = serde_json::from_str(value.get()).ok()?;
             let result = execute_mapping_doc(&document, &source, MappingDirection::Forward);
             if !result.diagnostics.is_empty() {

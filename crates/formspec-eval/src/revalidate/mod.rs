@@ -1,4 +1,5 @@
 //! Phase 3: Revalidate — validate all constraints and shapes.
+// Rust guideline compliant 2026-02-21
 #![allow(clippy::missing_docs_in_private_items)]
 
 mod expr;
@@ -223,14 +224,12 @@ pub(crate) fn explanation_findings(
         let Some(shape) = shapes_by_id.get(id) else {
             continue;
         };
-        let mode = match shape
-            .get("explanation")
-            .or_else(|| definition.get("warningExplanation"))
-            .and_then(Value::as_str)
-        {
-            Some("confirm") => crate::explanations::ExplanationMode::Confirm,
-            Some("explain") => crate::explanations::ExplanationMode::Explain,
-            Some("acknowledge") => crate::explanations::ExplanationMode::Acknowledge,
+        let mode = match formspec_core::definition_shapes::effective_explanation_mode(
+            *shape, definition,
+        ) {
+            "confirm" => crate::explanations::ExplanationMode::Confirm,
+            "explain" => crate::explanations::ExplanationMode::Explain,
+            "acknowledge" => crate::explanations::ExplanationMode::Acknowledge,
             _ => continue,
         };
         let state = state.get_or_insert_with(|| {

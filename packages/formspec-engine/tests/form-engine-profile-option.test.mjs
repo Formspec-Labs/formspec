@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FormEngine, evaluateDefinition, preactReactiveRuntime } from '../dist/index.js';
+import { definitionHasWarningExplanations } from '../dist/engine/warning-explanations.js';
+import { buildFormspecResponseEnvelope } from '../dist/engine/response-assembly.js';
 
 function buildDefinition() {
   return {
@@ -324,6 +326,124 @@ test('on-demand preserves a flat and nested conflict in a saved Response', () =>
     engine.loadResponseData({ group: { amount: 3 } });
     assert.equal(engine.getValidationReport(options).valid, true);
     assert.deepEqual(engine.getResponseSnapshot(options).response.data, { group: { amount: 3 } });
+    engine.dispose();
+  }
+});
+
+test('subject-declaring Definitions require a matching filing-unit identity before completion (fs-6l3i)', () => {
+  const type = 'urn:test:filing-unit';
+  const baseDef = { ...buildDefinition(), shapes: [] };
+
+  // Keyed unit without constructor responseSubject refuses completion & rejects late unkeyed subject.
+  const keyedDef = { ...baseDef, subject: { type, keys: { org: { dataType: 'string' } } } };
+  const missingKeyed = new FormEngine(keyedDef);
+  try {
+    const submitReport = missingKeyed.getValidationReport({ profile: 'on-submit' });
+    assert.equal(submitReport.valid, false);
+    assert.equal(submitReport.results[0].path, '#subjectType');
+    assert.throws(() => missingKeyed.getResponse({ profile: 'on-submit' }), /Response subject refused/);
+    assert.throws(() => missingKeyed.getResponseSnapshot({ profile: 'on-submit' }), /Response subject refused/);
+    assert.throws(
+      () => missingKeyed.getResponse({ profile: 'on-submit', subject: { id: 'late-host', type } }),
+      /Supply subject identity through the responseSubject constructor option/,
+    );
+  } finally {
+    missingKeyed.dispose();
+  }
+
+  // Valid keyed unit completes cleanly.
+  const validKeyed = new FormEngine(keyedDef, { responseSubject: { type, keys: { org: 'org-1' } } });
+  try {
+    const completed = validKeyed.getResponse({ profile: 'on-submit' });
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.subject?.type, type);
+    assert.deepEqual(completed.subject?.keys, { org: 'org-1' });
+    assert.match(completed.subject?.id ?? '', /^[0-9a-f]{64}$/);
+  } finally {
+    validKeyed.dispose();
+  }
+
+  // Per-scope singleton: absent responseSubject fails; matching `{ type, keys: {} }` completes cleanly.
+  const singletonDef = { ...baseDef, subject: { type, keys: {} } };
+  const missingSingleton = new FormEngine(singletonDef);
+  try {
+    assert.equal(missingSingleton.getValidationReport({ profile: 'on-submit' }).valid, false);
+    assert.throws(() => missingSingleton.getResponse({ profile: 'on-submit' }), /Response subject refused/);
+  } finally {
+    missingSingleton.dispose();
+  }
+  const validSingleton = new FormEngine(singletonDef, { responseSubject: { type, keys: {} } });
+  try {
+    const completed = validSingleton.getResponse({ profile: 'on-submit' });
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.subject?.type, type);
+    assert.deepEqual(completed.subject?.keys, {});
+    assert.match(completed.subject?.id ?? '', /^[0-9a-f]{64}$/);
+  } finally {
+    validSingleton.dispose();
+  }
+
+  // Subjectless Definition preserves existing behavior.
+  const subjectless = new FormEngine(baseDef);
+  try {
+    assert.equal(subjectless.getResponse({ profile: 'on-submit' }).status, 'completed');
+  } finally {
+    subjectless.dispose();
+  }
+
+  // responseSubject with type but missing keys refuses Submit on keyed Definition.
+  const missingKeysEngine = new FormEngine(keyedDef, { responseSubject: { type } });
+  try {
+    assert.equal(missingKeysEngine.getValidationReport({ profile: 'on-submit' }).valid, false);
+    assert.throws(() => missingKeysEngine.getResponse({ profile: 'on-submit' }), /Response subject refused/);
+  } finally {
+    missingKeysEngine.dispose();
+  }
+
+  // buildFormspecResponseEnvelope defense-in-depth rejects array keys and mismatched subject.type.
+  const arrayKeysResp = buildFormspecResponseEnvelope({
+    definition: keyedDef,
+    data: { liveOk: false, submitOk: false, demandOk: false },
+    report: { valid: true, results: [] },
+    completionEligible: true,
+    timestamp: '2026-01-01T00:00:00Z',
+    subject: { id: 'id-1', type, keys: [] },
+  });
+  assert.equal(arrayKeysResp.status, 'in-progress');
+
+  const wrongTypeResp = buildFormspecResponseEnvelope({
+    definition: keyedDef,
+    data: { liveOk: false, submitOk: false, demandOk: false },
+    report: { valid: true, results: [] },
+    completionEligible: true,
+    timestamp: '2026-01-01T00:00:00Z',
+    subject: { id: 'id-1', type: 'urn:test:other', keys: { org: 'org-1' } },
+  });
+  assert.equal(wrongTypeResp.status, 'in-progress');
+});
+
+test('definitionHasWarningExplanations stops fallback on explanation: null (fs-vqun)', () => {
+  const baseDef = buildDefinition();
+  const def = {
+    ...baseDef,
+    warningExplanation: 'explain',
+    shapes: [
+      {
+        id: 'warnOptOut',
+        target: '#',
+        severity: 'warning',
+        explanation: null,
+        constraint: 'false',
+        message: 'Soft warning with explicit null explanation override',
+      },
+    ],
+  };
+  assert.equal(definitionHasWarningExplanations(def), false);
+
+  const engine = new FormEngine(def);
+  try {
+    assert.equal(engine.getResponse({ profile: 'on-submit' }).status, 'completed');
+  } finally {
     engine.dispose();
   }
 });

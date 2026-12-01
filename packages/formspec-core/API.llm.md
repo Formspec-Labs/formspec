@@ -1558,6 +1558,10 @@ type JsonLdDiagnostic = JsonLdContextDiagnostic;
 
 @filedesc Preserve supported Locale dialects through public authoring import.
 
+## `normalizeBcp47(code: string): string`
+
+Normalize BCP 47: lowercase language, title-case script, uppercase region.
+
 ## `resolvePageStructure(state: PageStructureInput, definitionItemKeys: string[]): ResolvedPageStructure`
 
 Resolves the current page structure from the component tree.
@@ -1778,6 +1782,26 @@ Get a specific locale state by BCP 47 code.
 Get the currently selected locale code in the editor.
 
 ##### `export(): ProjectBundle`
+
+#### type `FormspecCoreProject`
+
+Authoring-time project session: co-edited definition / component / theme / mappings,
+command dispatch, undo/redo, read-model queries, and export.
+
+Implemented by {@link RawProject}. Higher layers (e.g. formspec-studio-core) should
+depend on this type rather than the concrete class when only the contract is needed.
+
+```ts
+type FormspecCoreProject = IProjectCore;
+```
+
+#### type `CreateFormspecCoreProject`
+
+Factory shape for {@link createRawProject}. Returns a {@link FormspecCoreProject}.
+
+```ts
+type CreateFormspecCoreProject = (options?: ProjectOptions) => FormspecCoreProject;
+```
 
 ## `resolvePageStructureFromTree(tree: TreeNode, pageMode: 'single' | 'wizard' | 'tabs', allItemKeys: string[]): ResolvedPageStructure`
 

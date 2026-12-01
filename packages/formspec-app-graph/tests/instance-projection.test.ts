@@ -1,7 +1,56 @@
 /** @filedesc AppGraph pairs response projections with every loaded upstream version. */
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
 import { beforeAll, expect, it, vi } from 'vitest';
 import { initFormspecEngine, initFormspecEngineTools, lintDocument } from '@formspec-org/engine';
-import { documentLintValidator, produceBundleExportAppGraphValidationReport, validateAppGraph, type AppGraphContext, type AppGraphDocumentLinter, type ResolvedArtifactHandle } from '../src/index.js';
+import { documentLintValidator, produceBundleExportAppGraphValidationReport, validateAppGraph, type AppGraphContext, type AppGraphDocumentLinter, type AppGraphSchemaValidator, type ResolvedArtifactHandle } from '../src/index.js';
+
+const SCHEMAS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../schemas');
+function readSchemaJson(file: string): unknown {
+  return JSON.parse(readFileSync(resolve(SCHEMAS_ROOT, file), 'utf8')) as unknown;
+}
+function createRealSchemaValidator(): AppGraphSchemaValidator {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  for (const name of [
+    'common.schema.json',
+    'validation-mapping.schema.json',
+    'issuer.schema.json',
+    'validation-result.schema.json',
+    'verification-receipt.schema.json',
+    'response-selection.schema.json',
+    'response.schema.json',
+    'definition.schema.json',
+    'data-sources.schema.json',
+    'mapping.schema.json',
+    'surface.schema.json',
+  ]) {
+    ajv.addSchema(readSchemaJson(name));
+  }
+  const validators = {
+    appManifest: ajv.compile(readSchemaJson('bundle-manifest.schema.json')),
+    definition: ajv.compile({ $ref: 'https://formspec.org/schemas/definition/1.0' }),
+    dataSources: ajv.compile({ $ref: 'https://formspec.org/schemas/dataSources/1.0' }),
+    mapping: ajv.compile({ $ref: 'https://formspec.org/schemas/mapping/1.0' }),
+    surface: ajv.compile({ $ref: 'https://formspec.org/schemas/surface/0.4' }),
+  };
+  return ({ artifactKind, document }) => {
+    const validate = validators[artifactKind as keyof typeof validators];
+    if (!validate) return { ok: true };
+    const ok = validate(document);
+    return {
+      ok,
+      issues: (validate.errors ?? []).map((error) => ({
+        keyword: error.keyword,
+        path: error.instancePath,
+        message: error.message ?? 'schema validation failed',
+      })),
+    };
+  };
+}
 
 const upstreamUrl = 'https://example.gov/definitions/upstream';
 const subject = { type: 'urn:example:filing', keys: { year: { dataType: 'integer' } } };
@@ -280,4 +329,274 @@ it.each(['schema-errors', 'unresolved-artifacts'])('preserves the %s refusal bef
   });
   expect(loadProjectionLinter).not.toHaveBeenCalled();
   expect(report.phases).toContainEqual(expect.objectContaining({ phase: 'cross-artifact', status: 'skipped', reason }));
+});
+
+it('checks Mapping-backed catalog sources once against resolved Mapping handles', async () => {
+  const dsUrl = 'https://example.gov/data-sources';
+  const mapUrl = 'https://example.gov/mappings/summary';
+  const makeUpstream = (statusKey = 'status') => ({
+    slot: 'definitions[0]',
+    artifactKind: 'definition',
+    status: 'loaded' as const,
+    ref: { url: 'urn:example:report', version: '1.0.0' },
+    document: {
+      $formspec: '1.0', url: 'urn:example:report', version: '1.0.0', status: 'active', title: 'Upstream',
+      subject: { type: 'urn:example:org', keys: { org: { dataType: 'string' } } },
+      items: [{ key: statusKey, type: 'field', dataType: 'string', label: 'Status' }],
+      binds: [{ path: statusKey, required: 'true' }],
+    },
+  });
+  const makeCatalog = (summaryType = 'string') => ({
+    $formspecDataSources: '1.0',
+    id: dsUrl,
+    version: '1.0.0',
+    sources: [{
+      id: 'summary',
+      kind: 'definition-response',
+      runtime: { delivery: 'snapshot' },
+      availability: { level: 'app' },
+      responseSelection: {
+        definition: { url: 'urn:example:report', compatibleVersions: '>=1.0.0 <2.0.0' },
+        subject: [],
+        cardinality: 'latest',
+        mapping: mapUrl,
+      },
+      schema: {
+        type: 'object',
+        required: ['summaryStatus'],
+        additionalProperties: false,
+        properties: { summaryStatus: { type: summaryType } },
+      },
+    }],
+  });
+  const mappingDoc = {
+    $formspecMapping: '1.0',
+    version: '1.0.0',
+    definitionRef: 'urn:example:report',
+    definitionVersion: '1.0.0',
+    targetSchema: { format: 'json' },
+    rules: [{ sourcePath: 'status', targetPath: 'summaryStatus', transform: 'preserve' }],
+  };
+  const runMapped = async (statusKey = 'status', summaryType = 'string') => {
+    const u = makeUpstream(statusKey);
+    const ds = makeCatalog(summaryType);
+    return produceBundleExportAppGraphValidationReport({
+      manifest: {
+        $formspecBundle: '2.2', id: 'https://example.gov/app', version: '1.0.0',
+        definitions: [{ url: 'urn:example:report', version: '1.0.0' }],
+        dataSources: [{ url: dsUrl, version: '1.0.0' }],
+        mappings: [{ url: mapUrl, version: '1.0.0' }],
+      },
+      documents: { 'urn:example:report': u.document, [dsUrl]: ds, [mapUrl]: mappingDoc },
+      schemaValidators: () => ({ ok: true }),
+      loadProjectionLinter: async () => lintDocument,
+    });
+  };
+  expect((await runMapped()).report.diagnostics.filter(d => d.severity === 'error')).toEqual([]);
+  const missing = (await runMapped('renamed')).report.diagnostics;
+  expect(missing.filter(d => d.code === 'INSTANCE-PROJECTION-PATH-MISSING')).toHaveLength(1);
+  const badType = (await runMapped('status', 'integer')).report.diagnostics;
+  expect(badType.filter(d => d.code === 'INSTANCE-PROJECTION-FIELD-TYPE-MISMATCH')).toHaveLength(1);
+});
+
+it('checks historical Definition versions supplied by hostEvidence and distinguishes unavailable history', async () => {
+  const url = 'urn:example:report';
+  const consumerUrl = 'urn:example:consumer';
+  const pinnedDef = (version: string, optValue: string, optLabel = 'Open') => ({
+    $formspec: '1.0', url, version, status: 'active', title: 'Report',
+    subject: { type: 'urn:example:org', keys: { org: { dataType: 'string' } } },
+    items: [{ key: 'stage', type: 'field', dataType: 'choice', label: 'Stage', options: [{ value: optValue, label: optLabel }] }],
+  });
+  const consumerDef = {
+    $formspec: '1.0', url: consumerUrl, version: '1.0.0', status: 'active', title: 'Consumer',
+    subject: { type: 'urn:example:org', keys: { org: { dataType: 'string' } } },
+    instances: {
+      prior: {
+        response: {
+          definition: { url, compatibleVersions: '>=1.0.0 <3.0.0' },
+          subject: [{ key: 'org', op: 'eq', from: { subject: 'org' } }],
+          status: 'completed',
+          cardinality: 'latest',
+          pin: 'none',
+        },
+        schema: { stage: 'choice' },
+      },
+    },
+    items: [{
+      key: 'copy', type: 'field', dataType: 'choice', label: 'Copy',
+      options: [{ value: 'active', label: 'Active' }],
+      prePopulate: { instance: 'prior', path: 'stage' },
+    }],
+  };
+  const currentUpstream = pinnedDef('2.0.0', 'active');
+  const validateHistory = (historicalDefinitions: { status: 'available'; definitions: unknown[] } | { status: 'unavailable'; reason?: string }) =>
+    produceBundleExportAppGraphValidationReport({
+      manifest: {
+        $formspecBundle: '2.2', id: 'https://example.gov/app', version: '1.0.0',
+        definitions: [{ url, version: '2.0.0' }, { url: consumerUrl, version: '1.0.0' }],
+      },
+      documents: { [url]: currentUpstream, [consumerUrl]: consumerDef },
+      hostEvidence: { historicalDefinitions },
+      schemaValidators: () => ({ ok: true }),
+      loadProjectionLinter: async () => lintDocument,
+    });
+
+  // Historical v1.0.0 option value differs -> OptionValuesMismatch citing 1.0.0.
+  const mismatch = await validateHistory({ status: 'available', definitions: [pinnedDef('1.0.0', 'legacy')] });
+  expect(mismatch.report.diagnostics.filter(d => d.code === 'INSTANCE-PROJECTION-OPTION-VALUES-MISMATCH')).toEqual([
+    expect.objectContaining({ details: expect.objectContaining({ upstreamVersion: '1.0.0' }) }),
+  ]);
+
+  // Historical v1.0.0 with label-only difference -> clean pass.
+  const labelOnly = await validateHistory({ status: 'available', definitions: [pinnedDef('1.0.0', 'active', 'Prior Label')] });
+  expect(labelOnly.report.diagnostics.filter(d => d.severity === 'error')).toEqual([]);
+
+  // Unavailable historical source -> explicit error diagnostic distinguishing unverified history.
+  const unavailable = await validateHistory({ status: 'unavailable', reason: 'registry-offline' });
+  expect(unavailable.report.diagnostics.filter(d => d.code === 'APP-GRAPH-HISTORICAL-DEFINITIONS-UNAVAILABLE')).toEqual([
+    expect.objectContaining({ severity: 'error', details: expect.objectContaining({ reason: 'registry-offline' }) }),
+  ]);
+});
+
+it('checks same-URL catalog prefill across overlapping identical, incompatible historical, and conflicting versions with real Ajv validators (fs-vzpa)', async () => {
+  const dsUrl = 'https://example.gov/data-sources-same-url';
+  const sameDefUrl = 'https://example.gov/definitions/annual-plan';
+  const surfaceUrl = 'https://example.gov/surfaces/annual-plan';
+  const makePlan = (version: string, stageValue = 'approved', extraField?: string) => ({
+    $formspec: '1.0',
+    url: sameDefUrl,
+    version,
+    status: 'active',
+    title: 'Annual Plan',
+    subject: { type: 'urn:example:org', keys: { org: { dataType: 'string' }, year: { dataType: 'integer' } } },
+    items: [
+      {
+        key: 'stage',
+        type: 'field',
+        dataType: 'choice',
+        label: 'Stage',
+        options: [{ value: stageValue, label: stageValue }],
+      },
+      ...(extraField ? [{ key: extraField, type: 'field', dataType: 'string', label: 'Extra' }] : []),
+    ],
+  });
+
+  const planV2 = makePlan('2.0.0', 'approved');
+  const catalogDoc = {
+    $formspecDataSources: '1.0',
+    id: dsUrl,
+    version: '1.0.0',
+    sources: [{
+      id: 'response:prior-plan',
+      kind: 'definition-response',
+      owner: 'formspec',
+      scope: 'route',
+      runtime: {
+        delivery: 'snapshot',
+        cache: { mode: 'snapshot' },
+        authorizationBoundary: 'formspec-session',
+        failureMode: 'block-render',
+        provenance: { kind: 'definition-response', source: 'response:prior-plan' },
+      },
+      availability: { level: 'app' },
+      responseSelection: {
+        definition: { url: sameDefUrl, compatibleVersions: '>=1.0.0 <3.0.0' },
+        subject: [{ key: 'org', op: 'eq', from: { routeParam: 'org' } }],
+        status: 'completed',
+        cardinality: 'latest',
+        pin: 'none',
+      },
+      schema: {
+        type: 'object',
+        properties: { stage: { type: 'string' } },
+      },
+    }],
+  };
+
+  const surfaceDoc = {
+    $formspecSurface: '0.2',
+    id: 'annualPlanSurface',
+    entry: 'plan',
+    routes: [{
+      id: 'plan',
+      path: '/orgs/{org}/plans/{year}',
+      params: [{ name: 'org', type: 'string' }, { name: 'year', type: 'string' }],
+      slots: [{
+        id: 'form',
+        slotType: 'definition-form',
+        binding: {
+          definitionRef: sameDefUrl,
+          subjectKeys: { org: 'org', year: 'year' },
+          initialData: { catalogRef: dsUrl, sourceRef: 'response:prior-plan' },
+        },
+      }],
+    }],
+  };
+
+  const manifest = {
+    $formspecBundle: '2.2',
+    id: 'https://example.gov/app-same-url',
+    version: '1.0.0',
+    definitions: [{ url: sameDefUrl, version: '2.0.0' }],
+    dataSources: [{ url: dsUrl, version: '1.0.0' }],
+    surfaces: [{ url: surfaceUrl, version: '1.0.0' }],
+  };
+
+  const schemaValidators = createRealSchemaValidator();
+
+  // Overlapping identical 2.0.0 + compatible historical 1.0.0 in hostEvidence must pass cleanly (no false VersionAmbiguous).
+  const overlappingClean = await produceBundleExportAppGraphValidationReport({
+    manifest,
+    documents: { [sameDefUrl]: planV2, [dsUrl]: catalogDoc, [surfaceUrl]: surfaceDoc },
+    hostEvidence: {
+      historicalDefinitions: {
+        status: 'available',
+        definitions: [makePlan('2.0.0', 'approved'), makePlan('1.0.0', 'approved')],
+      },
+    },
+    schemaValidators,
+    loadProjectionLinter: async () => lintDocument,
+  });
+  expect(overlappingClean.report.diagnostics.filter(d => d.severity === 'error')).toEqual([]);
+
+  // Incompatible historical 1.0.0 option value reaches real Prefill validation via initialData binding.
+  const mismatchHistory = await produceBundleExportAppGraphValidationReport({
+    manifest,
+    documents: { [sameDefUrl]: planV2, [dsUrl]: catalogDoc, [surfaceUrl]: surfaceDoc },
+    hostEvidence: {
+      historicalDefinitions: {
+        status: 'available',
+        definitions: [makePlan('1.0.0', 'legacy')],
+      },
+    },
+    schemaValidators,
+    loadProjectionLinter: async () => lintDocument,
+  });
+  expect(mismatchHistory.report.diagnostics).toContainEqual(
+    expect.objectContaining({
+      code: 'INSTANCE-PROJECTION-OPTION-VALUES-MISMATCH',
+      severity: 'error',
+      details: expect.objectContaining({ upstreamVersion: '1.0.0' }),
+    }),
+  );
+
+  // Conflicting same-version 2.0.0 (different content) in historicalDefinitions MUST still trigger VersionAmbiguous.
+  const conflictingSameVersion = await produceBundleExportAppGraphValidationReport({
+    manifest,
+    documents: { [sameDefUrl]: planV2, [dsUrl]: catalogDoc, [surfaceUrl]: surfaceDoc },
+    hostEvidence: {
+      historicalDefinitions: {
+        status: 'available',
+        definitions: [makePlan('2.0.0', 'approved', 'driftedField')],
+      },
+    },
+    schemaValidators,
+    loadProjectionLinter: async () => lintDocument,
+  });
+  expect(conflictingSameVersion.report.diagnostics).toContainEqual(
+    expect.objectContaining({
+      code: 'INSTANCE-PROJECTION-VERSION-AMBIGUOUS',
+      severity: 'error',
+    }),
+  );
 });

@@ -106,35 +106,92 @@ component document. Component document wins on key conflicts — layout
 documents can set `pageMode`, `showProgress`, etc. without duplicating the
 whole definition.
 
-## `summarizeFormProgress(sectionPlan: readonly PageSequenceEntry[], state: EvaluatedFormState): FormProgressSummary`
+## `mergeSubmitTimingFindings(liveState: EvaluatedFormState, submitState: EvaluatedFormState | null, submitShapeIds: ReadonlySet<string>, explanationState: ExplanationStateLike | null): EvaluatedFormState`
+
+Merge Submit-timing Shape results from a paused Submit evaluation into a live `EvaluatedFormState`
+so the Workspace Findings margin matches the form-status tracker before and after Submit (including
+Submit-timing errors and `none`-mode Submit-timing warnings) while keeping live field flags fresh
+on every keystroke and avoiding duplicate raw rows for explanation-covered Submit-timing warnings.
+
+## `summarizeFormProgress(sectionPlan: readonly PageSequenceEntry[], state: EvaluatedFormState, explanationState: ExplanationStateLike | null, options?: SummarizeFormProgressOptions): FormProgressSummary`
+
+Count one evaluation for progress. `explanationState` is the engine's explanation state, or `null` where
+no warning asks for an answer: without it an answered follow-up is counted again as its warnings.
 
 ## `pageProgressIssue(counts: ProgressCounts): 'required' | 'unavailable' | 'invalid' | 'empty' | 'blocked-readonly' | undefined`
 
 ## `readFormProgressFindingRows(summary: FormProgressSummary, source: Pick<ValidationSummarySource, 'message' | 'field' | 'jumpable' | 'chrome'>): ProgressFindingRow[]`
 
+## `readFormProgressFollowUpRows(summary: FormProgressSummary, source: Pick<ValidationSummarySource, 'field' | 'jumpable' | 'chrome'> & {
+    message(followUp: ProgressFollowUp): string;
+}): ProgressFindingRow[]`
+
+One row per owed follow-up, worded like a finding row; `message` words the warning or the group.
+
 #### interface `ProgressCounts`
 
 - **toFix** (`number | null`): Null when validation was unavailable for this snapshot.
+- **toCheck** (`number | null`): Unexplained warnings plus owed follow-ups.
+- **followUps** (`number`): Owed warning explanations and group acknowledgements; each is also one of `toCheck`.
 
 #### interface `ProgressFinding`
 
 - **formLevel** (`boolean`): Whether this finding has no place in the rendered form.
+- **explained** (`boolean`): True when the respondent has recorded a current explanation or group acknowledgement for this warning.
+- **missingRequired** (`boolean`): True when this finding represents a blank required field (`constraintKind === 'required'`).
+- **untouchedRequired** (`boolean`): True when this blank required finding has not yet been touched/submitted and is deferred from `toFix`.
+
+#### interface `SummarizeFormProgressOptions`
+
+- **surfacedRequiredPaths** (`ReadonlySet<string> | 'all'`): Paths whose blank-required errors have been surfaced (e.g. individually touched by the user,
+or `'all'` after submit/check). When omitted, blank-required errors stay in `counts.missing`
+and are tagged `untouchedRequired: true` instead of incrementing `toFix`.
+
+#### interface `ExplanationStateLike`
+
+The engine's explanation state (`IFormEngine.getExplanationState()`): every Submit warning that asks for an answer.
+
+- **groups** (`readonly {
+        code: string;
+        shapeIds: readonly string[];
+        paths: readonly string[];
+        current: boolean;
+    }[]`): A group covers the firings it names; another Shape's warning that shares the code is not covered.
 
 #### interface `FormProgressSummary`
 
-- **form**: `ProgressCounts & {
-        ready: boolean | null;
-    }`
-- **sections**: `Array<{
-        id?: string;
-        counts: ProgressCounts;
-        filled: boolean;
-    }>`
-- **findings**: `ProgressFinding[]`
+- **findings** (`ProgressFinding[]`): Results counted by their own severity. Explanation errors and paired warnings are in `followUps`.
 
 #### interface `ProgressFindingRow`
 
 - **resultPath** (`string`): The concrete report path, including for findings without a rendered owner.
+- **followUp** (`ProgressFollowUp`): Set on the row for an owed follow-up. A host may link a group to the control that answers it.
+
+#### type `ProgressFollowUp`
+
+One warning answer the respondent still owes (Core §5.3.1): an instance explanation or a group
+acknowledgement that is missing or stale. A group is answered once for the whole form, so it has no section.
+
+```ts
+type ProgressFollowUp = {
+    sectionId?: string;
+    formLevel: boolean;
+} & FollowUpBody;
+```
+
+#### type `FollowUpBody`
+
+```ts
+type FollowUpBody = {
+    kind: 'instance';
+    shapeId: string;
+    path: string;
+} | {
+    kind: 'group';
+    code: string;
+    paths: readonly string[];
+};
+```
 
 ## `needGenerationAnchors(values: readonly unknown[]): string[]`
 
@@ -188,6 +245,55 @@ Whether one placement covers every instance of the other placement.
 
 ## `resolvePageSequence(definition: FormDefinition, options?: PageSequenceOptions): PageSequenceEntry[]`
 
+## `describeWizardStep(node: LayoutNode, index: number): {
+    id: string | undefined;
+    authoredSection: boolean;
+    title: string | undefined;
+    titleBind: string | undefined;
+    titleLocaleKey: string | undefined;
+    titleIndex: number;
+}`
+
+Title source for an explicit Wizard child, shared by the renderer and authoring checks.
+
+## `findAuthoredPageSection(page: PageSequenceEntry): LayoutNode | undefined`
+
+## `hasWizardSections(pages: readonly PageSequenceEntry[]): boolean`
+
+## `planExplicitPageRoot(definition: FormDefinition, options: PageSequenceOptions): LayoutNode | undefined`
+
+Apply the normal Component planner when the document supplies its own page control.
+
+## `resolveSectionTitlePlan(definition: FormDefinition, options?: PageSequenceOptions): {
+    id: string | undefined;
+    authoredSection: boolean;
+    title: string | undefined;
+    titleBind: string | undefined;
+    titleLocaleKey: string | undefined;
+    titleIndex: number;
+}[] | {
+    titleIndex: number;
+    id?: string;
+    title?: string;
+    /** Item whose Locale-resolved label supplies the generated title. */
+    titleBind?: string;
+    titleLocaleKey?: string;
+    /** Layout node ID of the Heading promoted to the page title. */
+    titleHeadingId?: string;
+    nodes: LayoutNode[];
+    /** Trailing instructions and controls shown on every page. */
+    sharedNodes?: LayoutNode[];
+    /** The Component root to wrap the selected nodes in when the authored root is split. */
+    container?: LayoutNode;
+    /** Unique field placement paths. A repeat template uses [*], an explicit index stays concrete. */
+    fields: string[];
+    /** Authored field templates assigned once across the plan, for fixed-width progress segments. */
+    fieldTemplates: string[];
+    groups: string[];
+}[]`
+
+Section titles from the same planner inputs the respondent view uses.
+
 #### interface `PageSequenceEntry`
 
 - **titleBind** (`string`): Item whose Locale-resolved label supplies the generated title.
@@ -201,7 +307,7 @@ Whether one placement covers every instance of the other placement.
 
 - **component?**: `ComponentDocument`
 - **theme?**: `PlanContext['theme']`
-- **context?**: `Pick<PlanContext, 'formPresentation' | 'componentGraph' | 'hostEvidence' | 'isComponentAvailable' | 'nextId' | 'activeBreakpoint'>`
+- **context?**: `Partial<Pick<PlanContext, 'formPresentation' | 'componentGraph' | 'hostEvidence' | 'isComponentAvailable' | 'nextId' | 'activeBreakpoint'>>`
 
 ## `interpolateParams(node: any, params: any): void`
 
@@ -209,6 +315,59 @@ Replace `{param}` placeholders in a component tree node with values from
 a params object. Walks string properties, arrays, and nested objects
 recursively. Used during custom component expansion to substitute
 parameterized values declared in component document templates.
+
+## `planDefinitionLayout(options: PlanDefinitionLayoutOptions): PlannedDefinitionLayout`
+
+Compute the effective LayoutNode tree for a FormDefinition using the exact
+cascade shared by React rendering and Surface transition-supply planning:
+platform + granted Theme merge, merged formPresentation, responsive breakpoint,
+pageMode / Component tree / Definition fallback, and auto-placed ActionButtons.
+
+#### interface `PlanDefinitionLayoutOptions`
+
+- **definition**: `FormDefinition`
+- **componentDocument?**: `(ComponentDocument & {
+        formPresentation?: Record<string, unknown>;
+    }) | null | undefined`
+- **themeDocument?**: `ThemeDocument | null | undefined`
+- **activeBreakpoint?**: `string | null | undefined`
+- **componentGraph?**: `ComponentGraphProjectionContext | null | undefined`
+- **hostEvidence?**: `LayoutHostEvidence | null | undefined`
+- **autoPlacedActionRefs?**: `readonly string[] | undefined`
+- **autoPlaceControls?**: `'always' | 'when-unauthored' | 'never' | undefined`
+- **showValidationSummary?**: `boolean | undefined`
+
+#### interface `PlannedDefinitionLayout`
+
+- **root**: `LayoutNode`
+- **workspace?**: `WorkspacePage[] | undefined`
+- **effectiveTheme**: `ThemeDocument`
+- **formPresentation?**: `Record<string, unknown> | undefined`
+
+## `planPageMode(definition: FormDefinition, ctx: PlanContext, mode: 'wizard' | 'tabs' | 'workspace'): {
+    root: LayoutNode;
+    workspace: {
+        content: LayoutNode;
+        id?: string;
+        title?: string;
+        titleBind?: string;
+        titleLocaleKey?: string;
+        titleHeadingId?: string;
+        nodes: LayoutNode[];
+        sharedNodes?: LayoutNode[];
+        container?: LayoutNode;
+        fields: string[];
+        fieldTemplates: string[];
+        groups: string[];
+    }[];
+} | {
+    root: LayoutNode;
+    workspace: undefined;
+} | undefined`
+
+#### interface `WorkspacePage`
+
+- **content**: `LayoutNode`
 
 ## `planComponentTree(tree: ComponentTreeNode, ctx: PlanContext, prefix?: string, customComponentStack?: Set<string>, applyThemePages?: boolean, graphPathSegments?: readonly string[] | null): LayoutNode`
 
@@ -327,6 +486,24 @@ When numeric breakpoints are available, performs a mobile-first cumulative
 cascade per Component Spec §9.3: all breakpoints whose minWidth ≤ the active
 breakpoint's minWidth are applied in ascending minWidth order, so later
 breakpoints win over earlier ones for conflicting keys.
+
+## `extractBreakpointEntries(themeBreakpoints?: Record<string, BreakpointSpec> | null, componentBreakpoints?: Record<string, BreakpointSpec> | null): Array<[string, number]>`
+
+Merge Theme and Component breakpoint maps (Component wins on colliding names)
+and return numeric `[name, minWidthPx]` pairs sorted ascending by `minWidth`.
+
+## `matchBreakpoint(themeBreakpoints: Record<string, BreakpointSpec> | null | undefined, componentBreakpoints: Record<string, BreakpointSpec> | null | undefined, matchesMinWidth: (minWidthPx: number) => boolean): string | null`
+
+Evaluate the largest matching mobile-first breakpoint across merged Theme +
+Component breakpoints using a pure `matchesMinWidth` predicate.
+
+#### type `BreakpointSpec`
+
+```ts
+type BreakpointSpec = number | string | {
+    minWidth?: number;
+};
+```
 
 ## `isRichText(source: string): boolean`
 
@@ -914,6 +1091,14 @@ Closed suffix set for `$ui.<ChromeStringKey>` (Locale spec §3.1.10), one-for-on
 type ChromeStringKey = keyof typeof UI_STRINGS;
 ```
 
+## `stripSeverityPrefix(message: string): string`
+
+Strip one or more leading severity prefixes (`WARNING:`, `Error:`, `Info —`, etc.).
+
+## `dedupeSeverityPrefix(message: string): string`
+
+Collapse doubled leading severity prefixes (`Warning: WARNING: ...` → `Warning: ...`).
+
 ## `validationResultPath(result: ValidationResult): string`
 
 The path a finding names: its source when it has one, else its path.
@@ -927,6 +1112,11 @@ The rows a ValidationSummary shows now. Empty while the component's gate is clos
 before a submit, `continuous` before a submit or a touch). `showFieldErrorsByDefault` is the renderer's
 default for a component that does not say: the default look lists field findings, USWDS lists only
 form-level ones unless asked, as its reference pattern does.
+
+## `summaryRowWording(source: Pick<ValidationSummarySource, 'field' | 'jumpable' | 'chrome'>, path: string, message: string, jumpLinks: boolean): Pick<ValidationSummaryRow, 'label' | 'text' | 'jumpPath' | 'jumpHref'>`
+
+@internal Word one row for a path (empty at form level) as its field shows it, linked when the field can
+take the jump. Finding rows and owed follow-up rows read the same.
 
 #### interface `ValidationSummaryComp`
 
@@ -979,4 +1169,86 @@ Renderer chrome (`$ui.<key>`), in the active Locale.
 - **jumpPath** (`string | null`): The field a row jumps to, when the component asks for jump links and the target can take the jump.
 - **jumpHref** (`string | null`): `#<control id>` — the row is a link to a place on the page, which is what a screen reader calls it and
 what a `<button>` cannot flow as; null when the field has no control to name.
+
+## `warningAcknowledgementLegend(group: Pick<WarningAcknowledgementGroupInput, 'shapeIds' | 'paths'> & {
+    code?: string;
+}, resolveText: WarningAcknowledgementSource['resolveText']): string`
+
+A group's heading: the first authored `explanationPrompt` among its Shapes, else a clear count.
+
+## `readWarningAcknowledgementGroups(state: WarningAcknowledgementStateInput, source: WarningAcknowledgementSource): WarningAcknowledgementGroupView[]`
+
+Build the renderer-agnostic grouped acknowledgement panels for the current Submit state.
+
+## `HIDDEN_ANSWERS_OMITTED_CODE`
+
+Built-in grouped acknowledgement code for non-relevant held answers excluded at Submit.
+
+#### interface `WarningAcknowledgementGroupInput`
+
+- **code**: `string`
+- **basis?**: `string`
+- **shapeIds?**: `readonly string[]`
+- **paths**: `readonly string[]`
+- **current**: `boolean`
+- **added**: `readonly string[]`
+- **removed**: `readonly string[]`
+
+#### interface `WarningAcknowledgementStateInput`
+
+- **groups?**: `readonly WarningAcknowledgementGroupInput[]`
+- **entries?**: `readonly unknown[]`
+
+#### interface `WarningAcknowledgementSource`
+
+##### `field(path: string): {
+        label: string;
+        controlId: string | null;
+    } | null`
+
+Return the live field/group label and control id for a path, or null if absent.
+
+##### `rootLabel(): string`
+
+Label used when a grouped acknowledgement covers the root `#` path.
+
+##### `resolveText(key: string, fallback: string): string`
+
+Resolve a scoped Locale string key (e.g. `$shape.<id>.explanationPrompt`) with FEL interpolation.
+
+##### `lookupUi(key: ChromeStringKey): string | null | undefined`
+
+Raw Locale lookup for `$ui.<ChromeStringKey>` templates without FEL interpolation.
+
+##### `jumpable(path: string): boolean`
+
+Optional renderer jumpability check; defaults to `field(path) !== null`.
+
+##### `hrefForPath(path: string): string | null`
+
+Optional custom link target (e.g. a Surface form route/section URL) for a field path.
+
+#### interface `WarningAcknowledgementItem`
+
+- **path**: `string`
+- **label**: `string`
+- **jumpPath**: `string | null`
+- **jumpHref**: `string | null`
+
+#### interface `WarningAcknowledgementGroupView`
+
+- **code**: `string`
+- **basis?**: `string`
+- **legend**: `string`
+- **items**: `WarningAcknowledgementItem[]`
+- **hasChanges**: `boolean`
+- **added**: `WarningAcknowledgementItem[]`
+- **removed**: `Array<{
+        path: string;
+        label: string;
+    }>`
+- **addedText**: `string | null`
+- **removedText**: `string | null`
+- **current**: `boolean`
+- **buttonLabel**: `string`
 

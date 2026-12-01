@@ -194,6 +194,7 @@ export class FormEngine implements IFormEngine {
     private readonly _explanations: EngineSignal<DraftExplanation[]>;
     private readonly _responseSubject: FormEngineOptions['responseSubject'];
     private readonly _responseInstanceResolutions: Record<string, ResponseSelectionDelivery>;
+    private _referencedRowKeys: Record<string, Record<string, string[]>>;
     private readonly _responseInstanceNewer: Record<string, NewerSelectedResponse> = Object.create(null);
     private _registryDocuments: unknown[] = [];
     private readonly _resolvedOptionSets: Record<string, OptionEntry[]> = Object.create(null);
@@ -268,6 +269,9 @@ export class FormEngine implements IFormEngine {
         }
         this._responseInstanceResolutions = Object.assign(
             Object.create(null), cloneValue(options.responseInstanceResolutions ?? {}),
+        );
+        this._referencedRowKeys = Object.assign(
+            Object.create(null), cloneValue(options.referencedRowKeys ?? {}),
         );
         this._rx = reactiveRuntime;
         const initialExplanations = options.draftSnapshot?.explanations
@@ -1212,15 +1216,25 @@ export class FormEngine implements IFormEngine {
         }
     }
 
+    /** Update Submit-time referenced repeat row keys across `(groupPath, keyField)` pairs (Core §4.2.2.2). */
+    public setReferencedRowKeys(keys: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>): void {
+        this._rx.batch(() => {
+            this._referencedRowKeys = Object.assign(Object.create(null), cloneValue(keys));
+            this._evaluationVersion.value += 1;
+        });
+    }
+
     /** Whether the evaluator refused the supplied Response subject. */
     public hasSubjectRefusal(): boolean {
         return this.subjectRefusal() !== undefined;
     }
 
     /** The evaluator's typed finding for a refused Response subject. */
-    private subjectRefusal(): EvalResult['validations'][number] | undefined {
-        if (this._fullResult?.refused !== true) return undefined;
-        return this._fullResult.validations.find(({ path }) =>
+    private subjectRefusal(
+        result: EvalResult | null | undefined = this._fullResult,
+    ): EvalResult['validations'][number] | undefined {
+        if (result?.refused !== true) return undefined;
+        return result.validations.find(({ path }) =>
             path === '#subjectType' || path === '#subjectKeys' || path.startsWith('#subjectKeys.'));
     }
 
@@ -1530,6 +1544,14 @@ export class FormEngine implements IFormEngine {
             : trigger === responseTrigger
                 ? responseResult
                 : this.evaluateResultForTrigger(trigger, timestamp);
+        const submitSubjectRefusal = responseTrigger === 'submit'
+            ? this.subjectRefusal(responseResult)
+            : trigger === 'submit'
+                ? this.subjectRefusal(validationResult)
+                : undefined;
+        if (submitSubjectRefusal) {
+            throw new Error(`Response subject refused: ${submitSubjectRefusal.path}: ${submitSubjectRefusal.message}`);
+        }
         const report = trigger === 'disabled' ? null : buildValidationReportEnvelope(
             this.collectResponseValidationResults(validationResult!, trigger),
             timestamp,
@@ -2865,8 +2887,11 @@ export class FormEngine implements IFormEngine {
                 instances: options.instances ?? this.instanceData,
                 registryDocuments: this._registryDocuments,
                 resolvedOptions: this.getResolvedOptions(),
-                subjectType: this._responseSubject && (this._responseSubject.type ?? null),
+                subjectType: trigger === 'submit' && this.definition.subject !== undefined
+                    ? (this._responseSubject?.type ?? null)
+                    : this._responseSubject && (this._responseSubject.type ?? null),
                 subjectKeys: this._responseSubject?.keys,
+                ...(trigger === 'submit' ? { referencedRowKeys: this._referencedRowKeys } : {}),
             }),
             this._extensionFunctions,
         ) as EvalResult;

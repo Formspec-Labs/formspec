@@ -28,7 +28,7 @@ export interface ValidationResult {
    * - 'required': A required field (Bind required=true) is null, empty string, or empty array. Standard code: REQUIRED.
    * - 'type': The field's value does not conform to its declared dataType (e.g., 'abc' in an integer field) or its remote option list was not supplied by the host. Standard codes: TYPE_MISMATCH, OPTIONS_UNAVAILABLE.
    * - 'cardinality': A repeatable group violates its minRepeat or maxRepeat bounds. Standard codes: MIN_REPEAT, MAX_REPEAT.
-   * - 'constraint': A Bind 'constraint' expression evaluated to false (e.g., '$ > 0' on a negative value). Standard code: CONSTRAINT_FAILED.
+   * - 'constraint': A Bind 'constraint' expression evaluated to false (e.g., '$ > 0' on a negative value) or a repeat row referenced by another form's filed Response was removed before Submit. Standard codes: CONSTRAINT_FAILED, REFERENCED_ROW_REMOVED.
    * - 'shape': A named Validation Shape's constraint or composition evaluated to invalid. Standard code: SHAPE_FAILED. The shapeId property identifies which Shape.
    * - 'external': Injected by an external system (server-side API, third-party validator, business rule engine). Standard code: EXTERNAL_FAILED. The source property will be 'external' and sourceId identifies the system.
    * - 'explanation': Derived by the submit-profile check for a warning Shape answer or built-in hidden-answer omission group (HIDDEN_ANSWERS_OMITTED). Codes: EXPLANATION_REQUIRED, EXPLANATION_STALE, EXPLANATION_UNUSED. See Core §5.3.1.
@@ -56,6 +56,7 @@ export interface ValidationResult {
    * - MIN_REPEAT — fewer repeat instances than minRepeat
    * - MAX_REPEAT — more repeat instances than maxRepeat
    * - CONSTRAINT_FAILED — Bind constraint returned false
+   * - REFERENCED_ROW_REMOVED — a repeat row referenced by another form's filed Response in the same scope was removed before Submit
    * - UNDEFINED_FUNCTION — an authored FEL expression calls a function outside the built-in catalog and the evaluation’s extension registry
    * - SYNTAX_ERROR — an authored FEL expression does not conform to the grammar
    * - ARITY_MISMATCH — an authored FEL expression calls a built-in or registered extension function with the wrong number of arguments

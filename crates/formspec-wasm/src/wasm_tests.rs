@@ -1,4 +1,5 @@
 //! Native unit tests for wasm binding helpers (string JSON API); no wasm runtime required.
+// Rust guideline compliant 2026-02-21
 
 #[cfg(test)]
 mod tests {
@@ -69,6 +70,7 @@ mod tests {
             &instance.to_string(),
             "null",
             &json!([first, second]).to_string(),
+            None,
         )
         .unwrap();
         let findings: Value = serde_json::from_str(&raw).unwrap();

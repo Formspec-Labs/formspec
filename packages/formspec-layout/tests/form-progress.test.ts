@@ -367,18 +367,6 @@ describe('warning follow-ups in the progress summary and findings margin', () =>
     });
 });
 
-it('declares warning follow-ups only for a warning Shape whose effective explanation mode is not none', () => {
-    const shape = { id: 'w', target: 'note', severity: 'warning', constraint: 'true', message: 'Check' };
-    const declares = (extra: Partial<FormDefinition>) => layout.declaresWarningFollowUps({ ...definition, ...extra } as FormDefinition);
-    expect(declares({})).toBe(false);
-    expect(declares({ shapes: [shape] } as Partial<FormDefinition>)).toBe(false);
-    expect(declares({ shapes: [{ ...shape, explanation: 'explain' }] } as Partial<FormDefinition>)).toBe(true);
-    expect(declares({ warningExplanation: 'acknowledge', shapes: [{ ...shape, code: 'W' }] } as Partial<FormDefinition>)).toBe(true);
-    // A Shape's own `none` overrides the Definition default, and error Shapes never owe an answer.
-    expect(declares({ warningExplanation: 'confirm', shapes: [{ ...shape, explanation: 'none' }] } as Partial<FormDefinition>)).toBe(false);
-    expect(declares({ warningExplanation: 'confirm', shapes: [{ ...shape, severity: 'error' }] } as Partial<FormDefinition>)).toBe(false);
-});
-
 it('keeps finding identity on rendered summary rows when an earlier finding is filtered', () => {
     const shape = result('#', 'error', 'CHECK', { shapeId: 'check' });
     const rows = layout.readValidationSummaryRows({ showFieldErrors: false }, {

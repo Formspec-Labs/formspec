@@ -36,7 +36,7 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`formspec_core`](formspec_core.md)
 
-*32 modules*
+*35 modules*
 
 ### [`assembler`](assembler.md)
 
@@ -64,11 +64,19 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`definition_expressions`](definition_expressions.md)
 
-*3 enums, 7 functions*
+*4 enums, 8 functions*
+
+### [`definition_instance_reads`](definition_instance_reads.md)
+
+*2 functions*
 
 ### [`definition_items`](definition_items.md)
 
 *1 enum, 1 struct, 8 functions*
+
+### [`definition_shapes`](definition_shapes.md)
+
+*1 constant, 1 trait, 3 functions*
 
 ### [`dependency_order`](dependency_order.md)
 
@@ -84,7 +92,7 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`fel_analysis`](fel_analysis.md)
 
-*6 functions, 6 structs*
+*1 constant, 6 structs, 7 functions*
 
 ### [`fel_condition_group_lift`](fel_condition_group_lift.md)
 
@@ -96,7 +104,7 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`instance_projection`](instance_projection.md)
 
-*1 function, 1 struct, 2 enums*
+*1 struct, 1 type alias, 2 enums, 2 functions*
 
 ### [`instance_resolution`](instance_resolution.md)
 
@@ -144,7 +152,7 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`repeat_references`](repeat_references.md)
 
-*4 functions*
+*5 functions*
 
 ### [`response_migration`](response_migration.md)
 
@@ -152,7 +160,7 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`response_selection`](response_selection.md)
 
-*1 function, 10 enums, 10 structs*
+*10 enums, 12 structs, 2 functions*
 
 ### [`response_selection::candidates`](response_selection/candidates.md)
 
@@ -161,6 +169,10 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 ### [`response_selection::wire`](response_selection/wire.md)
 
 *1 function*
+
+### [`row_references`](row_references.md)
+
+*1 trait, 2 structs, 4 functions*
 
 ### [`runtime_mapping::document`](runtime_mapping/document.md)
 
@@ -200,11 +212,11 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 
 ### [`value_coerce`](value_coerce.md)
 
-*1 enum, 1 function*
+*1 enum, 3 functions*
 
 ### [`wire_keys`](wire_keys.md)
 
-*1 struct, 2 constants, 9 functions*
+*1 struct, 10 functions, 2 constants*
 
 ---
 
@@ -224,7 +236,9 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 - [`changelog`](#changelog) - Changelog — diffs two definition versions into a structured changelog.
 - [`component_tree`](#component_tree) - Pre-order traversal for component/theme JSON nodes (`component` + `children`).
 - [`definition_expressions`](#definition_expressions) - Authored FEL expression sites in Definition documents.
+- [`definition_instance_reads`](#definition_instance_reads) - Static instance reads across expressions and creation-time declarations (Core §4.2.2.1).
 - [`definition_items`](#definition_items) - Depth-first traversal of definition `items` / `children` JSON arrays.
+- [`definition_shapes`](#definition_shapes) - Canonical defaults and metadata readers for Definition Validation Shapes.
 - [`dependency_order`](#dependency_order) - Order dependency vertices and identify the vertices in cycles.
 - [`dependency_reads`](#dependency_reads) - Reads extracted from parsed FEL before resolving each evaluation site.
 - [`extension_analysis`](#extension_analysis) - Validates extension usage in item trees against a registry catalog.
@@ -243,12 +257,13 @@ Python, and batch evaluators. Human overview: crate `README.md`. Markdown API ex
 - [`repeat_references`](#repeat_references) - Detect authored field paths that cross a repeat without a subscript.
 - [`response_migration`](#response_migration) - Apply a Definition's `migrations` (core spec §6.7) to Response data pinned to an earlier version.
 - [`response_selection`](#response_selection) - Subject-keyed Response selection and exact delivered-value commitments (Core §2.1.6).
+- [`row_references`](#row_references) - Cross-form repeatable-group referential integrity helpers (`rowReferences`, Core §4.2.2.2).
 - [`runtime_mapping`](#runtime_mapping) - Bidirectional mapping engine for transforming data between formats.
 - [`schema_validator`](#schema_validator) - Schema validation with document type detection and validation dispatch.
 - [`seed_predicate`](#seed_predicate) - Static checks for a creation-time repeat seed predicate.
 - [`subject_key`](#subject_key) - Typed keys and canonical identity for Formspec subjects.
 - [`validation_report`](#validation_report) - Assemble validation-report candidates from qualified public findings.
-- [`value_coerce`](#value_coerce) - Inbound field coercion (parity with TS `coerceFieldValue` in `formspec-engine` helpers).
+- [`value_coerce`](#value_coerce) - Inbound field coercion (parity with TS `coerceFieldValue` in `formspec-engine` helpers)
 - [`wire_keys`](#wire_keys) - Centralized JSON field names for host bindings (`JsonWireStyle`).
 
 ---
@@ -300,6 +315,12 @@ Authored FEL expression sites in Definition documents.
 
 
 
+## Module: definition_instance_reads
+
+Static instance reads across expressions and creation-time declarations (Core §4.2.2.1).
+
+
+
 ## Module: definition_items
 
 Depth-first traversal of definition `items` / `children` JSON arrays.
@@ -331,6 +352,17 @@ Conformant definitions: Item `key` is required with pattern `^[a-zA-Z][a-zA-Z0-9
 `schemas/definition.schema.json`. The two policies here are **tooling/runtime** choices for
 walking JSON before or aside from full schema validation: skip ill-formed nodes vs coerce and
 keep descending.
+
+
+
+## Module: definition_shapes
+
+Canonical defaults and metadata readers for Definition Validation Shapes.
+
+Centralizes the Core §2.5.1 and §5.2.1 rules for Shape severity, effective
+warning explanation mode, and result codes so `formspec-core`, `formspec-lint`,
+and `formspec-eval` evaluate identical defaults across `serde_json::Value` and
+`fel_core::exact_json::Value`.
 
 
 
@@ -504,6 +536,12 @@ Subject-keyed Response selection and exact delivered-value commitments (Core §2
 
 
 
+## Module: row_references
+
+Cross-form repeatable-group referential integrity helpers (`rowReferences`, Core §4.2.2.2).
+
+
+
 ## Module: runtime_mapping
 
 Bidirectional mapping engine for transforming data between formats.
@@ -535,7 +573,7 @@ Static checks for a creation-time repeat seed predicate.
 Typed keys and canonical identity for Formspec subjects.
 
 A subject-declaring Definition names its subject by a type URI and typed keys
-(Core §2.1.6). [`subject_id`] derives the unit's `Response.subject.id` from them. Both
+(Core §2.1.6). [`subject_id`] derives the subject's `Response.subject.id` from them. Both
 the respondent runtime and the Response selector use this module, so it compiles
 without the `response-selection` feature.
 
@@ -553,7 +591,8 @@ schema admission. An assembled candidate must pass that admission before use.
 
 ## Module: value_coerce
 
-Inbound field coercion (parity with TS `coerceFieldValue` in `formspec-engine` helpers).
+Inbound field coercion (parity with TS `coerceFieldValue` in `formspec-engine` helpers)
+and whole-Response data canonicalization.
 
 
 
@@ -1160,6 +1199,7 @@ fn visit_component_subtree<F, impl FnMut(&Value, &str)>(node: &serde_json::Value
 
 **Enums**
 
+- [`AdditionalExpressionSite`](#additionalexpressionsite) - Definition FEL outside the reactive expression graph.
 - [`BindProperty`](#bindproperty) - A Bind property that holds a FEL expression.
 - [`ExpressionSite`](#expressionsite) - Location and role of an authored FEL expression.
 - [`ShapeMember`](#shapemember) - A composition member resolved according to Core §5.2.2.
@@ -1167,6 +1207,7 @@ fn visit_component_subtree<F, impl FnMut(&Value, &str)>(node: &serde_json::Value
 **Functions**
 
 - [`shape_members`](#shape_members) - Resolve composition members as Shape ids first, otherwise inline FEL.
+- [`visit_additional_expressions`](#visit_additional_expressions) - Visit creation seeds, text interpolations, fees and migration transforms.
 - [`visit_bind_expressions`](#visit_bind_expressions) - Visit authored Bind expressions in a Definition or standalone Screener.
 - [`visit_binds`](#visit_binds) - Visit Bind objects in either supported syntax with their target and JSONPath.
 - [`visit_expressions`](#visit_expressions) - Visit every Bind, Shape, and variable expression with its authored JSONPath.
@@ -1175,6 +1216,34 @@ fn visit_component_subtree<F, impl FnMut(&Value, &str)>(node: &serde_json::Value
 - [`visit_template_expressions`](#visit_template_expressions) - Visit each FEL interpolation in Definition text slots with its JSONPath.
 
 ---
+
+## formspec_core::definition_expressions::AdditionalExpressionSite
+
+*Enum*
+
+Definition FEL outside the reactive expression graph.
+
+**Generic Parameters:**
+- 'a
+
+**Variants:**
+- `Item(Option<&'a str>)` - A creation seed or interpolated text, evaluated at its owning Item or Shape target.
+- `Fee` - A fee amount, evaluated against current answers.
+- `Migration` - A migration transform, evaluated against the earlier Response.
+- `UnclosedTemplate` - An opening interpolation delimiter with no closing delimiter.
+
+**Traits:** Copy, Eq
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> AdditionalExpressionSite<'a>`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &AdditionalExpressionSite<'a>) -> bool`
+
+
 
 ## formspec_core::definition_expressions::BindProperty
 
@@ -1268,6 +1337,20 @@ fn shape_members<'a, V>(shape: &'a V, ids: &'a std::collections::HashMap<&'a str
 
 
 
+## formspec_core::definition_expressions::visit_additional_expressions
+
+*Function*
+
+Visit creation seeds, text interpolations, fees and migration transforms.
+
+For an unclosed interpolation, the source is the text following its opening braces.
+
+```rust
+fn visit_additional_expressions<V, impl FnMut(&str, String, AdditionalExpressionSite<'_>)>(document: &V, visit: impl Trait)
+```
+
+
+
 ## formspec_core::definition_expressions::visit_bind_expressions
 
 *Function*
@@ -1338,6 +1421,49 @@ Visit each FEL interpolation in Definition text slots with its JSONPath.
 
 ```rust
 fn visit_template_expressions<V, impl FnMut(&str, Option<&str>, &str)>(document: &V, visit: impl Trait)
+```
+
+---
+
+## Source: formspec_core/definition_instance_reads.md
+
+**formspec_core > definition_instance_reads**
+
+# Module: definition_instance_reads
+
+## Contents
+
+**Functions**
+
+- [`definition_instance_reads`](#definition_instance_reads) - Collect sorted, deduplicated typed instance-relative paths, including row-relative creation reads.
+- [`visit_creation_instance_reads`](#visit_creation_instance_reads) - Visit each effective seed or pre-population source with its typed path and authored location.
+
+---
+
+## formspec_core::definition_instance_reads::definition_instance_reads
+
+*Function*
+
+Collect sorted, deduplicated typed instance-relative paths, including row-relative creation reads.
+
+# Errors
+
+Reports the authored location when a malformed expression prevents a complete inventory.
+
+```rust
+fn definition_instance_reads(definition: &serde_json::Value) -> Result<std::collections::BTreeMap<String, std::collections::BTreeSet<fel_core::ReadPath>>, String>
+```
+
+
+
+## formspec_core::definition_instance_reads::visit_creation_instance_reads
+
+*Function*
+
+Visit each effective seed or pre-population source with its typed path and authored location.
+
+```rust
+fn visit_creation_instance_reads<impl FnMut(&str, &ReadPath, &str)>(definition: &serde_json::Value, visit: impl Trait)
 ```
 
 ---
@@ -1531,6 +1657,127 @@ Visit definition items under a JSON array with an explicit key policy.
 
 ```rust
 fn visit_definition_items_json_with_policy<V, impl FnMut(&DefinitionItemVisitCtx<'_, V>)>(items: &[V], json_array_parent: &str, parent_dotted: Option<&str>, policy: DefinitionItemKeyPolicy, visitor: & mut impl Trait)
+```
+
+---
+
+## Source: formspec_core/definition_shapes.md
+
+**formspec_core > definition_shapes**
+
+# Module: definition_shapes
+
+## Contents
+
+**Functions**
+
+- [`effective_explanation_mode`](#effective_explanation_mode) - Returns a Shape's effective explanation mode (Core §5.2.1, ADR 0173 §4.1).
+- [`shape_result_code`](#shape_result_code) - Returns a Shape's nonempty `code`, or [`DEFAULT_SHAPE_CODE`].
+- [`shape_severity`](#shape_severity) - Returns a Shape severity (`"error"` by default).
+
+**Traits**
+
+- [`JsonShapeFields`](#jsonshapefields) - Read-only access to string fields on JSON objects across DOM representations.
+
+**Constants**
+
+- [`DEFAULT_SHAPE_CODE`](#default_shape_code) - Default result `code` emitted when a Shape declares no nonempty `code` (Core §2.5.1).
+
+---
+
+## formspec_core::definition_shapes::DEFAULT_SHAPE_CODE
+
+*Constant*: `&str`
+
+Default result `code` emitted when a Shape declares no nonempty `code` (Core §2.5.1).
+
+
+
+## formspec_core::definition_shapes::JsonShapeFields
+
+*Trait*
+
+Read-only access to string fields on JSON objects across DOM representations.
+
+Allows `serde_json::Value` (schema linting) and `fel_core::exact_json::Value`
+(expression evaluation) to share one implementation of each Shape rule.
+
+**Methods:**
+
+- `shape_str_field`: Returns the string stored under `key` when `self` is an object with a string member.
+- `has_shape_field`: Returns whether `self` is an object containing `key` (even when its value is `null`).
+
+
+
+## formspec_core::definition_shapes::effective_explanation_mode
+
+*Function*
+
+Returns a Shape's effective explanation mode (Core §5.2.1, ADR 0173 §4.1).
+
+Uses the Shape's own `explanation` when present (including `null` or other
+non-string values, which stop fallback), otherwise the Definition's
+`warningExplanation`, otherwise `"none"`.
+
+# Examples
+
+```
+use formspec_core::definition_shapes::effective_explanation_mode;
+use serde_json::json;
+
+let def = json!({"warningExplanation": "explain"});
+assert_eq!(effective_explanation_mode(&json!({}), &def), "explain");
+assert_eq!(effective_explanation_mode(&json!({"explanation": null}), &def), "none");
+```
+
+```rust
+fn effective_explanation_mode<'a, V>(shape: &'a V, definition: &'a V) -> &'a str
+```
+
+
+
+## formspec_core::definition_shapes::shape_result_code
+
+*Function*
+
+Returns a Shape's nonempty `code`, or [`DEFAULT_SHAPE_CODE`].
+
+# Examples
+
+```
+use formspec_core::definition_shapes::{DEFAULT_SHAPE_CODE, shape_result_code};
+use serde_json::json;
+
+assert_eq!(shape_result_code(&json!({"code": ""})), DEFAULT_SHAPE_CODE);
+assert_eq!(shape_result_code(&json!({"code": "CUSTOM"})), "CUSTOM");
+```
+
+```rust
+fn shape_result_code<V>(shape: &V) -> &str
+```
+
+
+
+## formspec_core::definition_shapes::shape_severity
+
+*Function*
+
+Returns a Shape severity (`"error"` by default).
+
+Missing or non-string `severity` fields default to `"error"` (Core §5.2.1).
+
+# Examples
+
+```
+use formspec_core::definition_shapes::shape_severity;
+use serde_json::json;
+
+assert_eq!(shape_severity(&json!({})), "error");
+assert_eq!(shape_severity(&json!({"severity": "warning"})), "warning");
+```
+
+```rust
+fn shape_severity<V>(shape: &V) -> &str
 ```
 
 ---
@@ -2058,11 +2305,16 @@ fn validate_extension_usage<I>(items: &[I], registry: &dyn RegistryLookup) -> Ve
 **Functions**
 
 - [`analyze_fel`](#analyze_fel) - Analyze a FEL expression string, extracting structural information.
+- [`analyze_fel_with_dependencies`](#analyze_fel_with_dependencies) - Analyze once and let a caller resolve dependencies in an authored context.
 - [`analyze_fel_with_field_types`](#analyze_fel_with_field_types) - Analyze a FEL expression with field data type context for type-aware warnings.
 - [`fel_analysis_to_json_value`](#fel_analysis_to_json_value) - Static analysis result as JSON (`valid`, `errors`, `warnings`, `references`, `variables`, `functions`).
 - [`fel_rewrite_targets_to_json_value`](#fel_rewrite_targets_to_json_value) - [`FelRewriteTargets`] as sorted JSON (camelCase keys) for `collectFelRewriteTargets`.
-- [`get_fel_dependencies`](#get_fel_dependencies) - Extract field dependencies from an expression (safe on parse failure).
+- [`get_fel_dependencies`](#get_fel_dependencies) - Extract static dependencies, returning an empty set for unparsable runtime expressions.
 - [`rewrite_options_from_camel_case_json`](#rewrite_options_from_camel_case_json) - Build [`RewriteOptions`] from the camelCase JSON map used by `rewriteFelReferences` / `rewriteMessageTemplate`.
+
+**Constants**
+
+- [`RESERVED_CONTEXT_NAMES`](#reserved_context_names) - Context names supplied by FEL rather than Definition variable declarations.
 
 ---
 
@@ -2175,6 +2427,14 @@ A literal navigation target passed to `prev` / `next` / `parent`.
 
 
 
+## formspec_core::fel_analysis::RESERVED_CONTEXT_NAMES
+
+*Constant*: `&[&str]`
+
+Context names supplied by FEL rather than Definition variable declarations.
+
+
+
 ## formspec_core::fel_analysis::RewriteOptions
 
 *Struct*
@@ -2201,6 +2461,18 @@ Analyze a FEL expression string, extracting structural information.
 
 ```rust
 fn analyze_fel(expression: &str) -> FelAnalysis
+```
+
+
+
+## formspec_core::fel_analysis::analyze_fel_with_dependencies
+
+*Function*
+
+Analyze once and let a caller resolve dependencies in an authored context.
+
+```rust
+fn analyze_fel_with_dependencies<impl FnOnce(&fel_core::Dependencies)>(expression: &str, field_types: &std::collections::HashMap<String, String>, resolve: impl Trait) -> FelAnalysis
 ```
 
 
@@ -2252,10 +2524,10 @@ fn fel_rewrite_targets_to_json_value(targets: &FelRewriteTargets) -> serde_json:
 
 *Function*
 
-Extract field dependencies from an expression (safe on parse failure).
+Extract static dependencies, returning an empty set for unparsable runtime expressions.
 
 ```rust
-fn get_fel_dependencies(expression: &str) -> std::collections::HashSet<String>
+fn get_fel_dependencies(expression: &str) -> fel_core::Dependencies
 ```
 
 
@@ -2370,6 +2642,11 @@ fn rewrite_message_template(message: &str, options: &crate::fel_analysis::Rewrit
 **Functions**
 
 - [`check_instance_projection`](#check_instance_projection) - Checks a response projection against every eligible upstream Definition version.
+- [`check_instance_projection_with_mapped_checker`](#check_instance_projection_with_mapped_checker) - Checks a response projection with an optional mapped-catalog validator.
+
+**Type Aliases**
+
+- [`MappedCatalogCheck`](#mappedcatalogcheck) - Validates a mapped catalog `definition-response` source against eligible upstream Definition versions.
 
 ---
 
@@ -2422,6 +2699,10 @@ One error in a response instance's projection or subject predicates.
 - `upstream_version: Option<String>` - The associated upstream version, when the finding identifies one.
 - `message: String` - Description of the incompatible declaration.
 
+**Methods:**
+
+- `fn new<impl Into<String>>(code: InstanceProjectionCode, json_pointer: impl Trait, upstream_version: Option<&str>, message: String) -> Self` - Builds a finding pointing into the consuming instance.
+
 **Traits:** Eq
 
 **Trait Implementations:**
@@ -2434,6 +2715,14 @@ One error in a response instance's projection or subject predicates.
   - `fn eq(self: &Self, other: &InstanceProjectionDiagnostic) -> bool`
 - **Serialize**
   - `fn serialize<__S>(self: &Self, __serializer: __S) -> _serde::__private228::Result<<__S as >::Ok, <__S as >::Error>`
+
+
+
+## formspec_core::instance_projection::MappedCatalogCheck
+
+*Type Alias*: `&'a dyn Fn`
+
+Validates a mapped catalog `definition-response` source against eligible upstream Definition versions.
 
 
 
@@ -2491,6 +2780,33 @@ assert!(check_instance_projection(&instance, None, &[]).is_empty());
 
 ```rust
 fn check_instance_projection(instance: &serde_json::Value, consumer: Option<&ProjectionConsumer>, upstream_definitions: &[serde_json::Value]) -> Vec<InstanceProjectionDiagnostic>
+```
+
+
+
+## formspec_core::instance_projection::check_instance_projection_with_mapped_checker
+
+*Function*
+
+Checks a response projection with an optional mapped-catalog validator.
+
+Passing `None` preserves the standalone core behavior (reporting `SchemaUnsupported` for
+mapped catalog sources). Higher-level linters such as `formspec-lint` supply a callback that
+resolves the Mapping document, validates its upstream reads against each eligible Definition,
+and verifies that every mapped output conforms to the catalog `schema`.
+
+# Examples
+
+```
+use formspec_core::check_instance_projection_with_mapped_checker;
+use serde_json::json;
+
+let instance = json!({"data": {"rate": 5}});
+assert!(check_instance_projection_with_mapped_checker(&instance, None, &[], None).is_empty());
+```
+
+```rust
+fn check_instance_projection_with_mapped_checker(instance: &serde_json::Value, consumer: Option<&ProjectionConsumer>, upstream_definitions: &[serde_json::Value], mapped_checker: Option<MappedCatalogCheck>) -> Vec<InstanceProjectionDiagnostic>
 ```
 
 ---
@@ -3739,6 +4055,7 @@ fn version_constraint_option(s: &str) -> Option<&str>
 **Functions**
 
 - [`is_repeatable_group`](#is_repeatable_group) - Check whether an Item declares a repeatable Group (Core §4.2.4).
+- [`resolve_head`](#resolve_head) - Look up the first key from the expression's closest enclosing scope to the root.
 - [`unsubscripted_repeat_message`](#unsubscripted_repeat_message) - Describe the invalid step in an authored field path.
 - [`unsubscripted_repeats`](#unsubscripted_repeats) - Find repeat groups traversed without a subscript, once per distinct group.
 - [`variable_target`](#variable_target) - Map a variable's scope Item key to its expression site (Core §4.5.1).
@@ -3756,6 +4073,18 @@ During traversal an omitted Item type is inferred as a Group when
 
 ```rust
 fn is_repeatable_group(item_type: Option<&str>, repeatable: Option<bool>) -> bool
+```
+
+
+
+## formspec_core::repeat_references::resolve_head
+
+*Function*
+
+Look up the first key from the expression's closest enclosing scope to the root.
+
+```rust
+fn resolve_head<impl Fn(&str) -> bool>(declares: &impl Trait, scope: &str, key: &str) -> Option<String>
 ```
 
 
@@ -3840,8 +4169,10 @@ fn apply_migrations_to_response_data(definition: &fel_core::exact_json::Value, r
 
 **Structs**
 
+- [`CandidateSubject`](#candidatesubject) - A validated, explicitly declared subject from a matching Response.
 - [`Disposition`](#disposition) - One outcome from the caller's disposition authority.
 - [`NewerRecord`](#newerrecord) - Identity of a different completed record that a fresh read would select.
+- [`PreparedSelection`](#preparedselection) - Holds matched records pending the host's record-level authorization.
 - [`ResponseSelection`](#responseselection) - A declared Response read (Core §2.1.6).
 - [`SelectionContext`](#selectioncontext) - Caller-supplied facts and delivery options for one read.
 - [`SelectionMapping`](#selectionmapping) - The Mapping material resolved by the caller for an available read.
@@ -3866,9 +4197,30 @@ fn apply_migrations_to_response_data(definition: &fel_core::exact_json::Value, r
 
 **Functions**
 
+- [`prepare`](#prepare) - Matches records after the host has authorized the query boundary.
 - [`select`](#select) - Selects and commits to the value delivered by an authorized Response read.
 
 ---
+
+## formspec_core::response_selection::CandidateSubject
+
+*Struct*
+
+A validated, explicitly declared subject from a matching Response.
+
+**Generic Parameters:**
+- 'a
+
+**Fields:**
+- `id: &'a str` - Subject id verified against the subject type and keys.
+- `keys: &'a std::collections::BTreeMap<String, crate::subject_key::SubjectKey>` - Validated subject keys.
+
+**Trait Implementations:**
+
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+
+
 
 ## formspec_core::response_selection::Cardinality
 
@@ -4014,6 +4366,28 @@ The source of a subject predicate's reference value.
 
 
 
+## formspec_core::response_selection::PreparedSelection
+
+*Struct*
+
+Holds matched records pending the host's record-level authorization.
+
+**Generic Parameters:**
+- 'a
+
+**Methods:**
+
+- `fn candidate_positions(self: &Self) -> impl Trait` - Returns original input positions for the host's authorization batch.
+- `fn candidate_subjects(self: &Self) -> impl Trait` - Returns matching subjects in the same order as the authorization positions.
+- `fn complete(self: Self) -> SelectionOutcome` - Delivers the result. The host calls this only after authorizing all matches.
+
+**Trait Implementations:**
+
+- **Debug**
+  - `fn fmt(self: &Self, formatter: & mut std::fmt::Formatter) -> std::fmt::Result`
+
+
+
 ## formspec_core::response_selection::ResponseSelection
 
 *Struct*
@@ -4049,7 +4423,7 @@ Caller-supplied facts and delivery options for one read.
 
 **Fields:**
 - `scope: String` - Storage scope being read.
-- `authorized: bool` - Whether the caller authorized the query and checked access to all supplied candidates.
+- `authorized: bool` - Whether the caller authorized the query and, for [`select`], all matched records.
 - `source: SelectionSource` - Where the selection was declared.
 - `upstream_subject: Option<SubjectDeclaration>` - Required upstream subject declaration. JSON null means the Definition has no subject.
 - `consumer_subject: Option<std::collections::BTreeMap<String, crate::subject_key::SubjectKey>>` - Keys of the consuming Response, when available.
@@ -4122,6 +4496,7 @@ A Response candidate with its storage scope and original JSON.
 - `scope: String` - Storage scope supplied by the caller.
 - `kind: SelectionRecordKind` - The store supplies the record kind independently of the Response document.
 - `response: Box<serde_json::value::RawValue>` - Original Response JSON, including authored signatures.
+- `record_id: Option<String>` - Host record identity for selection and evidence. Defaults to the authored Response id.
 - `implicit_subject_id: Option<String>` - Server-only respondent identity when the Definition has no subject.
 
 **Trait Implementations:**
@@ -4357,6 +4732,21 @@ The result of a successful match with no eligible records.
 
 
 
+## formspec_core::response_selection::prepare
+
+*Function*
+
+Matches records after the host has authorized the query boundary.
+
+The host passes the matching positions to record-level authorization before calling
+[`PreparedSelection::complete`]. No answer values or record evidence are returned here.
+
+```rust
+fn prepare<'a>(records: &'a [SelectionRecord], selection: &'a ResponseSelection, context: &'a SelectionContext) -> Option<PreparedSelection<'a>>
+```
+
+
+
 ## formspec_core::response_selection::select
 
 *Function*
@@ -4428,6 +4818,183 @@ be serialized. Valid input with an unavailable resolution returns a JSON outcome
 
 ```rust
 fn select_json(records_json: &str, selection_json: &str, context_json: &str) -> Result<String, String>
+```
+
+---
+
+## Source: formspec_core/row_references.md
+
+**formspec_core > row_references**
+
+# Module: row_references
+
+## Contents
+
+**Structs**
+
+- [`RowReferenceDecl`](#rowreferencedecl) - A parsed `rowReferences` declaration attached to a repeatable Group in a Definition.
+- [`RowReferenceRule`](#rowreferencerule) - Minimal evaluation rule extracted for Submit-time referential integrity checking.
+
+**Functions**
+
+- [`collect_referenced_keys`](#collect_referenced_keys) - Collects distinct referenced keys at `target_path` across delivered values.
+- [`extract_row_reference_rules`](#extract_row_reference_rules) - Extracts minimal [`RowReferenceRule`] rules from a Definition tree.
+- [`extract_row_references`](#extract_row_references) - Extracts all `rowReferences` declarations from a Definition's `items`.
+- [`missing_referenced_row_keys`](#missing_referenced_row_keys) - Returns sorted referenced keys missing from `data` rows.
+
+**Traits**
+
+- [`RowReferenceTree`](#rowreferencetree) - JSON tree node extensions needed for reading boolean flags and integer row keys.
+
+---
+
+## formspec_core::row_references::RowReferenceDecl
+
+*Struct*
+
+A parsed `rowReferences` declaration attached to a repeatable Group in a Definition.
+
+**Fields:**
+- `group_path: String` - Dotted Group path in Response `data` (e.g. `"entries"` or `"section.entries"`).
+- `key_field: String` - Direct scalar child field key identifying each repeat row (e.g. `"entryId"`).
+- `selection: serde_json::Value` - Authored `ResponseSelection` finding filed Responses that may reference this Group's rows.
+- `target_path: String` - FieldRef path in each selected Response's `data` holding referenced row key(s).
+- `message: Option<String>` - Optional authored refusal message.
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> RowReferenceDecl`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &RowReferenceDecl) -> bool`
+
+
+
+## formspec_core::row_references::RowReferenceRule
+
+*Struct*
+
+Minimal evaluation rule extracted for Submit-time referential integrity checking.
+
+**Fields:**
+- `group_path: String` - Dotted Group path in Response `data` (e.g. `"entries"` or `"section.entries"`).
+- `key_field: String` - Direct scalar child field key identifying each repeat row.
+- `message: Option<String>` - Optional authored refusal message.
+
+**Traits:** Eq
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> RowReferenceRule`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &RowReferenceRule) -> bool`
+
+
+
+## formspec_core::row_references::RowReferenceTree
+
+*Trait*
+
+JSON tree node extensions needed for reading boolean flags and integer row keys.
+
+**Methods:**
+
+- `as_bool_flag`: Returns a boolean value if this node is a JSON boolean.
+- `as_int_key_string`: Returns an exact integer key string if this node is a JSON integer.
+
+
+
+## formspec_core::row_references::collect_referenced_keys
+
+*Function*
+
+Collects distinct referenced keys at `target_path` across delivered values.
+
+Handles dotted navigation, `[*]` repeat arrays, explicit `[index]` access, and scalar or array leaf values.
+
+# Examples
+
+```
+use formspec_core::row_references::collect_referenced_keys;
+use serde_json::json;
+
+let doc = json!({"refs": [{"entryId": "r1"}]});
+assert!(collect_referenced_keys("refs[*].entryId", &[&doc]).contains("r1"));
+```
+
+```rust
+fn collect_referenced_keys(target_path: &str, response_data_values: &[&serde_json::Value]) -> std::collections::BTreeSet<String>
+```
+
+
+
+## formspec_core::row_references::extract_row_reference_rules
+
+*Function*
+
+Extracts minimal [`RowReferenceRule`] rules from a Definition tree.
+
+# Examples
+
+```
+use formspec_core::row_references::extract_row_reference_rules;
+use serde_json::json;
+
+assert!(extract_row_reference_rules(&json!({"items": []})).is_empty());
+```
+
+```rust
+fn extract_row_reference_rules<V>(definition: &V) -> Vec<RowReferenceRule>
+```
+
+
+
+## formspec_core::row_references::extract_row_references
+
+*Function*
+
+Extracts all `rowReferences` declarations from a Definition's `items`.
+
+# Examples
+
+```
+use formspec_core::row_references::extract_row_references;
+use serde_json::json;
+
+assert!(extract_row_references(&json!({"items": []})).is_empty());
+```
+
+```rust
+fn extract_row_references(definition: &serde_json::Value) -> Vec<RowReferenceDecl>
+```
+
+
+
+## formspec_core::row_references::missing_referenced_row_keys
+
+*Function*
+
+Returns sorted referenced keys missing from `data` rows.
+
+# Examples
+
+```
+use std::collections::BTreeSet;
+use formspec_core::row_references::missing_referenced_row_keys;
+use serde_json::json;
+
+let refs = BTreeSet::from(["r1".to_owned()]);
+let missing = missing_referenced_row_keys("entries", "entryId", &json!({"entries": []}), &refs);
+assert_eq!(missing, vec!["r1".to_owned()]);
+```
+
+```rust
+fn missing_referenced_row_keys<V>(group_path: &str, key_field: &str, data: &V, referenced_keys: &std::collections::BTreeSet<String>) -> Vec<String>
 ```
 
 ---
@@ -5438,7 +6005,9 @@ fn format_diagnostic_report(report: &serde_json::Value) -> Result<String, String
 
 **Functions**
 
+- [`canonicalize_response_data`](#canonicalize_response_data) - Canonicalize Response `data` against a Definition's declared fields and authored Binds.
 - [`coerce_field_value`](#coerce_field_value) - Normalize inbound text and coerce numbers, money, and precision.
+- [`noncanonical_response_values`](#noncanonical_response_values) - Return sorted `(path, canonical_value)` pairs for every field in `data` that
 
 ---
 
@@ -5469,6 +6038,23 @@ A case conversion for free-text input.
 
 
 
+## formspec_core::value_coerce::canonicalize_response_data
+
+*Function*
+
+Canonicalize Response `data` against a Definition's declared fields and authored Binds.
+
+Applies [`coerce_field_value`] (whitespace modes, `letterCase`, numeric strings, money,
+precision) to every declared field value in place, leaving undeclared properties and
+properties sharing a `display` Item key untouched. Binds resolve strictly by authored
+path (never by bare-key fallback).
+
+```rust
+fn canonicalize_response_data(definition: &fel_core::exact_json::Value, data: fel_core::exact_json::Value) -> fel_core::exact_json::Value
+```
+
+
+
 ## formspec_core::value_coerce::coerce_field_value
 
 *Function*
@@ -5479,6 +6065,22 @@ Matches TypeScript `coerceFieldValue(item, bind, definition, value)` in `package
 
 ```rust
 fn coerce_field_value(item: &fel_core::exact_json::Value, bind: Option<&fel_core::exact_json::Value>, definition: &fel_core::exact_json::Value, value: fel_core::exact_json::Value) -> fel_core::exact_json::Value
+```
+
+
+
+## formspec_core::value_coerce::noncanonical_response_values
+
+*Function*
+
+Return sorted `(path, canonical_value)` pairs for every field in `data` that
+[`canonicalize_response_data`] would change.
+
+Hosts and API ingress use this detector to refuse non-canonical submissions without
+rewriting submitted bytes.
+
+```rust
+fn noncanonical_response_values(definition: &fel_core::exact_json::Value, data: fel_core::exact_json::Value) -> Vec<(String, fel_core::exact_json::Value)>
 ```
 
 ---
@@ -5501,6 +6103,7 @@ fn coerce_field_value(item: &fel_core::exact_json::Value, bind: Option<&fel_core
 - [`changelog_change_keys`](#changelog_change_keys) - Per-change object keys inside changelog JSON.
 - [`changelog_root_keys`](#changelog_root_keys) - Field names for the changelog root object in the given wire style.
 - [`evaluation_batch_keys`](#evaluation_batch_keys) - Batch evaluation JSON keys: non-relevant paths, validation `constraintKind`, `shapeId`.
+- [`evaluation_undeclared_data_paths_key`](#evaluation_undeclared_data_paths_key) - Batch evaluation JSON key for undeclared Response `data` paths.
 - [`item_location_parent_key`](#item_location_parent_key) - Parent path key for [`crate::path_utils::definition_item_location_to_json_value`].
 - [`lint_document_type_key`](#lint_document_type_key) - Document type field for lint result JSON.
 - [`mapping_result_host_keys`](#mapping_result_host_keys) - Keys for [`crate::runtime_mapping::mapping_result_to_json_value`].
@@ -5593,6 +6196,18 @@ Batch evaluation JSON keys: non-relevant paths, validation `constraintKind`, `sh
 
 ```rust
 fn evaluation_batch_keys(style: JsonWireStyle) -> (&'static str, &'static str, &'static str)
+```
+
+
+
+## formspec_core::wire_keys::evaluation_undeclared_data_paths_key
+
+*Function*
+
+Batch evaluation JSON key for undeclared Response `data` paths.
+
+```rust
+fn evaluation_undeclared_data_paths_key(style: JsonWireStyle) -> &'static str
 ```
 
 

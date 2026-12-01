@@ -1,9 +1,10 @@
 //! JSON helpers for definition evaluation and WASM eval context parsing.
 //!
 //! Private `parse_*` helpers deserialize host maps into [`EvalHostContextBundle`] fields.
+// Rust guideline compliant 2026-02-21
 #![allow(clippy::missing_docs_in_private_items)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use fel_core::{
     Value as FelValue,
@@ -315,6 +316,48 @@ fn parse_eval_context(ctx_obj: &Map<String, Value>) -> Result<EvalContext, Strin
         None
     };
 
+    let referenced_row_keys = match ctx_obj
+        .get("referencedRowKeys")
+        .or_else(|| ctx_obj.get("referenced_row_keys"))
+        .filter(|value| !value.is_null())
+    {
+        None => BTreeMap::new(),
+        Some(raw) => {
+            let map = raw
+                .as_object()
+                .ok_or("referencedRowKeys must be an object mapping group paths to keyField maps")?;
+            let mut out = BTreeMap::new();
+            for (group_path, key_fields_val) in map {
+                let by_field = key_fields_val
+                    .as_object()
+                    .ok_or("referencedRowKeys group entries must be objects mapping keyField to key arrays")?;
+                let mut field_map = BTreeMap::new();
+                for (key_field, keys_val) in by_field {
+                    let arr = keys_val
+                        .as_array()
+                        .ok_or("referencedRowKeys keyField entries must be arrays")?;
+                    let mut set = BTreeSet::new();
+                    for entry in arr {
+                        if let Some(s) = entry.as_str() {
+                            if !s.is_empty() {
+                                set.insert(s.to_owned());
+                            }
+                        } else if let Some(n) = entry.as_i64() {
+                            set.insert(n.to_string());
+                        } else if let Some(n) = entry.as_u64() {
+                            set.insert(n.to_string());
+                        } else {
+                            return Err("referencedRowKeys entries must be strings or integers".to_owned());
+                        }
+                    }
+                    field_map.insert(key_field.clone(), set);
+                }
+                out.insert(group_path.clone(), field_map);
+            }
+            out
+        }
+    };
+
     Ok(EvalContext {
         explanations: match ctx_obj.get("explanations") {
             None => Vec::new(),
@@ -330,6 +373,7 @@ fn parse_eval_context(ctx_obj: &Map<String, Value>) -> Result<EvalContext, Strin
             .and_then(|v| v.as_str())
             .map(str::to_string),
         previous_non_relevant,
+        referenced_row_keys,
     })
 }
 

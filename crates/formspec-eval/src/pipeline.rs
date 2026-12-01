@@ -1,4 +1,5 @@
 //! Top-level evaluate orchestration (rebuild → recalculate → revalidate → NRB).
+// Rust guideline compliant 2026-02-21
 
 use crate::eval_options::EvalOptions;
 
@@ -504,6 +505,9 @@ fn evaluate_prepared_with_held(
     apply_nrb(&mut values, &items, default_nrb);
 
     let data = build_output_data(&items, &index.counts, &values, &flat.undeclared, default_nrb);
+    if options.trigger == types::EvalTrigger::Submit && !context.referenced_row_keys.is_empty() {
+        check_row_references_on_submit(definition, &data, &context.referenced_row_keys, &mut validations);
+    }
     let undeclared_data_paths: Vec<String> = flat
         .undeclared
         .iter()
@@ -540,6 +544,58 @@ fn evaluate_prepared_with_held(
         readonly,
         item_text,
     })
+}
+
+/// Enforce repeatable-group `rowReferences` at Submit by refusing removed referenced rows.
+fn check_row_references_on_submit(
+    definition: &Value,
+    data: &Value,
+    referenced_row_keys: &BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+    validations: &mut Vec<ValidationResult>,
+) {
+    let rules = formspec_core::row_references::extract_row_reference_rules(definition);
+    let mut emitted = BTreeSet::new();
+    for rule in rules {
+        let Some(ref_keys) = referenced_row_keys
+            .get(&rule.group_path)
+            .and_then(|by_field| by_field.get(&rule.key_field))
+        else {
+            continue;
+        };
+        for missing_key in formspec_core::row_references::missing_referenced_row_keys(
+            &rule.group_path,
+            &rule.key_field,
+            data,
+            ref_keys,
+        ) {
+            if !emitted.insert((
+                rule.group_path.clone(),
+                rule.key_field.clone(),
+                missing_key.clone(),
+            )) {
+                continue;
+            }
+            let message = rule.message.clone().unwrap_or_else(|| {
+                format!(
+                    "Row '{missing_key}' cannot be removed because it is referenced by a filed response."
+                )
+            });
+            let mut ctx = HashMap::new();
+            ctx.insert("missingKey".to_owned(), Value::String(missing_key));
+            ctx.insert("keyField".to_owned(), Value::String(rule.key_field.clone()));
+            validations.push(ValidationResult {
+                path: rule.group_path.clone(),
+                severity: types::Severity::Error,
+                constraint_kind: types::ConstraintKind::Constraint,
+                code: ValidationCode::ReferencedRowRemoved,
+                message,
+                constraint: None,
+                source: Some(types::ValidationSource::Bind),
+                shape_id: None,
+                context: Some(ctx),
+            });
+        }
+    }
 }
 
 /// Refuse inputs before creation or recalculation can evaluate expressions.

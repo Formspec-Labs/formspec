@@ -30,7 +30,7 @@ type FormspecItem = FormItem;
 
 #### type `FormspecBind`
 
-@deprecated Use `FormBind` from `@formspec-org/types` (and the engine's `RemoteOptionsState` for remote options). Removed in v1.
+@deprecated Use `FormBind` from `@formspec-org/types` (and URI `Item.options` / URL-backed `optionSets` for remote options). Removed in v1.
 
 ```ts
 type FormspecBind = FormBind;
@@ -121,6 +121,8 @@ Author-facing diagnostic from Response creation or FEL evaluation.
 
 #### interface `EvalResult`
 
+- **undeclaredDataPaths** (`string[]`): Sorted Response `data` instance paths present in the input that no Definition Item declares.
+- **heldNonRelevantValues** (`Record<string, unknown>`): Non-display, non-calculated leaf paths with non-empty values omitted under `remove` NRB.
 - **invalidPaths** (`string[]`): Paths that `valid()` reads as invalid in the settled evaluation (Core §3.5.9).
 
 #### interface `EvalDelta`
@@ -207,7 +209,13 @@ The verifier is a host capability; registry/key inputs are captured before await
 
 ##### `waitForRemoteOptions(): Promise<void>`
 
+##### `getResolvedOptions(): ResolvedOptionListsSnapshot`
+
 ##### `waitForInstanceSources(): Promise<Readonly<Record<string, InstanceSourceLoadOutcome>>>`
+
+##### `updateResponseInstanceResolutions(resolutions: Readonly<Record<string, ResponseSelectionDelivery>>): void`
+
+##### `getResponseInstanceNewer(instanceName: string): NewerSelectedResponse | undefined`
 
 ##### `setInstanceValue(name: string, path: string | undefined, value: FormFieldValue): void`
 
@@ -235,6 +243,14 @@ Resume saved Response data with its exact row counts and answered fields.
 
 ##### `getExplanationState(): ExplanationState`
 
+##### `hasWarningExplanations(): boolean`
+
+##### `getHeldNonRelevantValues(): JsonRecord`
+
+##### `getHeldNonRelevantPaths(): string[]`
+
+##### `hasSubmitTimingShapes(): boolean`
+
 ##### `setExplanation(shapeId: string, path: string, answer: {
         text?: string;
     }): void`
@@ -253,6 +269,10 @@ Resume saved Response data with its exact row counts and answered fields.
 ##### `compileExpression(expression: string, currentItemName?: string): () => FormFieldValue`
 
 ##### `setValue(name: string, value: FormFieldValue, options?: SetValueOptions): void`
+
+##### `setReferencedRowKeys(keys: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>): void`
+
+Update Submit-time referenced repeat row keys across `(groupPath, keyField)` pairs (Core §4.2.2.2).
 
 ##### `hasSubjectRefusal(): boolean`
 
@@ -285,6 +305,11 @@ Whether the evaluator refused the supplied Response subject.
 ##### `getEvaluatedFormState(options?: ValidationReportOptions): EvaluatedFormState`
 
 Read the current field flags and the requested validation profile, which defaults to live.
+
+##### `getSubmitEvaluation(): SubmitEvaluationSnapshot`
+
+Evaluate the Submit profile once at one clock and return both the Submit `EvaluatedFormState`
+and the matching `ExplanationState`, without mutating signals (safe inside reactive computeds).
 
 ##### `getResponse(meta?: Parameters<FormEngine['getResponseSnapshot']>[0]): FormResponse`
 
@@ -389,7 +414,7 @@ supplied literals (`$label`, `$index`, ...), not form-scope FEL.
 
 ## `getDraftEditVersionSignal(engine: object): ReadonlyEngineSignal<number> | undefined`
 
-## `captureDraftData(items: FormItem[], fieldValue: (path: string) => JsonValue | undefined, repeatCount: (path: string) => number | undefined): JsonRecord`
+## `captureDraftData(items: FormItem[], fieldValue: (path: string) => JsonValue | undefined, repeatCount: (path: string) => number | undefined, undeclaredEntries?: (scopePath: string) => Iterable<[string, JsonValue]>): JsonRecord`
 
 Match the Response data tree, where dependent questions share their scalar parent's object.
 
@@ -428,7 +453,10 @@ Form-scope state of one evaluation — what the WASM context holds between ad-ho
 
 - **dateFormats** (`Record<string, string>`): The active Locale document's `formats.date` patterns by `formatDate` style (Locale §2.4).
 
-## `normalizeRemoteOptions(payload: unknown): OptionEntry[]`
+## `normalizeRemoteOptions(payload: unknown, mapping?: {
+    valueField?: string;
+    labelField?: string;
+}): OptionEntry[]`
 
 ## `makeValidationResult(result: Pick<ValidationResult, 'path' | 'severity' | 'constraintKind' | 'code' | 'message' | 'source'> & Partial<Pick<ValidationResult, 'shapeId' | 'context'>>): ValidationResult`
 
@@ -701,6 +729,15 @@ Compute counts and wrap the evaluator's results in the spec report.
     pendingStamps: boolean;
 }`
 
+## `definitionHasWarningExplanations(definition: Pick<FormDefinition, 'shapes' | 'warningExplanation'>): boolean`
+
+Matches Rust `revalidate` (`crates/formspec-eval/src/revalidate/mod.rs`): true iff at least one
+warning Shape with an id has effective explanation mode `'confirm' | 'explain' | 'acknowledge'`.
+
+## `emptyWarningReview(entries: DraftExplanation[]): ExplanationState`
+
+## `EMPTY_WARNING_REVIEW: ExplanationState`
+
 #### type `Pending`
 
 ```ts
@@ -744,8 +781,10 @@ type ExplanationState = ReturnType<typeof warningReview>;
     previousResult: Pick<EvalResult, 'nonRelevant'> | null;
     instances: Record<string, unknown>;
     registryDocuments: unknown[];
+    resolvedOptions?: ResolvedOptionListsInput;
     subjectType?: string | null;
     subjectKeys?: ResponseSubjectKeys;
+    referencedRowKeys?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
     explanations?: DraftExplanation[];
 }): {
     nowIso: string;
@@ -753,8 +792,10 @@ type ExplanationState = ReturnType<typeof warningReview>;
     previousNonRelevant: string[] | undefined;
     instances: Record<string, unknown>;
     registryDocuments: unknown[];
+    resolvedOptions?: ResolvedOptionListsInput;
     subjectType?: string | null;
     subjectKeys?: ResponseSubjectKeys;
+    referencedRowKeys?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
     explanations?: DraftExplanation[];
 }`
 
@@ -1185,6 +1226,20 @@ One row in a lifted condition group (`tryLiftConditionGroup`).
 - **loading**: `boolean`
 - **error**: `string | null`
 
+#### interface `ResolvedOptionListsInput`
+
+Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options` (Core §4.6, §4.2.3).
+
+- **optionSets?**: `Readonly<Record<string, ReadonlyArray<string | OptionEntry>>>`
+- **uris?**: `Readonly<Record<string, ReadonlyArray<string | OptionEntry>>>`
+
+#### interface `ResolvedOptionListsSnapshot`
+
+Canonical value-only snapshot of resolved remote option lists suitable for recheck forwarding.
+
+- **optionSets**: `Record<string, string[]>`
+- **uris**: `Record<string, string[]>`
+
 #### interface `FormEngineRuntimeContext`
 
 - **now?**: `(() => EngineNowInput) | EngineNowInput`
@@ -1195,10 +1250,14 @@ One row in a lifted condition group (`tryLiftConditionGroup`).
 
 #### interface `InstanceSourceRequest`
 
-Detached metadata for one authored Definition-local instance source.
+Detached metadata for one authored Definition-local instance source or Response instance.
 
 - **instanceName**: `string`
-- **source**: `string`
+- **source?**: `string`
+- **response?**: `Readonly<ResponseSelection>`
+- **subject?**: `Readonly<Partial<Omit<NonNullable<FormResponse['subject']>, 'keys'>> & {
+        keys?: ResponseSubjectKeys;
+    }>`
 - **definition**: `Readonly<{
         url?: string;
         version: string;
@@ -1225,6 +1284,8 @@ Definition the engine derives `id` once from the validated `type` and `keys` and
 `id`; while the subject is refused (`hasSubjectRefusal()`), Response reads throw and the report keeps the
 typed finding. Otherwise `id` is required and names the host entity.
 - **responseInstanceResolutions** (`Readonly<Record<string, ResponseSelectionDelivery>>`): Available, host-qualified deliveries of Definition Response instances, keyed by instance name.
+- **referencedRowKeys** (`Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>`): Referenced row keys per `(groupPath, keyField)` enforced against removal on Submit (Core §4.2.2.2).
+- **resolvedOptions** (`ResolvedOptionListsInput`): Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`.
 
 #### interface `FormDraftSnapshot`
 
@@ -1346,8 +1407,17 @@ Editable data pinned to a Definition, including hidden answers and exact repeat 
 
 - **source** (`WriteSource`): Recorded on the field's `writeSource` signal; Assist uses it to refuse overwriting a respondent's own typing.
 
+#### interface `SubmitEvaluationSnapshot`
+
+Evaluated Submit-profile state and warning explanation state derived from one Submit evaluation.
+
+- **evaluated**: `EvaluatedFormState`
+- **explanations**: `ExplanationState`
+
 #### interface `IFormEngine`
 
+- **evaluationVersion** (`ReadonlyEngineSignal<number>`): Monotonic signal incremented on each evaluation (live edits, instance updates, repeats).
+- **explanationRefreshVersion** (`ReadonlyEngineSignal<number>`): Monotonic signal incremented when an imperative check refreshes explanation state without mutating entries.
 - **localeSignal** (`ReadonlyEngineSignal<number>`): Reactive tick signal — increments on **active-locale** or
 **available-locales** changes (`setLocale`, `loadLocale`). Subscribe to
 drive re-renders that consume `getActiveLocale` / `getAvailableLocales`.
@@ -1374,7 +1444,17 @@ cascade so single-signal subscription is sufficient.
 
 ##### `waitForRemoteOptions(): Promise<void>`
 
+##### `getResolvedOptions(): ResolvedOptionListsSnapshot`
+
 ##### `waitForInstanceSources(): Promise<Readonly<Record<string, InstanceSourceLoadOutcome>>>`
+
+##### `updateResponseInstanceResolutions(resolutions: Readonly<Record<string, ResponseSelectionDelivery>>): void`
+
+Replace live response-instance deliveries and re-evaluate.
+
+##### `getResponseInstanceNewer(instanceName: string): NewerSelectedResponse | undefined`
+
+Newer completed Response reported alongside a pinned response instance, if any.
 
 ##### `setInstanceValue(name: string, path: string | undefined, value: FormFieldValue): void`
 
@@ -1410,6 +1490,26 @@ Read editing state, including pending answers without server stamps.
 
 Review warning firings evaluated against the Submit data.
 
+##### `hasWarningExplanations(): boolean`
+
+Whether any warning Shape on this Definition declares an explanation mode other than `'none'`.
+
+##### `getHeldNonRelevantPaths(): string[]`
+
+Sorted non-display, non-calculated leaf paths holding non-empty values omitted under `remove` NRB.
+
+##### `getHeldNonRelevantValues(): JsonRecord`
+
+Non-display, non-calculated leaf paths and their held non-empty values omitted under `remove` NRB.
+
+##### `hasSubmitTimingShapes(): boolean`
+
+Whether any Shape on this Definition declares `timing: 'submit'`.
+
+##### `getSubmitEvaluation(): SubmitEvaluationSnapshot`
+
+Evaluates Submit once and returns both the Submit `EvaluatedFormState` and `ExplanationState`.
+
 ##### `setExplanation(shapeId: string, path: string, answer: {
         text?: string;
     }): void`
@@ -1428,6 +1528,10 @@ Record a grouped blank-answer acknowledgement for `code`. When `expectedBasis` i
     }): void`
 
 Apply server stamps to matching edits after an acknowledged draft save, optionally 3-way merging against a reviewed `base`.
+
+##### `setReferencedRowKeys(keys: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>): void`
+
+Update Submit-time referenced repeat row keys across `(groupPath, keyField)` pairs (Core §4.2.2.2).
 
 ##### `compileExpression(expression: string, currentItemName?: string): () => FormFieldValue`
 
@@ -1657,28 +1761,11 @@ type EngineNowInput = Date | string | number;
 
 #### type `InstanceSourceResult`
 
-```ts
-type InstanceSourceResult = {
-    status: 'loaded';
-    value: JsonValue;
-} | {
-    status: 'unavailable';
-    reason?: string;
-};
-```
-
 #### type `InstanceSourceLoadOutcome`
 
 Engine admission only; a loaded outcome does not establish provider authority.
 `failed` means applying a source unexpectedly failed: the engine has disposed
 itself and must be replaced. Its primary state may be partially seeded.
-
-```ts
-type InstanceSourceLoadOutcome = Readonly<{
-    status: 'loaded' | 'unavailable' | 'aborted' | 'failed';
-    reason?: string;
-}>;
-```
 
 #### type `InstanceSourceResolver`
 
@@ -2789,6 +2876,10 @@ Apply `migrations` on a definition to flat response data (FEL transforms in Rust
 
 Coerce an inbound field value (whitespace, numeric strings, money, precision).
 
+## `wasmCanonicalizeResponseData(definition: unknown, data: T): T`
+
+Canonicalize Response `data` against a Definition's declared fields and authored Binds.
+
 ## `wasmGetFelDependencies(expression: string): FELDependencies`
 
 ## `wasmNormalizeIndexedPath(path: string): string`
@@ -2857,6 +2948,25 @@ Check if a string is a valid FEL identifier.
 ## `wasmSanitizeFelIdentifier(s: string): string`
 
 Sanitize a string into a valid FEL identifier.
+
+## `wasmExecuteMappingRuntime(rules: unknown[], source: unknown, direction: 'forward' | 'reverse'): {
+    direction: string;
+    output: any;
+    rulesApplied: number;
+    diagnostics: any[];
+}`
+
+Execute a MappingRule[] array against source in runtime WASM.
+
+## `wasmExecuteMappingDocRuntime(doc: unknown, source: unknown, direction: 'forward' | 'reverse'): {
+    direction: string;
+    output: any;
+    rulesApplied: number;
+    diagnostics: any[];
+}`
+
+Execute a Mapping Document in runtime WASM (without loading tools WASM).
+Documents with an external `sourceSchema` require tools WASM for JSON Schema validation.
 
 ## `wasmComputeDependencyGroups(entriesJson: string): Array<{
     entries: number[];
@@ -3119,7 +3229,10 @@ Execute a full mapping document (rules + defaults + autoMap).
 
 Analyze an expression with the same Definition declarations used by document lint.
 
-## `checkInstanceProjection(source: unknown, projectionConsumer: ProjectionConsumer | null, upstreamDefinitions: readonly unknown[]): InstanceProjectionDiagnostic[]`
+## `checkInstanceProjection(source: unknown, projectionConsumer: ProjectionConsumer | null, upstreamDefinitions: readonly unknown[], mappingDocuments?: readonly {
+    url: string;
+    document: unknown;
+}[]): InstanceProjectionDiagnostic[]`
 
 Check an instance or catalog source against every eligible upstream Definition.
 
@@ -3273,6 +3386,10 @@ Set `context.upstreamSubject` to null when the upstream Definition has no subjec
     }`): Host input for a Definition-associated Mapping. Requires the paired Definition.
 - **screenerDocument** (`unknown`): Exact paired freestanding Screener for Locale 2.1 item and target checks.
 - **upstreamDefinitions** (`readonly unknown[]`): For an AppGraph projection check, pass all loaded Definitions for the selected URL.
+- **mappingDocuments** (`readonly {
+        url: string;
+        document: unknown;
+    }[]`): Resolved Mapping documents paired with their canonical catalog URL for mapped catalog sources.
 - **projectionConsumer** (`ProjectionConsumer | null`): The consuming form and how it receives data, or null for a widget.
 
 #### interface `InstanceProjectionDiagnostic`

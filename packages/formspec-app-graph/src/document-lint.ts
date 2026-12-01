@@ -25,6 +25,8 @@ export interface AppGraphDocumentLintContext {
   registryDocuments?: unknown[];
   /** For a projection request, all loaded Definition documents of the selected URL. */
   upstreamDefinitions?: readonly unknown[];
+  /** Resolved Mapping documents supplied when checking mapped catalog sources. */
+  mappingDocuments?: readonly { url: string; document: unknown }[];
   /** The form and its direct instance or catalog binding, or null for a widget. */
   projectionConsumer?: ProjectionConsumer | null;
 }

@@ -2857,7 +2857,13 @@ Items (§4.3.3) — and a conformant processor MUST signal a definition
 error if such a Bind is encountered.</p>
 <p>Repeatable Groups MAY declare <code>seedFrom</code> to open
 <code>$primary</code> rows from a secondary-instance array at creation
-time, after host primary data (§4.2.2.1).</p>
+time, after host primary data (§4.2.2.1). Repeatable Groups MAY also
+declare <code>rowReferences</code> (§4.2.2.2) naming same-scope
+completed <code>ResponseSelection</code> queries and a
+<code>keyField</code>; at Submit, removing a row whose key is referenced
+by any selected filed Response MUST fail closed with
+<code>REFERENCED_ROW_REMOVED</code> (<code>context.missingKey</code>),
+without disclosing foreign-form or cross-scope data.</p>
 <blockquote>
 <p><strong>Example.</strong> Data source declarations:</p>
 <div class="sourceCode" id="cb16"><pre
@@ -3405,6 +3411,15 @@ option list (§4.2.3, §4.6).</td>
 <td><code>CONSTRAINT_FAILED</code></td>
 <td><code>constraint</code></td>
 <td>Bind <code>constraint</code> returned <code>false</code>.</td>
+</tr>
+<tr>
+<td><code>REFERENCED_ROW_REMOVED</code></td>
+<td><code>constraint</code></td>
+<td>At Submit, a repeat row identified by <code>keyField</code> is
+absent while referenced by a same-scope completed Response matched by
+<code>rowReferences</code> (§4.2.2.2). Carries
+<code>context.missingKey</code> and exposes no foreign-form or
+cross-scope data.</td>
 </tr>
 <tr>
 <td><code>UNDEFINED_FUNCTION</code></td>
@@ -7061,6 +7076,39 @@ still-pending values from the loaded data. On failure, apply them from
 authored fallback data when present. Without fallback data,
 <code>seedFrom</code> uses <code>N = 0</code> and the processor SHOULD
 emit a diagnostic. Host data and person edits still win (FH-064).</p>
+<h4
+id="referential-integrity-on-repeatable-groups-rowreferences">4.2.2.2
+Referential Integrity on Repeatable Groups
+(<code>rowReferences</code>)</h4>
+<p>A repeatable Group MAY declare <code>rowReferences</code>, an array
+of <code>{ keyField, selection, targetPath, message? }</code> entries
+stating that rows of the Group are referenced by completed Responses
+selected within the same scope (cannot be nested inside an ancestor
+repeatable Group):</p>
+<ul>
+<li><code>keyField</code> MUST name a direct keyable scalar Child Field
+(<code>string</code>, <code>text</code>, <code>integer</code>,
+<code>choice</code>, or <code>uri</code>) of that repeatable Group whose
+value identifies each row.</li>
+<li><code>selection</code> MUST be a same-scope
+<code>ResponseSelection</code> with <code>status: "completed"</code> and
+MUST NOT declare <code>mapping</code>. At Submit (including Response
+assembly / server Submit verification), processors resolve
+<code>selection</code> strictly inside the submitting Response’s own
+storage scope and extract referenced keys at <code>targetPath</code>
+(<code>[*]</code> for repeat segments).</li>
+<li>Continuous editing (<code>Edit</code> / <code>continuous</code>
+validation) MUST NOT block adding, editing, or reordering rows.</li>
+<li>At Submit, for each <code>(keyField, referencedKey)</code> pair
+absent from the Group’s surviving rows, the processor MUST emit an
+error-severity <code>ValidationResult</code> with
+<code>constraintKind: "constraint"</code>,
+<code>code: "REFERENCED_ROW_REMOVED"</code>, <code>path</code> equal to
+the Group path, and
+<code>context: { "missingKey": "&lt;key&gt;", "keyField": "&lt;keyField&gt;" }</code>.
+Messages and findings MUST NOT expose foreign-form payloads or data from
+any other storage scope.</li>
+</ul>
 <h4 id="field-items">4.2.3 Field Items</h4>
 <p>A <strong>Field</strong> Item represents a single data-entry point.
 Each Field produces exactly one value in the Response data (or one value

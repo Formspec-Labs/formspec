@@ -306,3 +306,9 @@ export {
 } from './response-records.js';
 
 export { draftStartHref, type DraftStartPlan } from './draft-start.js';
+export {
+  collectReferencedKeysFromValue,
+  collectReferencedRowKeys,
+  extractRowReferences,
+  type RowReferenceDecl,
+} from './row-references.js';

@@ -1,4 +1,5 @@
 //! Definition helpers for WASM, including authoring checks in the tools build.
+// Rust guideline compliant 2026-02-21
 
 #[cfg(feature = "document-api")]
 use formspec_core::check_instance_projection;
@@ -63,6 +64,7 @@ pub fn check_instance_projection_wasm(
     instance_json: &str,
     consumer_json: &str,
     upstream_definitions_json: &str,
+    mappings_json: Option<String>,
 ) -> Result<String, JsError> {
     let instance = parse_value_str(instance_json, "instance JSON").map_err(|e| JsError::new(&e))?;
     let consumer: Option<formspec_core::ProjectionConsumer> =
@@ -70,8 +72,24 @@ pub fn check_instance_projection_wasm(
     let upstream_definitions: Vec<Value> =
         parse_json_as(upstream_definitions_json, "upstream Definitions JSON")
             .map_err(|e| JsError::new(&e))?;
-    let diagnostics =
-        check_instance_projection(&instance, consumer.as_ref(), &upstream_definitions);
+    #[cfg(feature = "lint")]
+    let diagnostics = if let Some(mappings_raw) = mappings_json.as_deref() {
+        let mappings: Vec<formspec_lint::ResolvedMappingInput> =
+            parse_json_as(mappings_raw, "mappings JSON").map_err(|e| JsError::new(&e))?;
+        formspec_lint::check_response_projection(
+            &instance,
+            consumer.as_ref(),
+            &upstream_definitions,
+            &mappings,
+        )
+    } else {
+        check_instance_projection(&instance, consumer.as_ref(), &upstream_definitions)
+    };
+    #[cfg(not(feature = "lint"))]
+    let diagnostics = {
+        let _ = mappings_json;
+        check_instance_projection(&instance, consumer.as_ref(), &upstream_definitions)
+    };
     to_json_string(&diagnostics).map_err(|e| JsError::new(&e))
 }
 

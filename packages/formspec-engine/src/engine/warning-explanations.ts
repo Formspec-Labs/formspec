@@ -107,7 +107,7 @@ export function definitionHasWarningExplanations(
 ): boolean {
     return (definition.shapes ?? []).some((shape) => {
         if (shape.severity !== 'warning' || !shape.id) return false;
-        const mode = shape.explanation ?? definition.warningExplanation;
+        const mode = shape.explanation === undefined ? definition.warningExplanation : shape.explanation;
         return mode === 'confirm' || mode === 'explain' || mode === 'acknowledge';
     });
 }

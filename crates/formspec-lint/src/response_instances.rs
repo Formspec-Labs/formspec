@@ -106,45 +106,192 @@ fn decode_pointer_key(key: &str) -> String {
     key.replace("~1", "/").replace("~0", "~")
 }
 
-/// Check selection predicates against the consuming Definition.
+/// Check selection predicates and repeatable-group `rowReferences` against the consuming Definition.
 pub(crate) fn lint_definition(doc: &Value) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
     let subject_keys = doc.pointer("/subject/keys").and_then(Value::as_object);
-    let Some(instances) = doc.get("instances").and_then(Value::as_object) else {
-        return diagnostics;
-    };
-
-    for (name, instance) in instances {
-        let Some(predicates) = instance
-            .pointer("/response/subject")
-            .and_then(Value::as_array)
-        else {
-            continue;
-        };
-        let instance_path = json_path_member("$.instances", name);
-        for (index, predicate) in predicates.iter().enumerate() {
-            let path = format!("{instance_path}.response.subject[{index}]");
-            if predicate.pointer("/from/routeParam").is_some() {
-                diagnostics.push(error(
-                    LintCode::E306,
-                    3,
-                    format!("{path}.from.routeParam"),
-                    "Definition instance predicates must use from.subject",
-                ));
-            }
-
-            let Some(key) = predicate.pointer("/from/subject").and_then(Value::as_str) else {
+    if let Some(instances) = doc.get("instances").and_then(Value::as_object) {
+        for (name, instance) in instances {
+            let Some(predicates) = instance
+                .pointer("/response/subject")
+                .and_then(Value::as_array)
+            else {
                 continue;
             };
-            if !subject_keys.is_some_and(|keys| keys.contains_key(key)) {
-                diagnostics.push(error(
-                    LintCode::E307,
-                    3,
-                    format!("{path}.from.subject"),
-                    format!("Subject key {key:?} is not declared in this Definition"),
-                ));
+            let instance_path = json_path_member("$.instances", name);
+            for (index, predicate) in predicates.iter().enumerate() {
+                let path = format!("{instance_path}.response.subject[{index}]");
+                if predicate.pointer("/from/routeParam").is_some() {
+                    diagnostics.push(error(
+                        LintCode::E306,
+                        3,
+                        format!("{path}.from.routeParam"),
+                        "Definition instance predicates must use from.subject",
+                    ));
+                }
+
+                let Some(key) = predicate.pointer("/from/subject").and_then(Value::as_str) else {
+                    continue;
+                };
+                if !subject_keys.is_some_and(|keys| keys.contains_key(key)) {
+                    diagnostics.push(error(
+                        LintCode::E307,
+                        3,
+                        format!("{path}.from.subject"),
+                        format!("Subject key {key:?} is not declared in this Definition"),
+                    ));
+                }
             }
         }
     }
+    check_row_references(doc, subject_keys, &mut diagnostics);
     diagnostics
+}
+
+/// Validate repeatable-group `rowReferences` (`keyField`, `targetPath`, `selection.status`, `selection.subject`).
+fn check_row_references(
+    doc: &Value,
+    subject_keys: Option<&serde_json::Map<String, Value>>,
+    diagnostics: &mut Vec<LintDiagnostic>,
+) {
+    let Some(items) = doc.get("items").and_then(Value::as_array) else {
+        return;
+    };
+    check_row_reference_items(items, "$.items", subject_keys, false, diagnostics);
+}
+
+/// Recursively validate `rowReferences` across Definition item arrays.
+fn check_row_reference_items(
+    items: &[Value],
+    json_parent: &str,
+    subject_keys: Option<&serde_json::Map<String, Value>>,
+    in_repeatable_ancestor: bool,
+    diagnostics: &mut Vec<LintDiagnostic>,
+) {
+    use formspec_core::definition_items::{
+        DefinitionItemKeyPolicy, visit_definition_items_json_shallow,
+    };
+    use formspec_core::path_utils::Path;
+
+    visit_definition_items_json_shallow(
+        items,
+        json_parent,
+        None,
+        DefinitionItemKeyPolicy::RequireStringKey,
+        &mut |entry| {
+            let item = entry.item;
+            let children = item.get("children").and_then(Value::as_array);
+            let is_repeat_group = item.get("type").and_then(Value::as_str) == Some("group")
+                && item.get("repeatable") == Some(&Value::Bool(true));
+            if is_repeat_group
+                && let Some(refs) = item.get("rowReferences").and_then(Value::as_array)
+            {
+                for (idx, row_ref) in refs.iter().enumerate() {
+                    let ref_path = format!("{}.rowReferences[{idx}]", entry.json_path);
+                    if in_repeatable_ancestor {
+                        diagnostics.push(error(
+                            LintCode::E300,
+                            3,
+                            ref_path.clone(),
+                            "rowReferences cannot be declared inside an ancestor repeatable group",
+                        ));
+                    }
+                    if let Some(key_field) = row_ref.get("keyField").and_then(Value::as_str) {
+                        let valid_key_child = children.is_some_and(|kids| {
+                            kids.iter().any(|child| {
+                                child.get("key").and_then(Value::as_str) == Some(key_field)
+                                    && child.get("type").and_then(Value::as_str) == Some("field")
+                                    && matches!(
+                                        child.get("dataType").and_then(Value::as_str),
+                                        Some("string" | "text" | "integer" | "choice" | "uri")
+                                    )
+                            })
+                        });
+                        if !valid_key_child {
+                            diagnostics.push(error(
+                                LintCode::E300,
+                                3,
+                                format!("{ref_path}.keyField"),
+                                format!(
+                                    "rowReferences.keyField {key_field:?} must name a direct string or integer scalar child field of this repeatable group"
+                                ),
+                            ));
+                        }
+                    }
+                    if let Some(target_path) = row_ref.get("targetPath").and_then(Value::as_str) {
+                        let parsed = Path::parse(target_path);
+                        let valid_path = !parsed.segments.is_empty()
+                            && !target_path.starts_with('.')
+                            && !target_path.ends_with('.')
+                            && !target_path.contains("..");
+                        if !valid_path {
+                            diagnostics.push(error(
+                                LintCode::E300,
+                                3,
+                                format!("{ref_path}.targetPath"),
+                                format!("rowReferences.targetPath {target_path:?} must be a valid non-empty FieldRef"),
+                            ));
+                        }
+                    }
+                    if let Some(selection) = row_ref.get("selection") {
+                        if selection.get("status").and_then(Value::as_str) != Some("completed") {
+                            diagnostics.push(error(
+                                LintCode::E305,
+                                3,
+                                format!("{ref_path}.selection.status"),
+                                "rowReferences.selection.status must be \"completed\"",
+                            ));
+                        }
+                        if selection.get("mapping").is_some() {
+                            diagnostics.push(error(
+                                LintCode::E305,
+                                3,
+                                format!("{ref_path}.selection.mapping"),
+                                "rowReferences.selection cannot declare mapping",
+                            ));
+                        }
+                        if let Some(predicates) =
+                            selection.get("subject").and_then(Value::as_array)
+                        {
+                            for (p_idx, predicate) in predicates.iter().enumerate() {
+                                let p_path = format!("{ref_path}.selection.subject[{p_idx}]");
+                                if predicate.pointer("/from/routeParam").is_some() {
+                                    diagnostics.push(error(
+                                        LintCode::E306,
+                                        3,
+                                        format!("{p_path}.from.routeParam"),
+                                        "Definition rowReferences predicates must use from.subject",
+                                    ));
+                                }
+                                let Some(key) =
+                                    predicate.pointer("/from/subject").and_then(Value::as_str)
+                                else {
+                                    continue;
+                                };
+                                if !subject_keys.is_some_and(|keys| keys.contains_key(key)) {
+                                    diagnostics.push(error(
+                                        LintCode::E307,
+                                        3,
+                                        format!("{p_path}.from.subject"),
+                                        format!(
+                                            "Subject key {key:?} is not declared in this Definition"
+                                        ),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(kids) = children {
+                check_row_reference_items(
+                    kids,
+                    &format!("{}.children", entry.json_path),
+                    subject_keys,
+                    in_repeatable_ancestor || is_repeat_group,
+                    diagnostics,
+                );
+            }
+        },
+    );
 }

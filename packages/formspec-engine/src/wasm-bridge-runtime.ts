@@ -479,6 +479,8 @@ type WasmEvaluationContext = {
     subjectType?: string | null;
     /** The current Response's subject keys, available to `subject(key)`. */
     subjectKeys?: import('./interfaces.js').ResponseSubjectKeys;
+    /** Referenced row keys per `(groupPath, keyField)` enforced against removal on Submit. */
+    referencedRowKeys?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
     /** Ask for resolved Item text (Core §4.2.1); `localeStrings` are cascade-resolved Locale strings. */
     itemText?: { localeStrings?: Record<string, string> };
 };

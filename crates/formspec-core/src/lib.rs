@@ -3,6 +3,7 @@
 //! Depends on the `fel_core` crate and holds the non-reactive processing layer used by WASM,
 //! Python, and batch evaluators. Human overview: crate `README.md`. Markdown API export:
 //! `docs/rustdoc-md/API.md` (regenerate with `npm run docs:formspec-core`).
+// Rust guideline compliant 2026-02-21
 #![warn(missing_docs)]
 // Enforced via `cargo clippy -p formspec-core`; rustc ignores `clippy::` lints.
 #![warn(clippy::missing_docs_in_private_items)]
@@ -16,6 +17,7 @@ pub mod component_tree;
 pub mod definition_expressions;
 pub mod definition_instance_reads;
 pub mod definition_items;
+pub mod definition_shapes;
 pub mod dependency_order;
 pub mod dependency_reads;
 pub mod extension_analysis;
@@ -33,6 +35,7 @@ pub mod path_utils;
 pub mod registry_client;
 pub mod repeat_references;
 pub mod response_migration;
+pub mod row_references;
 #[cfg(feature = "response-selection")]
 pub mod response_selection;
 pub mod runtime_mapping;
@@ -62,6 +65,11 @@ pub use definition_items::{
     visit_definition_items_json, visit_definition_items_json_shallow,
     visit_definition_items_json_with_policy,
 };
+#[doc(inline)]
+pub use definition_shapes::{
+    DEFAULT_SHAPE_CODE, JsonShapeFields, effective_explanation_mode, shape_result_code,
+    shape_severity,
+};
 pub use extension_analysis::{
     ExtensionErrorCode, ExtensionItem, ExtensionSeverity, ExtensionUsageIssue, JsonDefinitionItem,
     MapRegistry, RegistryEntryInfo, RegistryEntryStatus, RegistryLookup,
@@ -79,8 +87,8 @@ pub use fel_rewrite_exact::{
 };
 #[doc(inline)]
 pub use instance_projection::{
-    InstanceProjectionCode, InstanceProjectionDiagnostic, ProjectionConsumer,
-    check_instance_projection,
+    InstanceProjectionCode, InstanceProjectionDiagnostic, MappedCatalogCheck, ProjectionConsumer,
+    check_instance_projection, check_instance_projection_with_mapped_checker,
 };
 pub use json_artifacts::{changelog_to_json_value, extension_usage_issues_to_json_value};
 pub use json_util::json_object_to_string_map;
@@ -98,6 +106,11 @@ pub use path_utils::{
     leaf_key, normalize_indexed_path, normalize_path_segment, parent_path, split_normalized_path,
 };
 pub use response_migration::apply_migrations_to_response_data;
+#[doc(inline)]
+pub use row_references::{
+    RowReferenceDecl, RowReferenceRule, collect_referenced_keys, extract_row_reference_rules,
+    extract_row_references, missing_referenced_row_keys,
+};
 pub use runtime_mapping::{
     ArrayDescriptor, ArrayMode, CoerceType, MappingDiagnostic, MappingDirection, MappingDocument,
     MappingErrorCode, MappingResult, MappingRule, MappingSourceSchema, ReverseOverride,

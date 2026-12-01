@@ -1645,6 +1645,7 @@ resolve to Items (§4.3.3) — and a conformant processor MUST signal a definiti
 error if such a Bind is encountered.
 
 Repeatable Groups MAY declare `seedFrom` to open `$primary` rows from a secondary-instance array at creation time, after host primary data (§4.2.2.1).
+Repeatable Groups MAY also declare `rowReferences` (§4.2.2.2) naming same-scope completed `ResponseSelection` queries and a `keyField`; at Submit, removing a row whose key is referenced by any selected filed Response MUST fail closed with `REFERENCED_ROW_REMOVED` (`context.missingKey`), without disclosing foreign-form or cross-scope data.
 
 > **Example.** Data source declarations:
 >
@@ -2021,6 +2022,7 @@ codes override the generic defaults.
 | `MIN_REPEAT` | `cardinality` | Fewer repeat instances than `minRepeat`. |
 | `MAX_REPEAT` | `cardinality` | More repeat instances than `maxRepeat`. |
 | `CONSTRAINT_FAILED` | `constraint` | Bind `constraint` returned `false`. |
+| `REFERENCED_ROW_REMOVED` | `constraint` | At Submit, a repeat row identified by `keyField` is absent while referenced by a same-scope completed Response matched by `rowReferences` (§4.2.2.2). Carries `context.missingKey` and exposes no foreign-form or cross-scope data. |
 | `UNDEFINED_FUNCTION` | `definition` | An authored expression calls a function outside the built-in catalog and the evaluation’s extension registry (§3.10.1). |
 | `SYNTAX_ERROR` | `definition` | An authored FEL expression does not conform to the grammar (§3.10.1). Rebuild refuses evaluation at the authored expression. A `{{}}` text interpolation is exempt: it renders literally (§4.2.1). |
 | `ARITY_MISMATCH` | `definition` | An authored FEL expression calls a built-in or registered extension function with the wrong number of arguments (§3.10.1). Rebuild refuses evaluation at the authored expression. A `{{}}` text interpolation is exempt. |
@@ -3778,6 +3780,15 @@ A processor MAY use authored fallback data for FEL while loading. On success, ap
 loaded data. On failure, apply them from authored fallback data when present.
 Without fallback data, `seedFrom` uses `N = 0` and the processor SHOULD
 emit a diagnostic. Host data and person edits still win (FH-064).
+
+#### 4.2.2.2 Referential Integrity on Repeatable Groups (`rowReferences`)
+
+A repeatable Group MAY declare `rowReferences`, an array of `{ keyField, selection, targetPath, message? }` entries stating that rows of the Group are referenced by completed Responses selected within the same scope (cannot be nested inside an ancestor repeatable Group):
+
+- `keyField` MUST name a direct keyable scalar Child Field (`string`, `text`, `integer`, `choice`, or `uri`) of that repeatable Group whose value identifies each row.
+- `selection` MUST be a same-scope `ResponseSelection` with `status: "completed"` and MUST NOT declare `mapping`. At Submit (including Response assembly / server Submit verification), processors resolve `selection` strictly inside the submitting Response's own storage scope and extract referenced keys at `targetPath` (`[*]` for repeat segments).
+- Continuous editing (`Edit` / `continuous` validation) MUST NOT block adding, editing, or reordering rows.
+- At Submit, for each `(keyField, referencedKey)` pair absent from the Group's surviving rows, the processor MUST emit an error-severity `ValidationResult` with `constraintKind: "constraint"`, `code: "REFERENCED_ROW_REMOVED"`, `path` equal to the Group path, and `context: { "missingKey": "<key>", "keyField": "<keyField>" }`. Messages and findings MUST NOT expose foreign-form payloads or data from any other storage scope.
 
 #### 4.2.3 Field Items
 

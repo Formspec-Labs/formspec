@@ -112,6 +112,7 @@ export type FormItem = Item & {
   semanticType?: string;
   prePopulate?: { instance: string; path: string; editable?: boolean };
   seedFrom?: import('./generated/definition.js').SeedFrom;
+  rowReferences?: import('./generated/definition.js').RowReference[];
 
   /** Definition-local documents this Field declares as its attestation scope. */
   attests?: import('./generated/definition.js').DocumentId[];

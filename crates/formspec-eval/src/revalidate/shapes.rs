@@ -1,10 +1,12 @@
 //! Shape rules: single targets, wildcard expansion, composition (and/or/not/xone), context.
+// Rust guideline compliant 2026-02-21
 #![allow(clippy::missing_docs_in_private_items)]
 
 use std::collections::{HashMap, HashSet};
 
 use fel_core::exact_json::Value as JsonValue;
 use fel_core::{Environment, Value};
+use formspec_core::definition_shapes::{shape_result_code, shape_severity};
 
 use crate::fel_eval::Fel;
 use crate::interpolation::interpolate_fel;
@@ -43,14 +45,8 @@ impl Validation<'_> {
             }
             .passes(shape, &path);
             if !passes {
-                let severity = shape
-                    .get("severity")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("error");
-                let code = shape
-                    .get("code")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("SHAPE_FAILED");
+                let severity = shape_severity(shape);
+                let code = shape_result_code(shape);
                 let message = shape
                     .get("message")
                     .and_then(|v| v.as_str())

@@ -15,46 +15,15 @@
 
 use std::collections::BTreeMap;
 
+use formspec_core::definition_shapes::{
+    effective_explanation_mode, shape_result_code, shape_severity,
+};
 use formspec_core::json_pointer_to_jsonpath;
 use jsonschema::{ValidationError, error::ValidationErrorKind};
 use serde_json::Value;
 
 use crate::semantic_helpers::error;
 use crate::{LintCode, LintDiagnostic};
-
-/// The code a Shape result carries when the Shape declares none (Core §2.5.1).
-///
-/// Mirrors `formspec-eval` `revalidate/shapes.rs`; a code-less warning Shape shares this code
-/// with any Shape that declares it.
-const DEFAULT_SHAPE_CODE: &str = "SHAPE_FAILED";
-
-/// A Shape's severity; `error` when omitted (Core §5.2.1).
-fn shape_severity(shape: &Value) -> &str {
-    shape
-        .get("severity")
-        .and_then(Value::as_str)
-        .unwrap_or("error")
-}
-
-/// A Shape's answer mode: its `explanation`, else the Definition's `warningExplanation`, else `none`.
-///
-/// Mirrors `formspec-eval` `revalidate/mod.rs`: a present `explanation` of any value stops the
-/// fallback.
-fn effective_explanation_mode<'a>(shape: &'a Value, definition: &'a Value) -> &'a str {
-    shape
-        .get("explanation")
-        .or_else(|| definition.get("warningExplanation"))
-        .and_then(Value::as_str)
-        .unwrap_or("none")
-}
-
-/// The code a Shape's results carry: its `code`, else [`DEFAULT_SHAPE_CODE`].
-fn shape_result_code(shape: &Value) -> &str {
-    shape
-        .get("code")
-        .and_then(Value::as_str)
-        .unwrap_or(DEFAULT_SHAPE_CODE)
-}
 
 /// Name a schema error that asks an acknowledge-mode warning Shape for its code (E317).
 ///

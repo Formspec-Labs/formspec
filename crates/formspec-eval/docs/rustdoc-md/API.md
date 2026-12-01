@@ -64,15 +64,15 @@ re-serializing the form per call.
 
 ### [`eval_json`](eval_json.md)
 
-*1 struct, 6 functions*
+*1 struct, 7 functions*
 
 ### [`eval_options`](eval_options.md)
 
-*1 struct*
+*1 function, 1 struct*
 
 ### [`explanations`](explanations.md)
 
-*1 enum, 1 struct, 4 functions*
+*1 enum, 1 struct, 2 constants, 5 functions*
 
 ### [`host_context`](host_context.md)
 
@@ -84,7 +84,7 @@ re-serializing the form per call.
 
 ### [`nrb`](nrb.md)
 
-*2 functions*
+*4 functions*
 
 ### [`output_data`](output_data.md)
 
@@ -108,11 +108,19 @@ re-serializing the form per call.
 
 ### [`recalculate`](recalculate.md)
 
-*1 function*
+*1 function, 1 module*
+
+### [`recalculate::dependency_scope`](recalculate/dependency_scope.md)
+
+*1 enum, 1 function, 1 struct*
 
 ### [`registry_constraints`](registry_constraints.md)
 
-*1 function*
+*1 enum, 2 functions*
+
+### [`resolved_options`](resolved_options.md)
+
+*1 struct*
 
 ### [`revalidate`](revalidate.md)
 
@@ -148,7 +156,7 @@ re-serializing the form per call.
 
 ### [`types::item_tree`](types/item_tree.md)
 
-*2 structs*
+*1 enum, 2 structs*
 
 ### [`types::modes`](types/modes.md)
 
@@ -430,6 +438,7 @@ fn resolve_value_by_path(values: &std::collections::HashMap<String, fel_core::ex
 - [`evaluation_result_to_json_value`](#evaluation_result_to_json_value) - Serialize the batch evaluation report with camelCase keys.
 - [`evaluation_result_to_json_value_styled`](#evaluation_result_to_json_value_styled) - Serialize the batch evaluation report in the requested wire style.
 - [`item_text_request_from_json_object`](#item_text_request_from_json_object) - The Item text request in a host context object: `itemText: { localeStrings? }` (Core §4.2.1).
+- [`resolved_option_lists_from_json_object`](#resolved_option_lists_from_json_object) - Parse optional `resolvedOptions` / `resolved_options` from a host context JSON object.
 
 ---
 
@@ -444,6 +453,7 @@ Parsed WASM / JSON evaluation context bundle.
 - `trigger: crate::types::EvalTrigger` - Shape-rule timing for this batch (`submit` / `continuous` / …).
 - `instances: std::collections::HashMap<String, fel_core::exact_json::Value>` - Named instance payloads merged into the FEL environment.
 - `constraints: Vec<crate::types::ExtensionConstraint>` - Extension constraints derived from optional registry documents in the context object.
+- `resolved_option_lists: crate::resolved_options::ResolvedOptionLists` - Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`.
 - `item_text: Option<crate::types::ItemTextRequest>` - Item text request from `itemText: { localeStrings? }`, when present.
 
 
@@ -524,6 +534,24 @@ The Item text request in a host context object: `itemText: { localeStrings? }` (
 fn item_text_request_from_json_object(ctx_obj: &fel_core::exact_json::Map<String, fel_core::exact_json::Value>) -> Option<crate::types::ItemTextRequest>
 ```
 
+
+
+## formspec_eval::eval_json::resolved_option_lists_from_json_object
+
+*Function*
+
+Parse optional `resolvedOptions` / `resolved_options` from a host context JSON object.
+
+Returns an empty [`ResolvedOptionLists`] when the key is omitted or null.
+
+# Errors
+
+Returns an error if the value is present and malformed.
+
+```rust
+fn resolved_option_lists_from_json_object(ctx_obj: &fel_core::exact_json::Map<String, fel_core::exact_json::Value>) -> Result<crate::resolved_options::ResolvedOptionLists, String>
+```
+
 ---
 
 ## Source: formspec_eval/eval_options.md
@@ -537,6 +565,10 @@ fn item_text_request_from_json_object(ctx_obj: &fel_core::exact_json::Map<String
 **Structs**
 
 - [`EvalOptions`](#evaloptions) - Options for a single definition evaluation ([`crate::pipeline::evaluate`]).
+
+**Functions**
+
+- [`recheck_eval_options`](#recheck_eval_options) - Build canonical recheck [`EvalOptions`] from trigger, clock, instances, pinned registry
 
 ---
 
@@ -554,16 +586,21 @@ Options for a single definition evaluation ([`crate::pipeline::evaluate`]).
 - `extension_constraints: Vec<crate::types::ExtensionConstraint>` - Extension constraints resolved from registry documents.
 - `instances: std::collections::HashMap<String, fel_core::exact_json::Value>` - Named instance payloads for `@instance()`.
 - `context: crate::types::EvalContext` - Runtime context (clock and prior processing state).
+- `resolved_option_lists: crate::resolved_options::ResolvedOptionLists` - Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`.
 - `extensions: Option<&'a dyn ExtensionFunctions>` - Host extension functions (Core §3.12) for every Definition expression.
 - `item_text: Option<crate::types::ItemTextRequest>` - Resolve Item text too ([`crate::EvaluationResult::item_text`]); `None` skips the text pass.
 
 **Methods:**
 
 - `fn new() -> Self` - Create options with defaults (continuous trigger, empty instances/constraints).
+- `fn for_recheck(trigger: EvalTrigger, clock_iso: Option<String>, instances: HashMap<String, Value>, registry_documents: &[Value], resolved_option_lists: ResolvedOptionLists) -> Result<Self, RegistryConstraintsError>` - Build canonical recheck options from trigger, clock, instances, pinned registry documents,
 - `fn trigger(self: Self, trigger: EvalTrigger) -> Self` - Set shape evaluation timing.
 - `fn extension_constraints(self: Self, constraints: Vec<ExtensionConstraint>) -> Self` - Replace extension constraints from registries.
 - `fn instances(self: Self, instances: HashMap<String, Value>) -> Self` - Set named instance payloads.
 - `fn context(self: Self, context: EvalContext) -> Self` - Set runtime evaluation context.
+- `fn resolved_option_lists(self: Self, lists: ResolvedOptionLists) -> Self` - Set host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`.
+- `fn with_subject(self: Self, subject: Option<EvalSubject>) -> Self` - Set the Response subject on `context` while keeping the clock and other fields intact.
+- `fn with_explanations(self: Self, explanations: Vec<Value>) -> Self` - Set stored warning explanations on `context` while keeping the clock and other fields intact.
 - `fn item_text(self: Self, request: ItemTextRequest) -> Self` - Resolve Item text for every Item instance alongside evaluation (Core §4.2.1).
 - `fn extensions(self: Self, extensions: &'a dyn ExtensionFunctions) -> Self` - Resolve extension function calls through the host's `extensions` (Core §3.12).
 
@@ -575,6 +612,30 @@ Options for a single definition evaluation ([`crate::pipeline::evaluate`]).
   - `fn fmt(self: &Self, f: & mut fmt::Formatter) -> fmt::Result`
 - **Default**
   - `fn default() -> Self`
+
+
+
+## formspec_eval::eval_options::recheck_eval_options
+
+*Function*
+
+Build canonical recheck [`EvalOptions`] from trigger, clock, instances, pinned registry
+documents, and resolved remote option lists (`fs-20e3`, `fs-oxsy`).
+
+Validates the supplied registry documents once via
+[`validated_extension_constraints_from_registry_documents`], rejecting duplicate extension
+names and unsupported or malformed constraints before evaluation starts. Callers that also
+carry a stored Response `subject` or `explanations` can chain [`EvalOptions::with_subject`]
+and [`EvalOptions::with_explanations`] on the returned options.
+
+# Errors
+
+Returns [`RegistryConstraintsError`] when any registry document is malformed, declares a
+duplicate extension name, or contains an unsupported or invalid constraint.
+
+```rust
+fn recheck_eval_options(trigger: crate::types::EvalTrigger, clock_iso: Option<String>, instances: std::collections::HashMap<String, fel_core::exact_json::Value>, registry_documents: &[fel_core::exact_json::Value], resolved_option_lists: crate::resolved_options::ResolvedOptionLists) -> Result<EvalOptions<'static>, crate::registry_constraints::RegistryConstraintsError>
+```
 
 ---
 
@@ -598,8 +659,14 @@ Options for a single definition evaluation ([`crate::pipeline::evaluate`]).
 
 - [`candidate_entries`](#candidate_entries) - Select current and stale entries in saved order, dropping unused entries even at hidden paths.
 - [`group_basis`](#group_basis) - Stamp a group's covered firings in wire order.
+- [`hidden_answer_findings`](#hidden_answer_findings) - Build grouped acknowledgement findings for non-relevant held answers removed under `remove`.
 - [`instance_basis`](#instance_basis) - Stamp the basis for one concrete warning.
 - [`reference_digest`](#reference_digest) - Digest one resolved FEL reference without rounding JSON numbers.
+
+**Constants**
+
+- [`HIDDEN_ANSWERS_CODE`](#hidden_answers_code) - Built-in grouped acknowledgement code for non-relevant held answers excluded at Submit (`fs-2cbq`).
+- [`HIDDEN_ANSWERS_SHAPE_ID`](#hidden_answers_shape_id) - Synthetic shape identifier used in the group basis preimage for [`HIDDEN_ANSWERS_CODE`].
 
 ---
 
@@ -653,6 +720,22 @@ The authored action for a warning requiring an answer.
 
 
 
+## formspec_eval::explanations::HIDDEN_ANSWERS_CODE
+
+*Constant*: `&str`
+
+Built-in grouped acknowledgement code for non-relevant held answers excluded at Submit (`fs-2cbq`).
+
+
+
+## formspec_eval::explanations::HIDDEN_ANSWERS_SHAPE_ID
+
+*Constant*: `&str`
+
+Synthetic shape identifier used in the group basis preimage for [`HIDDEN_ANSWERS_CODE`].
+
+
+
 ## formspec_eval::explanations::candidate_entries
 
 *Function*
@@ -676,6 +759,25 @@ Returns an error if any firing belongs to another code or mode, or canonicalizat
 
 ```rust
 fn group_basis<'a, impl IntoIterator<Item = &'a ExplanationFinding>>(code: &str, firings: impl Trait) -> Result<String, String>
+```
+
+
+
+## formspec_eval::explanations::hidden_answer_findings
+
+*Function*
+
+Build grouped acknowledgement findings for non-relevant held answers removed under `remove`.
+
+Each held path contributes one [`ExplanationMode::Acknowledge`] finding under
+[`HIDDEN_ANSWERS_CODE`] and [`HIDDEN_ANSWERS_SHAPE_ID`] whose sole basis input is
+`path -> reference_digest(value)`.
+
+# Errors
+Returns the canonicalizer's refusal if any held value cannot be digested.
+
+```rust
+fn hidden_answer_findings(held: &std::collections::BTreeMap<String, fel_core::exact_json::Value>) -> Result<Vec<ExplanationFinding>, String>
 ```
 
 
@@ -875,6 +977,8 @@ fn interpolation_text(expression: &str, value: &fel_core::Value, has_error_diagn
 **Functions**
 
 - [`apply_nrb`](#apply_nrb) - Apply NRB to non-relevant fields.
+- [`collect_held_non_relevant_values`](#collect_held_non_relevant_values) - Collect every non-display, non-calculated leaf field path whose effective NRB mode is
+- [`is_empty_held_value`](#is_empty_held_value) - Whether a held value is considered empty and therefore does not require hidden-answer
 - [`resolve_nrb`](#resolve_nrb) - Get the NRB mode for a given path using the lookup precedence:
 
 ---
@@ -891,6 +995,32 @@ Definition's: a group bound `empty` nulls its descendants, as the TypeScript eng
 
 ```rust
 fn apply_nrb(values: & mut std::collections::HashMap<String, fel_core::exact_json::Value>, items: &[crate::types::ItemInfo], definition_default: &str)
+```
+
+
+
+## formspec_eval::nrb::collect_held_non_relevant_values
+
+*Function*
+
+Collect every non-display, non-calculated leaf field path whose effective NRB mode is
+[`NrbMode::Remove`] and whose pre-NRB settled value is non-empty, sorted in UTF-8 byte order.
+
+```rust
+fn collect_held_non_relevant_values(values: &std::collections::HashMap<String, fel_core::exact_json::Value>, items: &[crate::types::ItemInfo], definition_default: &str, calculated_paths: &[String]) -> std::collections::BTreeMap<String, fel_core::exact_json::Value>
+```
+
+
+
+## formspec_eval::nrb::is_empty_held_value
+
+*Function*
+
+Whether a held value is considered empty and therefore does not require hidden-answer
+acknowledgement (`null`, `""`, `[]`, `{}`). Boolean `false` and numeric `0` are non-empty.
+
+```rust
+fn is_empty_held_value(value: &fel_core::exact_json::Value) -> bool
 ```
 
 
@@ -1134,11 +1264,25 @@ fn expand_repeat_instances(items: & mut [crate::types::ItemInfo], data: &std::co
 
 ## Contents
 
+**Modules**
+
+- [`dependency_scope`](#dependency_scope) - Conservative scoped read-dependency analysis for Definition rule-mutation selection.
+
 **Functions**
 
 - [`recalculate`](#recalculate) - Recalculate all computed values with full processing model.
 
 ---
+
+## Module: dependency_scope
+
+Conservative scoped read-dependency analysis for Definition rule-mutation selection.
+
+Reuses the evaluator's [`ScopeIndex`], [`Reads`], [`shape_members`], and [`CalculateOrder`]
+cycle check to compute, for each bounded conformance case query, the set of authored item
+template paths, Shapes, variables, and option sets that can influence its outcome.
+
+
 
 ## formspec_eval::recalculate::recalculate
 
@@ -1158,6 +1302,92 @@ fn recalculate(items: & mut [crate::types::ItemInfo], data: &std::collections::H
 
 ---
 
+## Source: formspec_eval/recalculate/dependency_scope.md
+
+**formspec_eval > recalculate > dependency_scope**
+
+# Module: recalculate::dependency_scope
+
+## Contents
+
+**Structs**
+
+- [`ReadScope`](#readscope) - Conservative set of authored Definition rules that can influence one bounded case.
+
+**Enums**
+
+- [`DependencyQuery`](#dependencyquery) - A conformance case's observation boundary against a single Definition.
+
+**Functions**
+
+- [`definition_dependency_scopes`](#definition_dependency_scopes) - Compute conservative read scopes for each query against `definition`.
+
+---
+
+## formspec_eval::recalculate::dependency_scope::DependencyQuery
+
+*Enum*
+
+A conformance case's observation boundary against a single Definition.
+
+**Variants:**
+- `Fel{ expression: String, site: String, origin_new: bool }` - A single FEL expression evaluated at a concrete `site` (empty string for form root).
+- `Targets{ data_paths: Vec<String>, state_paths: Vec<String>, validation_paths: Vec<String>, validation_prefixes: Vec<String>, origin_new: bool }` - A processing/report case whose assertions only inspect explicit data, state, or validation targets.
+- `Unbounded` - Whole-form or opaque observation that must run against every mutant.
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> DependencyQuery`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **Deserialize**
+  - `fn deserialize<__D>(__deserializer: __D) -> _serde::__private228::Result<Self, <__D as >::Error>`
+
+
+
+## formspec_eval::recalculate::dependency_scope::ReadScope
+
+*Struct*
+
+Conservative set of authored Definition rules that can influence one bounded case.
+
+**Fields:**
+- `item_paths: std::collections::BTreeSet<String>` - Template Item paths (repeat indices stripped, e.g. `"section.rows.amount"`).
+- `shapes: std::collections::BTreeSet<usize>` - Zero-based indices into `definition.shapes`.
+- `option_sets: std::collections::BTreeSet<String>` - `definition.optionSets` keys referenced by items in `item_paths`.
+- `variables: std::collections::BTreeSet<String>` - Scoped variable identifiers (`"<scope>:<name>"`) read transitively.
+- `include_nrb: bool` - Whether top-level `definition.nonRelevantBehavior` can influence the query.
+
+**Traits:** Eq
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> ReadScope`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &ReadScope) -> bool`
+- **Serialize**
+  - `fn serialize<__S>(self: &Self, __serializer: __S) -> _serde::__private228::Result<<__S as >::Ok, <__S as >::Error>`
+
+
+
+## formspec_eval::recalculate::dependency_scope::definition_dependency_scopes
+
+*Function*
+
+Compute conservative read scopes for each query against `definition`.
+
+Returns `None` for any query whose dependencies are whole-form, cyclic, dynamic, or unresolvable.
+
+```rust
+fn definition_dependency_scopes(definition: &fel_core::exact_json::Value, queries: &[DependencyQuery]) -> Vec<Option<ReadScope>>
+```
+
+---
+
 ## Source: formspec_eval/registry_constraints.md
 
 **formspec_eval > registry_constraints**
@@ -1166,21 +1396,140 @@ fn recalculate(items: & mut [crate::types::ItemInfo], data: &std::collections::H
 
 ## Contents
 
+**Enums**
+
+- [`RegistryConstraintsError`](#registryconstraintserror) - Why a set of Extension Registry documents could not be qualified for evaluation.
+
 **Functions**
 
-- [`extension_constraints_from_registry_documents`](#extension_constraints_from_registry_documents) - Extract extension constraint payloads from raw registry documents (`entries` arrays).
+- [`extension_constraints_from_registry_documents`](#extension_constraints_from_registry_documents) - Extract extension constraint payloads from raw registry documents (`entries` arrays) without
+- [`validated_extension_constraints_from_registry_documents`](#validated_extension_constraints_from_registry_documents) - Qualify registry documents once and extract exact [`ExtensionConstraint`] payloads.
 
 ---
+
+## formspec_eval::registry_constraints::RegistryConstraintsError
+
+*Enum*
+
+Why a set of Extension Registry documents could not be qualified for evaluation.
+
+**Variants:**
+- `InvalidDocument{ document_index: usize, reason: String }` - A registry document was not a JSON object or lacked an `entries` array.
+- `InvalidEntry{ document_index: usize, entry_index: usize, reason: String }` - A registry entry was malformed or omitted a non-empty extension name.
+- `DuplicateExtension{ name: String }` - Two registry entries declared the same extension name across the supplied documents.
+- `UnsupportedConstraint{ extension: String, key: String }` - A registry entry declared a constraint key not enforced by `formspec-eval`.
+- `InvalidConstraintValue{ extension: String, key: String, reason: String }` - A supported registry constraint had an invalid type, regex, or range bound.
+
+**Traits:** Eq, Error
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> RegistryConstraintsError`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **Display**
+  - `fn fmt(self: &Self, __formatter: & mut ::core::fmt::Formatter) -> ::core::fmt::Result`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &RegistryConstraintsError) -> bool`
+
+
 
 ## formspec_eval::registry_constraints::extension_constraints_from_registry_documents
 
 *Function*
 
-Extract extension constraint payloads from raw registry documents (`entries` arrays).
+Extract extension constraint payloads from raw registry documents (`entries` arrays) without
+rejecting duplicate entries or unsupported constraint keys.
+
+Prefer [`validated_extension_constraints_from_registry_documents`] or
+[`crate::recheck_eval_options`] for authoritative rechecks.
 
 ```rust
 fn extension_constraints_from_registry_documents(docs: &[fel_core::exact_json::Value]) -> Vec<crate::ExtensionConstraint>
 ```
+
+
+
+## formspec_eval::registry_constraints::validated_extension_constraints_from_registry_documents
+
+*Function*
+
+Qualify registry documents once and extract exact [`ExtensionConstraint`] payloads.
+
+Rejects malformed documents/entries, duplicate extension names across all supplied documents,
+unsupported `constraints` keys outside `{pattern, maxLength, minimum, maximum}`, invalid regex
+patterns, non-integer or negative `maxLength`, non-decimal `minimum`/`maximum` bounds, and
+inverted `minimum > maximum` ranges. Numeric limits are preserved as exact decimals.
+
+# Errors
+
+Returns [`RegistryConstraintsError`] on the first qualification failure encountered.
+
+```rust
+fn validated_extension_constraints_from_registry_documents(docs: &[fel_core::exact_json::Value]) -> Result<Vec<crate::ExtensionConstraint>, RegistryConstraintsError>
+```
+
+---
+
+## Source: formspec_eval/resolved_options.md
+
+**formspec_eval > resolved_options**
+
+# Module: resolved_options
+
+## Contents
+
+**Structs**
+
+- [`ResolvedOptionLists`](#resolvedoptionlists) - Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`
+
+---
+
+## formspec_eval::resolved_options::ResolvedOptionLists
+
+*Struct*
+
+Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`
+(Core §4.6, §4.2.3).
+
+Values are stored in deterministic sorted sets (`BTreeMap<String, BTreeSet<String>>`) so a
+filing host can retain a trusted snapshot alongside evaluation context, compute its canonical
+digest, and forward the exact same snapshot to every server recheck.
+
+**Fields:**
+- `option_sets: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>` - Allowed option values keyed by Definition `optionSets` name.
+- `uris: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>` - Allowed option values keyed by remote option-list URI (`Item.options` string or
+
+**Methods:**
+
+- `fn new() -> Self` - Create an empty resolved option list snapshot.
+- `fn is_empty(self: &Self) -> bool` - Return `true` when neither `option_sets` nor `uris` contains an entry.
+- `fn with_option_set<I, S, impl Into<String>>(self: Self, name: impl Trait, values: I) -> Self` - Insert or replace the allowed values for a named `optionSets` entry (builder form).
+- `fn with_uri<I, S, impl Into<String>>(self: Self, uri: impl Trait, values: I) -> Self` - Insert or replace the allowed values for a remote URI (builder form).
+- `fn insert_option_set<I, S, impl Into<String>>(self: & mut Self, name: impl Trait, values: I)` - Insert or replace the allowed values for a named `optionSets` entry.
+- `fn insert_uri<I, S, impl Into<String>>(self: & mut Self, uri: impl Trait, values: I)` - Insert or replace the allowed values for a remote URI.
+- `fn resolve_option_set(self: &Self, name: &str, source_uri: Option<&str>) -> Option<&BTreeSet<String>>` - Resolve a URL-backed named `optionSet`, checking `option_sets[name]` first and then
+- `fn resolve_uri(self: &Self, uri: &str) -> Option<&BTreeSet<String>>` - Resolve a URI-string `Item.options` reference.
+- `fn from_json_value(value: &Value) -> Result<Self, String>` - Parse a host JSON object `{ optionSets?: Record<string, (string | { value: string })[]>, uris?: ... }`.
+- `fn snapshot_digest(self: &Self) -> Result<String, String>` - Compute a canonical domain-framed SHA-256 digest (`sha256:...`) over this snapshot.
+
+**Traits:** Eq
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> ResolvedOptionLists`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **Default**
+  - `fn default() -> ResolvedOptionLists`
+- **Deserialize**
+  - `fn deserialize<__D>(__deserializer: __D) -> _serde::__private228::Result<Self, <__D as >::Error>`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &ResolvedOptionLists) -> bool`
+- **Serialize**
+  - `fn serialize<__S>(self: &Self, __serializer: __S) -> _serde::__private228::Result<<__S as >::Ok, <__S as >::Error>`
 
 ---
 
@@ -1915,6 +2264,7 @@ Optional runtime context injected into a single evaluation cycle.
 - `subject: Option<EvalSubject>` - Current Response identity supplied by the host.
 - `now_iso: Option<String>` - Wall-clock instant for FEL `now()` / date helpers (ISO-8601 string).
 - `previous_non_relevant: Option<Vec<String>>` - Paths that were non-relevant in the prior evaluation cycle.
+- `referenced_row_keys: std::collections::BTreeMap<String, std::collections::BTreeMap<String, std::collections::BTreeSet<String>>>` - Referenced row keys per `(groupPath, keyField)` enforced against removal on Submit (Core §4.2.2.2).
 
 **Trait Implementations:**
 
@@ -2029,10 +2379,12 @@ Result of the full evaluation cycle.
 - `candidate_explanations: Option<Vec<fel_core::exact_json::Value>>` - Entries selected for assembly by the submit evaluation.
 - `values: std::collections::HashMap<String, fel_core::exact_json::Value>` - All field values after recalculation (post-NRB): flat state keyed by path
 - `data: fel_core::exact_json::Value` - The Response projection of [`Self::values`]: groups are nested objects and repeats arrays of
+- `undeclared_data_paths: Vec<String>` - Sorted Response `data` instance paths present in the input that no Definition Item declares.
 - `validations: Vec<ValidationResult>` - Validation results.
 - `invalid_paths: Vec<String>` - Sorted paths that `valid()` reads as invalid in the settled state (Core §3.5.9).
 - `diagnostics: Vec<EvalDiagnostic>` - Author-facing errors raised while evaluating Definition expressions.
 - `non_relevant: Vec<String>` - Fields marked non-relevant.
+- `held_non_relevant_values: std::collections::BTreeMap<String, fel_core::exact_json::Value>` - Non-display, non-calculated leaf field paths holding non-empty pre-NRB values that are
 - `variables: std::collections::HashMap<String, fel_core::exact_json::Value>` - Evaluated variable values.
 - `scoped_variables: std::collections::HashMap<String, std::collections::HashMap<String, fel_core::Value>>` - Variables by concrete scope and name, with FEL types.
 - `row_counts: std::collections::HashMap<String, u64>` - Materialized row count by concrete repeat group.
@@ -2187,6 +2539,10 @@ Passed into the evaluator from the PyO3 layer — no registry parsing here.
 - [`ItemInfo`](#iteminfo) - A node in the evaluation item tree.
 - [`MipState`](#mipstate) - Relevance, requirement, and readonly evaluation state (MIP).
 
+**Enums**
+
+- [`RemoteOptionSource`](#remoteoptionsource) - Remote option list reference for a `choice` or `multiChoice` field (Core §4.2.3, §4.6).
+
 ---
 
 ## formspec_eval::types::item_tree::ItemInfo
@@ -2221,7 +2577,8 @@ A node in the evaluation item tree.
 - `repeatable: bool` - Whether this group is repeatable.
 - `repeat_min: Option<u64>` - Minimum repeat count (for repeatable groups).
 - `repeat_max: Option<u64>` - Maximum repeat count (for repeatable groups).
-- `option_values: std::sync::Arc<std::collections::HashSet<String>>` - Valid option values for choice/multiChoice fields.
+- `option_values: std::sync::Arc<std::collections::HashSet<String>>` - Valid inline option values for choice/multiChoice fields.
+- `option_source: Option<RemoteOptionSource>` - Remote option source when a choice/multiChoice field references a URL-backed optionSet or URI options.
 - `accept_types: Vec<String>` - Accepted MIME types for attachment fields (e.g. ["image/*", "application/pdf"]).
 - `extensions: Vec<String>` - Extension names declared on this item (only enabled ones, value=true).
 - `pre_populate_instance: Option<String>` - Pre-populate instance name (e.g. "userProfile").
@@ -2264,6 +2621,29 @@ Relevance, requirement, and readonly evaluation state (MIP).
   - `fn default() -> Self`
 - **PartialEq**
   - `fn eq(self: &Self, other: &MipState) -> bool`
+
+
+
+## formspec_eval::types::item_tree::RemoteOptionSource
+
+*Enum*
+
+Remote option list reference for a `choice` or `multiChoice` field (Core §4.2.3, §4.6).
+
+**Variants:**
+- `OptionSet{ name: String, source: String }` - Named `optionSets` entry backed by an external `source` URI.
+- `Uri(String)` - External URI supplied directly in `Item.options`.
+
+**Traits:** Eq
+
+**Trait Implementations:**
+
+- **Clone**
+  - `fn clone(self: &Self) -> RemoteOptionSource`
+- **Debug**
+  - `fn fmt(self: &Self, f: & mut $crate::fmt::Formatter) -> $crate::fmt::Result`
+- **PartialEq**
+  - `fn eq(self: &Self, other: &RemoteOptionSource) -> bool`
 
 ---
 
@@ -2468,7 +2848,9 @@ Machine validation code (known codes + definition-authored shape codes).
 **Variants:**
 - `Required` - Required field has no value.
 - `TypeMismatch` - Value type does not match field definition.
+- `OptionsUnavailable` - Remote option list for a `choice` or `multiChoice` field was not supplied by the host.
 - `ConstraintFailed` - Constraint expression evaluated to false.
+- `ReferencedRowRemoved` - A repeatable row referenced by another form's filed Response was removed before Submit.
 - `UndefinedFunction` - An authored FEL expression calls an undefined function (Core §3.10.1).
 - `SyntaxError` - An authored FEL expression does not conform to the grammar (Core §3.10.1).
 - `ArityMismatch` - A function is called with the wrong number of arguments (Core §3.10.1).

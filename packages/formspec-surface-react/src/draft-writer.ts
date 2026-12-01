@@ -42,6 +42,8 @@ export interface DraftWriterOptions {
   responseId?: string | undefined;
   /** Wait for an in-flight session review save for this draft key before sending a local checkpoint. */
   waitForReview?: (() => Promise<void> | undefined) | undefined;
+  /** Refresh Submit-only constraints (such as rowReferences) immediately before firing Submit. */
+  refreshBeforeSubmit?: (() => Promise<void>) | undefined;
 }
 
 /** Pass the expected revision through to the durable Prepare, Sign or Submit operation. */
@@ -1123,6 +1125,10 @@ export function createDraftWriter(options: DraftWriterOptions) {
         const deliveries = await requireDraftResponsePins(port, { key, definitionVersion, expectedRevision: revision });
         if (!isCurrent()) throw new Error('Draft changed before the filing action.');
         if (deliveries) engine.updateResponseInstanceResolutions?.(deliveries);
+      }
+      if ((kind === 'prepare' || kind === 'sign' || kind === 'submit') && options.refreshBeforeSubmit) {
+        await options.refreshBeforeSubmit();
+        if (!isCurrent()) throw new Error('Draft changed before the filing action.');
       }
       const draft = Object.freeze({ key, definitionVersion, revision, responseJson: latest.draft.responseJson });
       const latestResponse = parseJsonExact(latest.draft.responseJson) as FormResponse;

@@ -362,6 +362,8 @@ export interface WasmLintDocumentOptions {
     noFel?: boolean;
     /** For an AppGraph projection check, pass all loaded Definitions for the selected URL. */
     upstreamDefinitions?: readonly unknown[];
+    /** Resolved Mapping documents paired with their canonical catalog URL for mapped catalog sources. */
+    mappingDocuments?: readonly { url: string; document: unknown }[];
     /** The consuming form and how it receives data, or null for a widget. */
     projectionConsumer?: ProjectionConsumer | null;
 }
@@ -391,10 +393,14 @@ export function checkInstanceProjection(
     source: unknown,
     projectionConsumer: ProjectionConsumer | null,
     upstreamDefinitions: readonly unknown[],
+    mappingDocuments?: readonly { url: string; document: unknown }[],
 ): InstanceProjectionDiagnostic[] {
     assertWasmToolsReadySync();
     return JSON.parse(wasmTools().checkResponseProjection(
-        JSON.stringify(source), JSON.stringify(projectionConsumer), JSON.stringify(upstreamDefinitions),
+        JSON.stringify(source),
+        JSON.stringify(projectionConsumer),
+        JSON.stringify(upstreamDefinitions),
+        mappingDocuments === undefined ? undefined : JSON.stringify(mappingDocuments),
     ));
 }
 
@@ -413,7 +419,12 @@ export function wasmLintDocument(
         if (options.projectionConsumer === undefined) {
             throw new TypeError('Projection checks require the receiving form and binding, or null for a widget.');
         }
-        const instanceProjectionDiagnostics = checkInstanceProjection(doc, options.projectionConsumer, options.upstreamDefinitions);
+        const instanceProjectionDiagnostics = checkInstanceProjection(
+            doc,
+            options.projectionConsumer,
+            options.upstreamDefinitions,
+            options.mappingDocuments,
+        );
         return { documentType: null, valid: instanceProjectionDiagnostics.length === 0, diagnostics: [], instanceProjectionDiagnostics };
     }
     assertWasmToolsReadySync();

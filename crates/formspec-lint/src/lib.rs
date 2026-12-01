@@ -1,4 +1,5 @@
 //! Formspec Linter — static analysis and validation pipeline.
+// Rust guideline compliant 2026-02-21
 //!
 //! Pass 1 (E100): Document type detection
 //! Pass 1b (E101; E305/E308/E309/E311/E312/E317 for specific Core requirements): JSON Schema validation against embedded schemas
@@ -62,6 +63,7 @@ pub mod component_matrix;
 pub mod dependencies;
 pub mod expressions;
 pub mod extensions;
+pub mod instance_projection;
 pub mod pass_component;
 pub mod pass_response;
 pub mod pass_theme;
@@ -84,6 +86,8 @@ pub use app_graph_report::{
 };
 pub use expression_semantics::analyze_expression_in_definition;
 pub use generated::LintCode;
+#[doc(inline)]
+pub use instance_projection::{ResolvedMappingInput, check_response_projection};
 pub use lint_json::lint_result_to_json_value;
 pub use metadata::wcag_criteria;
 pub use pass_accessibility::{
