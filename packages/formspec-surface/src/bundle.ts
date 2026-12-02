@@ -40,6 +40,7 @@
  * authenticity and deployment admission remain separate host decisions.
  */
 import type {
+  ComponentDocument,
   LocaleDocument,
   DataSourcesDocument,
   ExperienceDocument,
@@ -54,8 +55,9 @@ import type {
 } from '@formspec-org/types';
 import type { ScreenerDocumentHandle } from './screener-slot.js';
 import type { ScreenerDocument } from '@formspec-org/types';
-import type { DataSourceCatalogHandle } from './data-source-loader.js';
+import type { DataSourceAuthorizer, DataSourceCatalogHandle } from './data-source-loader.js';
 import type { MappingDocumentHandle } from './definition-form-initial-data.js';
+import type { SurfaceDefinitionComponentResolver } from './slot-plan.js';
 import { appManifestVersionAtLeast } from '@formspec-org/app-graph';
 import { surfaceDiagnostic, type SurfaceDiagnostic } from './diagnostics.js';
 import type { ExperienceDocumentHandle } from './experience-unit.js';
@@ -78,6 +80,10 @@ export interface BundleManifest {
   'x-generation'?: { anchors?: readonly string[] };
   screeners?: readonly BundleArtifactRef[];
   locales?: readonly (BundleArtifactRef & { locale: string })[];
+  /** Legacy single Component association. */
+  component?: BundleArtifactRef;
+  /** Ordered Component associations. */
+  components?: readonly BundleArtifactRef[];
   definitions?: readonly BundleArtifactRef[];
   experience?: BundleArtifactRef;
   experiences?: readonly BundleArtifactRef[];
@@ -112,6 +118,8 @@ export interface ResolvedBundle {
   manifest: BundleManifest;
   title: string | undefined;
   screenerHandles?: readonly ScreenerDocumentHandle[];
+  /** Manifested Component documents loaded alongside Definitions and Surfaces. */
+  components?: readonly ComponentDocument[];
   /** Manifested Locale resources; each renderer selects its own exact target. */
   localeDocuments?: readonly LocaleDocument[];
   surfaces: readonly SurfaceDocument[];
@@ -334,6 +342,12 @@ export function dereferenceBundleExport(bundle: BundleExport): ResolvedBundle {
     return document ? [{ ref, document }] : [];
   });
 
+  const componentRefs = [
+    ...(bundle.manifest.component ? [bundle.manifest.component] : []),
+    ...(bundle.manifest.components ?? []),
+  ];
+  const components = lookupAll<ComponentDocument>(componentRefs, 'Component');
+
   const definitions = new Map<string, FormDefinition>();
   for (const ref of bundle.manifest.definitions ?? []) {
     const found = lookup<FormDefinition>(ref, 'Definition');
@@ -345,6 +359,7 @@ export function dereferenceBundleExport(bundle: BundleExport): ResolvedBundle {
     title: typeof bundle.manifest.title === 'string' ? bundle.manifest.title : undefined,
     surfaces,
     screenerHandles,
+    ...(components.length > 0 ? { components } : {}),
     localeDocuments: lookupAll<LocaleDocument>(bundle.manifest.locales, 'Locale'),
     ...(entrySurface === undefined ? {} : { entrySurface }),
     surfaceRefs,
@@ -360,6 +375,92 @@ export function dereferenceBundleExport(bundle: BundleExport): ResolvedBundle {
     definitions,
     diagnostics,
   };
+}
+
+interface BundleComponentTargetRoute {
+  readonly surface: { readonly url: string };
+  readonly route: string;
+  readonly slot?: string;
+  readonly role?: string;
+}
+
+type BundleComponentDocument = ComponentDocument & {
+  readonly targetDefinition?: { readonly url?: string };
+  readonly targetSurfaceRoutes?: readonly BundleComponentTargetRoute[];
+};
+
+function collectBundleComponents(
+  source: ResolvedBundle | BundleExport,
+): readonly BundleComponentDocument[] {
+  if ('surfaces' in source) {
+    return (source.components ?? []) as readonly BundleComponentDocument[];
+  }
+  const refs = [
+    ...(source.manifest.component ? [source.manifest.component] : []),
+    ...(source.manifest.components ?? []),
+  ];
+  return refs.flatMap((ref) => {
+    const doc = source.documents?.[ref.url];
+    return isRecord(doc) ? [doc as unknown as BundleComponentDocument] : [];
+  });
+}
+
+/**
+ * Resolves the authored Definition Component document from a bundle's `component`
+ * or `components` entries with precedence: slot match -> route match -> definition-wide match,
+ * skipping `app-shell` component entries.
+ */
+export function createBundleComponentResolver(
+  source: ResolvedBundle | BundleExport,
+): SurfaceDefinitionComponentResolver | undefined {
+  const docs = collectBundleComponents(source);
+  if (docs.length === 0) return undefined;
+  return ({ surfaceRef, routeId, slotId, definition }) => {
+    const candidates = docs.filter((doc) => doc.targetDefinition?.url === definition.url);
+    return (
+      candidates.find((doc) =>
+        doc.targetSurfaceRoutes?.some(
+          (target) =>
+            target.role !== 'app-shell' &&
+            target.surface.url === surfaceRef &&
+            target.route === routeId &&
+            target.slot !== undefined &&
+            target.slot === slotId,
+        ),
+      ) ??
+      candidates.find((doc) =>
+        doc.targetSurfaceRoutes?.some(
+          (target) =>
+            target.role !== 'app-shell' &&
+            target.surface.url === surfaceRef &&
+            target.route === routeId &&
+            target.slot === undefined,
+        ),
+      ) ??
+      candidates.find((doc) => !doc.targetSurfaceRoutes?.length)
+    );
+  };
+}
+
+/**
+ * Authorizes exclusively Data Source entries whose runtime declares
+ * `authorizationBoundary: 'formspec-session'`, refusing all others fail-closed.
+ */
+export function createSessionBoundaryDataSourceAuthorizer(
+  bundle: ResolvedBundle,
+): DataSourceAuthorizer {
+  const allowed = new Set<string>();
+  for (const catalog of bundle.dataSources ?? []) {
+    for (const source of catalog.document.sources ?? []) {
+      if (source.runtime?.authorizationBoundary === 'formspec-session') {
+        allowed.add(`${catalog.catalogRef}\0${source.id}`);
+      }
+    }
+  }
+  return (request) =>
+    allowed.has(`${request.descriptor.catalogRef}\0${request.descriptor.sourceRef}`)
+      ? { status: 'authorized' }
+      : { status: 'refused', reason: 'Data source outside admitted session boundary' };
 }
 
 /**

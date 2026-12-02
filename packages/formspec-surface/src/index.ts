@@ -238,6 +238,8 @@ export {
 
 export {
   bundleIsRenderable,
+  createBundleComponentResolver,
+  createSessionBoundaryDataSourceAuthorizer,
   dereferenceBundleExport,
   type BundleArtifactRef,
   type BundleExport,
@@ -251,6 +253,7 @@ export {
   createSurfacePreviewRuntime,
   deriveSurfacePreviewScenario,
   validateSurfacePreviewScenario,
+  withUnfiledWalkProfile,
   type SurfacePreviewRuntime,
   type SurfaceScenarioDiagnostic,
   type SurfaceScenarioDiagnosticCode,
@@ -259,6 +262,7 @@ export {
   type SurfaceScenarioSchemaValidationResult,
   type SurfaceScenarioSchemaValidator,
   type SurfaceScenarioValidationResult,
+  type UnfiledWalkProfileOptions,
   type ValidateSurfacePreviewScenarioInput,
 } from './preview-scenario.js';
 

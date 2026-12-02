@@ -929,3 +929,269 @@ export function createSurfacePreviewRuntime(
     executeTransition,
   };
 }
+
+export interface UnfiledWalkProfileOptions {
+  /** Destination profile key to populate cleanly (defaults to `'walk'`). */
+  readonly profileId?: string;
+  /**
+   * Source profile whose authorization, host source fixtures, and (when excluding specific
+   * target Definition URLs) prerequisite filings/decisions are retained.
+   * Defaults to `'fresh'` when clearing all filings, or the richest profile (most accepted
+   * decisions, tie-broken by decisions then filings) when excluding target Definition URL(s).
+   */
+  readonly baseProfileId?: string;
+  /** Optional Definition URL(s) to keep unfiled while preserving prerequisite filings/decisions. */
+  readonly excludeDefinitionUrls?: readonly string[];
+  /** Optional resolved bundle paired with `routePath` to derive `excludeDefinitionUrls` from the route's `definition-form` slot(s). */
+  readonly bundle?: ResolvedBundle;
+  /** Optional app route path (e.g. `'/plans/2025/2026?slot=form'` or `'#/plans/2025/2026?slot=form'`). */
+  readonly routePath?: string;
+}
+
+interface WalkProfileShape {
+  authorization?: unknown;
+  sources?: unknown[];
+  filings?: unknown[];
+  decisions?: unknown[];
+  drafts?: unknown[];
+}
+
+interface SeededWalkDraft {
+  readonly definitionUrl: string;
+  readonly definitionVersion?: string;
+  readonly subject: { readonly type: string; readonly keys: Record<string, string | number> };
+  readonly data: Record<string, never>;
+}
+
+function resolveRouteWalkTargets(
+  bundle: ResolvedBundle,
+  routePath: string,
+): { readonly definitionUrls: string[]; readonly mintedDrafts: SeededWalkDraft[] } {
+  const trimmed = routePath.trim().replace(/^#/, '');
+  const queryAt = trimmed.indexOf('?');
+  const pathname = queryAt >= 0 ? trimmed.slice(0, queryAt) : trimmed;
+  const search = queryAt >= 0 ? trimmed.slice(queryAt + 1) : '';
+  if (!pathname.startsWith('/')) {
+    return { definitionUrls: [], mintedDrafts: [] };
+  }
+  const app = composeSurfaceApp(bundle.surfaces, {
+    ...(bundle.entrySurface === undefined ? {} : { entrySurface: bundle.entrySurface }),
+  });
+  const matched = matchRoute(app, pathname);
+  if (!matched.match) {
+    return { definitionUrls: [], mintedDrafts: [] };
+  }
+  const requestedSlot = new URLSearchParams(search).get('slot');
+  const formSlots = matched.match.handle.route.slots.filter(
+    (slot): slot is typeof slot & { binding: { definitionRef: string; subjectKeys?: unknown } } =>
+      slot.slotType === 'definition-form' &&
+      isRecord(slot.binding) &&
+      typeof slot.binding.definitionRef === 'string',
+  );
+  const exactSlot = requestedSlot
+    ? formSlots.filter((slot) => slot.id === requestedSlot)
+    : [];
+  const selectedSlots = exactSlot.length > 0 ? exactSlot : formSlots;
+  const definitionUrls = selectedSlots.map((slot) => slot.binding.definitionRef);
+  const mintedDrafts: SeededWalkDraft[] = [];
+  const seenDraftKeys = new Set<string>();
+  const routeParams = matched.match.params;
+
+  for (const slot of selectedSlots) {
+    const definition = bundle.definitions.get(slot.binding.definitionRef);
+    const subject = definition?.subject;
+    if (!subject || !isRecord(subject.keys)) continue;
+    const entries = Object.entries(subject.keys);
+    if (!entries.some(([, field]) => isRecord(field) && field.minted === true)) continue;
+
+    const subjectKeyMap = isRecord(slot.binding.subjectKeys) ? slot.binding.subjectKeys : undefined;
+    const keys: Record<string, string | number> = {};
+    let valid = true;
+    for (const [keyName, keyField] of entries) {
+      const paramName =
+        subjectKeyMap && typeof subjectKeyMap[keyName] === 'string'
+          ? subjectKeyMap[keyName]
+          : keyName;
+      const raw = routeParams[paramName];
+      if (typeof raw !== 'string' || raw.length === 0) {
+        valid = false;
+        break;
+      }
+      if (isRecord(keyField) && keyField.dataType === 'integer') {
+        if (!/^-?[0-9]+$/u.test(raw)) {
+          valid = false;
+          break;
+        }
+        const parsed = Number.parseInt(raw, 10);
+        if (!Number.isSafeInteger(parsed)) {
+          valid = false;
+          break;
+        }
+        keys[keyName] = parsed;
+      } else {
+        keys[keyName] = raw;
+      }
+    }
+    if (!valid) continue;
+    const dedupKey = `${definition.url}\0${JSON.stringify(keys)}`;
+    if (seenDraftKeys.has(dedupKey)) continue;
+    seenDraftKeys.add(dedupKey);
+    mintedDrafts.push({
+      definitionUrl: definition.url,
+      ...(definition.version ? { definitionVersion: definition.version } : {}),
+      subject: { type: subject.type, keys },
+      data: {},
+    });
+  }
+
+  return { definitionUrls, mintedDrafts };
+}
+
+function profileScore(profile: WalkProfileShape): readonly [number, number, number] {
+  const decisions = Array.isArray(profile.decisions) ? profile.decisions : [];
+  let acceptedCount = 0;
+  for (const entry of decisions) {
+    if (
+      isRecord(entry) &&
+      isRecord(entry.decision) &&
+      entry.decision.status === 'decided' &&
+      entry.decision.review === 'accepted'
+    ) {
+      acceptedCount += 1;
+    }
+  }
+  const filingsCount = Array.isArray(profile.filings) ? profile.filings.length : 0;
+  return [acceptedCount, decisions.length, filingsCount];
+}
+
+function selectRichestProfile(
+  profiles: Record<string, WalkProfileShape>,
+): WalkProfileShape | undefined {
+  let bestProfile: WalkProfileShape | undefined;
+  let bestScore: readonly [number, number, number] = [-1, -1, -1];
+  for (const profile of Object.values(profiles)) {
+    const score = profileScore(profile);
+    if (
+      score[0] > bestScore[0] ||
+      (score[0] === bestScore[0] &&
+        (score[1] > bestScore[1] || (score[1] === bestScore[1] && score[2] > bestScore[2])))
+    ) {
+      bestScore = score;
+      bestProfile = profile;
+    }
+  }
+  return bestProfile;
+}
+
+function parseFilingIdentity(
+  entry: unknown,
+): { readonly id?: string; readonly definitionUrl?: string } | undefined {
+  if (!isRecord(entry) || typeof entry.responseJson !== 'string') {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(entry.responseJson) as unknown;
+    if (!isRecord(parsed)) {
+      return undefined;
+    }
+    return {
+      ...(typeof parsed.id === 'string' ? { id: parsed.id } : {}),
+      ...(typeof parsed.definitionUrl === 'string' ? { definitionUrl: parsed.definitionUrl } : {}),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Clones a preview scenario and adds an unfiled walk profile that preserves host
+ * authorization and source fixtures from `baseProfileId` while keeping target
+ * Definition(s) unfiled (retaining prerequisite filings/decisions when excluding
+ * specific Definition URL(s) or route slots, or clearing all filings otherwise).
+ */
+export function withUnfiledWalkProfile(
+  scenario: unknown,
+  options: UnfiledWalkProfileOptions = {},
+): unknown {
+  const clone = structuredClone(scenario);
+  if (typeof clone !== 'object' || clone === null || Array.isArray(clone)) {
+    return clone;
+  }
+  const record = clone as {
+    defaultProfile?: string;
+    profiles?: Record<string, WalkProfileShape>;
+  };
+  const profiles = record.profiles;
+  if (typeof profiles !== 'object' || profiles === null || Array.isArray(profiles)) {
+    return clone;
+  }
+  const targetProfileId = options.profileId ?? 'walk';
+  const routeTargets =
+    options.bundle && options.routePath
+      ? resolveRouteWalkTargets(options.bundle, options.routePath)
+      : { definitionUrls: [], mintedDrafts: [] };
+  const excludedUrls = new Set<string>([
+    ...(options.excludeDefinitionUrls ?? []),
+    ...routeTargets.definitionUrls,
+  ]);
+
+  const baseFromOption =
+    options.baseProfileId && Object.hasOwn(profiles, options.baseProfileId)
+      ? profiles[options.baseProfileId]
+      : undefined;
+
+  if (excludedUrls.size === 0) {
+    const baseProfileId = options.baseProfileId ?? 'fresh';
+    const base =
+      (Object.hasOwn(profiles, baseProfileId) ? profiles[baseProfileId] : undefined) ??
+      (record.defaultProfile && Object.hasOwn(profiles, record.defaultProfile)
+        ? profiles[record.defaultProfile]
+        : undefined) ??
+      Object.values(profiles)[0];
+    profiles[targetProfileId] = {
+      authorization: base?.authorization ?? { default: 'authorized' },
+      sources: Array.isArray(base?.sources) ? base.sources : [],
+      filings: [],
+      decisions: [],
+      ...(routeTargets.mintedDrafts.length > 0 ? { drafts: routeTargets.mintedDrafts } : {}),
+    };
+    return clone;
+  }
+
+  const base =
+    baseFromOption ??
+    selectRichestProfile(profiles) ??
+    (record.defaultProfile && Object.hasOwn(profiles, record.defaultProfile)
+      ? profiles[record.defaultProfile]
+      : undefined) ??
+    Object.values(profiles)[0];
+
+  const retainedFilings: unknown[] = [];
+  const retainedResponseIds = new Set<string>();
+  for (const entry of Array.isArray(base?.filings) ? base.filings : []) {
+    const identity = parseFilingIdentity(entry);
+    if (identity?.definitionUrl && excludedUrls.has(identity.definitionUrl)) {
+      continue;
+    }
+    retainedFilings.push(entry);
+    if (identity?.id) {
+      retainedResponseIds.add(identity.id);
+    }
+  }
+
+  const retainedDecisions = (Array.isArray(base?.decisions) ? base.decisions : []).filter(
+    (entry) =>
+      isRecord(entry) &&
+      typeof entry.responseId === 'string' &&
+      retainedResponseIds.has(entry.responseId),
+  );
+
+  profiles[targetProfileId] = {
+    authorization: base?.authorization ?? { default: 'authorized' },
+    sources: Array.isArray(base?.sources) ? base.sources : [],
+    filings: retainedFilings,
+    decisions: retainedDecisions,
+    ...(routeTargets.mintedDrafts.length > 0 ? { drafts: routeTargets.mintedDrafts } : {}),
+  };
+  return clone;
+}

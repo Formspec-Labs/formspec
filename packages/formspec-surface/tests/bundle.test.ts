@@ -1,6 +1,11 @@
 /** @filedesc Bundle-export dereference — typed artifacts, and absences reported not thrown. */
 import { describe, expect, it } from 'vitest';
-import { bundleIsRenderable, dereferenceBundleExport } from '../src/bundle.js';
+import {
+  bundleIsRenderable,
+  createBundleComponentResolver,
+  createSessionBoundaryDataSourceAuthorizer,
+  dereferenceBundleExport,
+} from '../src/bundle.js';
 import {
   bundleExport,
   respondentSurface,
@@ -316,4 +321,71 @@ it('carries only manifest-declared Locale documents into the resolved bundle', (
   expect(resolved.localeDocuments).toEqual([locale]);
   delete bundle.documents['urn:test:locale:es'];
   expect(dereferenceBundleExport(bundle).diagnostics.some(d => d.code === 'BUNDLE-DOCUMENT-MISSING')).toBe(true);
+});
+
+it('resolves manifested Component documents and builds slot/route/definition resolvers', () => {
+  const defUrl = 'https://example.test/def';
+  const shellComp = {
+    $formspecComponent: '1.2',
+    version: '1.0.0',
+    targetDefinition: { url: defUrl },
+    targetSurfaceRoutes: [{ surface: { url: 'surface:respondent' }, route: 'apply', role: 'app-shell' }],
+    tree: { component: 'Heading', level: 1, text: 'Shell only' },
+  };
+  const routeComp = {
+    $formspecComponent: '1.2',
+    version: '1.0.0',
+    targetDefinition: { url: defUrl },
+    targetSurfaceRoutes: [{ surface: { url: 'surface:respondent' }, route: 'apply' }],
+    tree: { component: 'TextInput', bind: 'name' },
+  };
+  const slotComp = {
+    $formspecComponent: '1.2',
+    version: '1.0.0',
+    targetDefinition: { url: defUrl },
+    targetSurfaceRoutes: [{ surface: { url: 'surface:respondent' }, route: 'apply', slot: 'form' }],
+    tree: { component: 'TextInput', bind: 'slotName' },
+  };
+  const base = bundleExport({
+    components: [{ url: 'comp:shell' }, { url: 'comp:route' }, { url: 'comp:slot' }],
+  });
+  base.documents['comp:shell'] = shellComp;
+  base.documents['comp:route'] = routeComp;
+  base.documents['comp:slot'] = slotComp;
+
+  const resolved = dereferenceBundleExport(base);
+  expect(resolved.components).toHaveLength(3);
+  const definition = resolved.definitions.get(defUrl)!;
+  const fromResolved = createBundleComponentResolver(resolved)!;
+  const fromRaw = createBundleComponentResolver(base)!;
+  expect(fromResolved({ surfaceRef: 'surface:respondent', routeId: 'apply', slotId: 'form', definition })).toBe(slotComp);
+  expect(fromResolved({ surfaceRef: 'surface:respondent', routeId: 'apply', slotId: 'other', definition })).toBe(routeComp);
+  expect(fromRaw({ surfaceRef: 'surface:respondent', routeId: 'other', slotId: 'form', definition })).toBeUndefined();
+});
+
+it('authorizes exclusively formspec-session Data Sources and refuses outside boundaries fail-closed', () => {
+  const catalogUrl = 'urn:example:catalog';
+  const base = bundleExport({
+    dataSources: [{ url: catalogUrl }],
+  });
+  base.documents[catalogUrl] = {
+    $formspecDataSources: '1.0',
+    id: catalogUrl,
+    version: '1.0.0',
+    sources: [
+      { id: 'query:allowed', kind: 'query-result', owner: 'host', scope: 'route', runtime: { authorizationBoundary: 'formspec-session' } },
+      { id: 'query:restricted', kind: 'query-result', owner: 'host', scope: 'route', runtime: { authorizationBoundary: 'privileged-admin' } },
+    ],
+  };
+  const resolved = dereferenceBundleExport(base);
+  const authorizer = createSessionBoundaryDataSourceAuthorizer(resolved);
+  const ctx = { surfaceId: 'respondent', routeId: 'home', slotId: 'form', params: {}, sessionGeneration: '1' };
+  expect(authorizer({
+    descriptor: { catalogRef: catalogUrl, sourceRef: 'query:allowed', source: resolved.dataSources![0]!.document.sources[0]! },
+    context: ctx,
+  })).toEqual({ status: 'authorized' });
+  expect(authorizer({
+    descriptor: { catalogRef: catalogUrl, sourceRef: 'query:restricted', source: resolved.dataSources![0]!.document.sources[1]! },
+    context: ctx,
+  })).toEqual({ status: 'refused', reason: 'Data source outside admitted session boundary' });
 });

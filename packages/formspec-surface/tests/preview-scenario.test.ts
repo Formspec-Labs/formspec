@@ -11,6 +11,7 @@ import {
   createSurfacePreviewRuntime,
   deriveSurfacePreviewScenario,
   validateSurfacePreviewScenario,
+  withUnfiledWalkProfile,
 } from '../src/preview-scenario.js';
 import {
   prepareDraftFixtures,
@@ -950,5 +951,277 @@ describe('validateSurfacePreviewScenario seeded drafts', () => {
     for (const trap of ['files/\u212a.pdf', 'files/\u017f.pdf']) {
       expect(schemaAdmits({ contentType: 'application/pdf', url: trap })).toBe(false);
     }
+  });
+
+  it('withUnfiledWalkProfile clones scenario with cleared filings/decisions and preserved sources', () => {
+    const scenario = {
+      $formspecSurfaceScenario: '0.1',
+      version: '1.0.0',
+      initialPath: '/',
+      defaultProfile: 'demo',
+      profiles: {
+        fresh: {
+          authorization: { default: 'authorized' },
+          sources: [{ catalogRef: CATALOG_REF, sourceRef: SOURCE_REF, status: 'loaded', freshness: 'fresh', value: { ok: true } }],
+          filings: [{ definitionUrl: REPORT_URL }],
+          decisions: [{ target: 'x' }],
+        },
+      },
+      actions: { default: { status: 'complete' } },
+    };
+    const augmented = withUnfiledWalkProfile(scenario) as typeof scenario & { profiles: Record<string, Record<string, unknown>> };
+    expect(augmented.profiles.fresh.filings).toHaveLength(1);
+    expect(augmented.profiles.walk).toEqual({
+      authorization: { default: 'authorized' },
+      sources: scenario.profiles.fresh.sources,
+      filings: [],
+      decisions: [],
+    });
+  });
+
+  it('withUnfiledWalkProfile preserves prerequisite filings/decisions from richest profile when excluding target definitions or routes', () => {
+    const PREREQ_URL = 'https://example.test/definitions/prereq';
+    const TARGET_URL = 'https://example.test/definitions/target';
+    const prereqFiling = {
+      responseJson: JSON.stringify({
+        $formspecResponse: '1.0',
+        id: 'resp-prereq',
+        definitionUrl: PREREQ_URL,
+        definitionVersion: '1.0.0',
+        status: 'completed',
+        authored: '2026-01-01T00:00:00Z',
+        data: {},
+      }),
+    };
+    const targetFiling = {
+      responseJson: JSON.stringify({
+        $formspecResponse: '1.0',
+        id: 'resp-target',
+        definitionUrl: TARGET_URL,
+        definitionVersion: '1.0.0',
+        status: 'completed',
+        authored: '2026-01-02T00:00:00Z',
+        data: {},
+      }),
+    };
+    const prereqDecision = {
+      responseId: 'resp-prereq',
+      responseHash: `sha256:${'a'.repeat(64)}`,
+      decision: { status: 'decided', disposition: 'urn:outcome:accepted', review: 'accepted', comments: [] },
+    };
+    const targetDecision = {
+      responseId: 'resp-target',
+      responseHash: `sha256:${'b'.repeat(64)}`,
+      decision: { status: 'decided', disposition: 'urn:outcome:accepted', review: 'accepted', comments: [] },
+    };
+    const scenario = {
+      $formspecSurfaceScenario: '0.1',
+      version: '1.0.0',
+      initialPath: '/target',
+      defaultProfile: 'fresh',
+      profiles: {
+        fresh: {
+          authorization: { default: 'authorized' },
+          sources: [],
+          filings: [],
+          decisions: [],
+        },
+        allComplete: {
+          authorization: { default: 'authorized' },
+          sources: [{ catalogRef: CATALOG_REF, sourceRef: SOURCE_REF, status: 'loaded', freshness: 'fresh', value: { ok: true } }],
+          filings: [prereqFiling, targetFiling],
+          decisions: [prereqDecision, targetDecision],
+          drafts: [{ definitionUrl: TARGET_URL, data: {} }],
+        },
+      },
+      actions: { default: { status: 'complete' } },
+    };
+
+    const byUrl = withUnfiledWalkProfile(scenario, {
+      excludeDefinitionUrls: [TARGET_URL],
+    }) as typeof scenario & { profiles: Record<string, Record<string, unknown>> };
+    expect(byUrl.profiles.walk).toEqual({
+      authorization: { default: 'authorized' },
+      sources: scenario.profiles.allComplete.sources,
+      filings: [prereqFiling],
+      decisions: [prereqDecision],
+    });
+    expect(byUrl.profiles.walk).not.toHaveProperty('drafts');
+
+    const baseBundle = resolvedBundle();
+    const targetSurface = surface('app', 'target', [
+      route({
+        id: 'target',
+        path: '/target',
+        slots: [
+          slot({ id: 'form', slotType: 'definition-form', binding: { definitionRef: TARGET_URL } }),
+          slot({ id: 'prereq', slotType: 'definition-form', binding: { definitionRef: PREREQ_URL } }),
+        ],
+      }),
+    ]);
+    const bundle: ResolvedBundle = {
+      ...baseBundle,
+      surfaces: [targetSurface],
+      entrySurface: targetSurface,
+    };
+    const byRouteSlot = withUnfiledWalkProfile(scenario, {
+      bundle,
+      routePath: '#/target?slot=form&edition=1',
+    }) as typeof scenario & { profiles: Record<string, Record<string, unknown>> };
+    expect(byRouteSlot.profiles.walk).toEqual({
+      authorization: { default: 'authorized' },
+      sources: scenario.profiles.allComplete.sources,
+      filings: [prereqFiling],
+      decisions: [prereqDecision],
+    });
+  });
+
+  it('withUnfiledWalkProfile seeds a clean empty draft with typed subject keys for minted routes', async () => {
+    const PREREQ_URL = 'https://example.test/definitions/prereq';
+    const MINTED_URL = 'https://example.test/definitions/minted-item';
+    const prereqFiling = {
+      responseJson: JSON.stringify({
+        $formspecResponse: '1.0',
+        id: 'resp-prereq',
+        definitionUrl: PREREQ_URL,
+        definitionVersion: '1.0.0',
+        status: 'completed',
+        authored: '2026-01-01T00:00:00Z',
+        data: {},
+      }),
+    };
+    const completedTargetFiling = {
+      responseJson: JSON.stringify({
+        $formspecResponse: '1.0',
+        id: 'resp-target',
+        definitionUrl: MINTED_URL,
+        definitionVersion: '1.0.0',
+        status: 'completed',
+        authored: '2026-01-02T00:00:00Z',
+        subject: {
+          type: 'urn:example:subject:minted-item',
+          keys: { year: 2026, item_id: 'item-42' },
+          id: 'urn:example:subject:minted-item:{"year":2026,"item_id":"item-42"}',
+        },
+        data: {},
+      }),
+    };
+    const prereqDecision = {
+      responseId: 'resp-prereq',
+      responseHash: `sha256:${'a'.repeat(64)}`,
+      decision: { status: 'decided', disposition: 'urn:outcome:accepted', review: 'accepted', comments: [] },
+    };
+    const targetDecision = {
+      responseId: 'resp-target',
+      responseHash: `sha256:${'b'.repeat(64)}`,
+      decision: { status: 'decided', disposition: 'urn:outcome:accepted', review: 'accepted', comments: [] },
+    };
+    const baseBundle = resolvedBundle();
+    const prereqDef = baseBundle.definitions.get('urn:example:def')!;
+    const mintedDef = {
+      ...prereqDef,
+      url: MINTED_URL,
+      version: '1.0.0',
+      subject: {
+        type: 'urn:example:subject:minted-item',
+        keys: {
+          year: { dataType: 'integer' as const },
+          item_id: { dataType: 'string' as const, minted: true },
+        },
+      },
+      items: [],
+    };
+    const definitions = new Map<string, typeof mintedDef>([
+      [PREREQ_URL, { ...prereqDef, url: PREREQ_URL, version: '1.0.0', items: [] }],
+      [MINTED_URL, mintedDef],
+    ]);
+    const targetSurface = surface('app', 'item', [
+      route({
+        id: 'item',
+        path: '/years/{year}/items/{item_id}',
+        slots: [
+          slot({
+            id: 'form',
+            slotType: 'definition-form',
+            binding: {
+              definitionRef: MINTED_URL,
+              subjectKeys: { year: 'year', item_id: 'item_id' },
+            },
+          }),
+        ],
+      }),
+    ]);
+    const bundle: ResolvedBundle = {
+      ...baseBundle,
+      definitions,
+      surfaces: [targetSurface],
+      entrySurface: targetSurface,
+    };
+    const scenario = {
+      $formspecSurfaceScenario: '0.1',
+      version: '1.0.0',
+      initialPath: '/years/2026/items/item-42',
+      defaultProfile: 'allComplete',
+      profiles: {
+        allComplete: {
+          authorization: { default: 'authorized' },
+          sources: [],
+          filings: [prereqFiling, completedTargetFiling],
+          decisions: [prereqDecision, targetDecision],
+        },
+      },
+      actions: { default: { status: 'complete' } },
+    };
+
+    const updated = withUnfiledWalkProfile(scenario, {
+      bundle,
+      routePath: '#/years/2026/items/item-42?slot=form',
+    }) as typeof scenario & { profiles: Record<string, Record<string, unknown>> };
+
+    expect(updated.profiles.walk).toEqual({
+      authorization: { default: 'authorized' },
+      sources: [],
+      filings: [prereqFiling],
+      decisions: [prereqDecision],
+      drafts: [
+        {
+          definitionUrl: MINTED_URL,
+          definitionVersion: '1.0.0',
+          subject: {
+            type: 'urn:example:subject:minted-item',
+            keys: { year: 2026, item_id: 'item-42' },
+          },
+          data: {},
+        },
+      ],
+    });
+
+    const validation = await validateSurfacePreviewScenario({
+      scenario: updated,
+      bundle,
+      responseTools: {
+        parseResponse: (text) => JSON.parse(text),
+        subjectId: (type, keys) => `${type}:${JSON.stringify(keys)}`,
+        selectResponses: (records) => {
+          const parsed = JSON.parse(records[0]!.responseJson) as { id: string; definitionUrl: string };
+          return {
+            status: 'available',
+            none: false,
+            pinned: false,
+            valueDigest: `sha256:${'0'.repeat(64)}`,
+            value: null,
+            records: [
+              {
+                responseId: parsed.id,
+                definitionVersion: '1.0.0',
+                responseHash: `sha256:${parsed.definitionUrl === PREREQ_URL ? 'a'.repeat(64) : 'b'.repeat(64)}`,
+              },
+            ],
+          };
+        },
+      },
+    });
+    expect(validation.diagnostics).toEqual([]);
+    expect(validation.valid).toBe(true);
   });
 });
