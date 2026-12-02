@@ -34,6 +34,8 @@ export type SurfaceHostAdapters = Omit<SurfaceAppProps,
   'bundle' | 'location' | 'onNavigate' | 'resolveNavigationHref' | 'activeLocale' |
   'header' | 'appTitle' | 'strings' | 'resolveRouteTitle' | 'navigationLabel'> & {
   mode?: SurfaceBrowserMode;
+  /** Host-owned history query keys to carry across Surface navigation. */
+  preserveQueryParams?: readonly string[];
   responses?: ResponseSelector;
   withResponseLoader?: (readResponse: DataSourceLoader) => DataSourceLoader;
   /** Storage selected by this composition. */
@@ -50,7 +52,7 @@ type PreviewEditions = readonly [SurfacePreviewEdition, ...SurfacePreviewEdition
 
 export type BrowserSurfaceAppProps =
   | { bundle: ResolvedBundle; adapters: SurfaceHostAdapters; previewEditions?: never }
-  | { previewEditions: PreviewEditions; adapters?: Pick<SurfaceHostAdapters, 'mode'>; bundle?: never };
+  | { previewEditions: PreviewEditions; adapters?: Pick<SurfaceHostAdapters, 'mode' | 'mastheadControls' | 'mastheadPanel' | 'preserveQueryParams'>; bundle?: never };
 
 function isBrowserPort(port: SurfaceDraftStorage['port'] | undefined): port is BrowserDraftPort {
   return !!port && 'subscribe' in port && 'restart' in port;
@@ -79,7 +81,11 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
   const { address, routeAddress, anchor, currentRouteAddress } = useSurfaceBrowserAddress(mode);
   const location = browser.read(routeAddress);
   const query = location?.query ?? new URLSearchParams();
-  const requestedScope = previewEditions ? query.get('edition') : null;
+  const preserveQueryParams = input.adapters?.preserveQueryParams ?? [];
+  // The edition picker owns its URL key when it can switch between preview scopes.
+  const ownsEditionQuery = !!previewEditions &&
+    (previewEditions.length > 1 || !preserveQueryParams.includes('edition'));
+  const requestedScope = ownsEditionQuery ? query.get('edition') : null;
   const edition = previewEditions?.find(option => option.scope === requestedScope) ?? previewEditions?.[0];
   const bundle = edition?.bundle ?? input.bundle!;
   const props: SurfaceHostAdapters = edition?.adapters ?? input.adapters ?? {};
@@ -212,8 +218,14 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
 
   function resolveHref(href: string, scope = previewScope): string | undefined {
     const { path, query } = splitSurfaceLocation(href);
-    if (scope !== undefined) query.set('edition', scope);
-    else query.delete('edition');
+    if (mode === 'history' && preserveQueryParams.length > 0) {
+      const current = new URLSearchParams(window.location.search);
+      for (const key of preserveQueryParams) {
+        if (!query.has(key)) for (const value of current.getAll(key)) query.append(key, value);
+      }
+    }
+    if (ownsEditionQuery && scope !== undefined) query.set('edition', scope);
+    else if (!preserveQueryParams.includes('edition')) query.delete('edition');
     return browser.href(path, query);
   }
 
@@ -254,7 +266,10 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
   }
 
   return <SurfaceAppView
-    {...props} bundle={bundle} model={model} location={path ?? ''}
+    {...props}
+    mastheadControls={input.adapters?.mastheadControls ?? props.mastheadControls}
+    mastheadPanel={input.adapters?.mastheadPanel ?? props.mastheadPanel}
+    bundle={bundle} model={model} location={path ?? ''}
     dataSourceLoader={dataSourceLoader}
     widgetActionExecutor={widgetActionExecutor}
     dataSourceRevision={request => {
@@ -282,7 +297,7 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
       reportSave: notice => {
         // Ignore an old edition's result even when Back changes the address during a write.
         const currentScope = previewEditions
-          ? browser.read(currentRouteAddress())?.query.get('edition') ?? previewEditions[0].scope
+          ? (ownsEditionQuery ? browser.read(currentRouteAddress())?.query.get('edition') : null) ?? previewEditions[0].scope
           : undefined;
         if (currentScope === previewScope && currentVisit.current === visit) {
           setSave({ scope: previewScope, generation: props.sessionGeneration, notice });

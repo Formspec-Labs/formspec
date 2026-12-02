@@ -386,6 +386,10 @@ export interface SurfaceAppProps extends UseSurfaceAppInput {
   setDocumentTitle?: boolean | undefined;
   /** Above the navigation — verification chrome, tenant header, whatever the host has. */
   header?: ReactNode;
+  /** Host controls displayed alongside the browser controls in the shared masthead. */
+  mastheadControls?: ReactNode;
+  /** Host content below the masthead row, included in the sticky header measurement. */
+  mastheadPanel?: ReactNode;
   /** Host-owned presentation title for the default banner and browser title. */
   appTitle?: string | undefined;
   /** Host-owned route presentation; explicit navigation labels still take precedence. */
@@ -857,6 +861,8 @@ export function SurfaceAppView(props: SurfaceAppProps & {
     [model.app, routePlan, browser?.entryPath, navigationParams],
   );
 
+  const showHeader = Boolean(props.header !== undefined || appTitle || browser ||
+    props.mastheadControls != null || props.mastheadPanel != null);
   useEffect(() => {
     const rootEl = appRoot.current;
     const headerEl = headerRef.current;
@@ -911,7 +917,7 @@ export function SurfaceAppView(props: SurfaceAppProps & {
       window.removeEventListener("resize", syncHeaderOffset);
       window.removeEventListener("scroll", syncHeaderOffset);
     };
-  }, [browser, appTitle, props.header]);
+  }, [showHeader]);
 
   return (
     <div
@@ -933,7 +939,7 @@ export function SurfaceAppView(props: SurfaceAppProps & {
         Skip to main content
       </a>
       {setDocumentTitle && title && <SurfaceDocumentTitle title={title} />}
-      {(props.header !== undefined || appTitle || browser) && (
+      {showHeader && (
         <header ref={headerRef} className="fs-surface-header">
           <div className="fs-surface-header__inner">
             {props.header ?? (appTitle && (entryPath !== undefined && entryHref !== undefined
@@ -945,10 +951,11 @@ export function SurfaceAppView(props: SurfaceAppProps & {
                   }}>{appTitle}</a>
               : <span className="fs-surface-brand" {...brandTrace}>{appTitle}</span>
             ))}
-            {browser && (browser.editionPicker || hostAppearance === undefined) && (
+            {(props.mastheadControls != null || (browser && (browser.editionPicker || hostAppearance === undefined))) && (
               <div className="fs-surface-masthead-controls">
-                {browser.editionPicker}
-                {hostAppearance === undefined && browser.appearancePicker}
+                {props.mastheadControls}
+                {browser?.editionPicker}
+                {hostAppearance === undefined && browser?.appearancePicker}
               </div>
             )}
             {browser && (
@@ -960,6 +967,7 @@ export function SurfaceAppView(props: SurfaceAppProps & {
               </p>
             )}
           </div>
+          {props.mastheadPanel}
         </header>
       )}
       <div className="fs-surface-shell">
@@ -1410,14 +1418,30 @@ export function SurfaceNav({
     [app.groups, activeNavigationScope]
   );
 
+  const visibleRoutes = groups.flatMap(group => group.routes);
+  const isOffNav = activeRoute !== undefined && !visibleRoutes.includes(activeRoute);
+  const showOffNavCurrent = isOffNav && highlightedRoute === activeRoute;
+  let owningRoute: SurfaceRouteHandle | undefined;
+  if (showOffNavCurrent && activeRoute) {
+    let bestAffinity = 0;
+    for (const candidate of visibleRoutes) {
+      const affinity = hubPathAffinity(candidate.route.path, activeRoute.route.path);
+      if (affinity <= bestAffinity) continue;
+      const { href, refusal } = routeHref(candidate, routeParams ?? {});
+      if (refusal || (resolveNavigationHref && resolveNavigationHref(href) === undefined)) continue;
+      owningRoute = candidate;
+      bestAffinity = affinity;
+    }
+  }
   const activeHubKeys = useMemo(() => {
-    if (!highlightedRoute) return [];
+    const target = owningRoute ?? highlightedRoute;
+    if (!target) return [];
     for (const group of groups) {
-      const keys = group.tree.ancestorHubKeys.get(highlightedRoute);
+      const keys = group.tree.ancestorHubKeys.get(target);
       if (keys) return keys;
     }
     return [];
-  }, [highlightedRoute, groups]);
+  }, [owningRoute, highlightedRoute, groups]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -1524,9 +1548,11 @@ export function SurfaceNav({
 
   const renderNode = (node: NavNode, groupIndex: number): ReactNode => {
     const { element, navigationLabel } = renderLink(node.handle);
+    const activeDescendant = showOffNavCurrent && (owningRoute === node.handle || activeHubKeys.includes(node.key))
+      ? 'true' : undefined;
     if (node.children.length === 0) {
       return (
-        <li className="fs-surface-nav__item" key={node.key}>
+        <li className="fs-surface-nav__item" key={node.key} data-has-active-child={activeDescendant}>
           {element}
         </li>
       );
@@ -1540,6 +1566,7 @@ export function SurfaceNav({
         key={node.key}
         className="fs-surface-nav__item fs-surface-nav__item--hub"
         data-nav-hub={node.handle.routeId}
+        data-has-active-child={activeDescendant}
         data-hub-expanded={expanded ? "true" : "false"}
       >
         <div className="fs-surface-nav__hub-row">
@@ -1594,11 +1621,14 @@ export function SurfaceNav({
           </span>
           <span>{menuLabel ?? label ?? "Pages in this app"}</span>
         </span>
-        {activeNavLabel && (
+        {activeNavLabel && !(menuOpen && showOffNavCurrent) && (
           <span className="fs-surface-nav__toggle-current">{activeNavLabel}</span>
         )}
       </button>
       <div className="fs-surface-nav__content">
+        {showOffNavCurrent && activeNavLabel && (
+          <p className="fs-surface-nav__current" aria-current="page">{activeNavLabel}</p>
+        )}
         {groups.map((group, groupIndex) => (
           <div className="fs-surface-nav__group" key={group.surfaceId}>
             {showGroupLabels && (

@@ -105,4 +105,27 @@ describe('repeat rows — Accordion bound to the repeat', () => {
         expect(container.querySelectorAll('details')[0].open).toBe(true);
         expect(subscriptions.opened).toBe(opened);
     });
+
+    it('names repeat accordion panels using the repeat row label rather than Section N', () => {
+        const engine = createFormEngine({
+            $formspec: '1.0', url: URL, version: '1.0.0', title: 'Jobs',
+            items: [
+                {
+                    key: 'jobs', type: 'group', label: 'Job', repeatable: true, minRepeat: 2,
+                    children: [{ key: 'employer', type: 'field', dataType: 'string', label: 'Employer' }],
+                },
+            ],
+        });
+        const componentDocument = {
+            $formspecComponent: '1.0',
+            version: '1.0.0',
+            targetDefinition: { url: URL },
+            tree: { component: 'Stack', children: [{ component: 'Accordion', bind: 'jobs', children: rowChildren }] },
+        };
+        const container = actRender(<FormspecForm engine={engine} componentDocument={componentDocument} />);
+        expect(Array.from(container.querySelectorAll('summary'), (el) => el.textContent)).toEqual([
+            'Job 1',
+            'Job 2',
+        ]);
+    });
 });

@@ -591,6 +591,11 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
     const untouchedRequiredCount = untouchedRequiredItems.length;
     const activeIssueCount = unresolvedFix + unresolvedCheck;
 
+    const filledSummary = progress.form.total === 0
+        ? 'Progress will appear when there are questions to answer.'
+        : chrome('workspace.filled', { filled: progress.form.filled, total: progress.form.total });
+    const deferSubmit = hasMultipleSections && active !== namedPages.at(-1) && progress.form.ready !== true;
+
     const searchBlock = (
         <div className="formspec-workspace__search">
             <label id={searchLabelId} htmlFor={searchId}>{chrome('workspace.search')}</label>
@@ -633,6 +638,7 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
             <div
                 className="formspec-workspace"
                 data-single-section={hasMultipleSections ? undefined : 'true'}
+                data-findings-initial={submitted === null && touchedTick === 0 ? 'true' : undefined}
                 ref={containerRef}
             >
                 <div className="formspec-workspace__mobile-findings-bar" data-workspace-mobile-bar="findings">
@@ -653,7 +659,7 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                             </span>
                         )}
                         {activeIssueCount === 0 && untouchedRequiredCount === 0 && (
-                            <span>{chrome('workspace.filled', { filled: progress.form.filled, total: progress.form.total })}</span>
+                            <span>{filledSummary}</span>
                         )}
                     </span>
                     <button
@@ -727,7 +733,8 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                         </div>
                     </div>
                 )}
-                <div className="formspec-workspace__content" data-formspec-section={active?.id ?? ''}>
+                <div className="formspec-workspace__content" data-formspec-section={active?.id ?? ''}
+                    data-defer-submit={deferSubmit || undefined}>
                     <Heading ref={heading} tabIndex={-1}>{titles[activeIndex] ?? formTitle}</Heading>
                     <p role="status">{notice}</p>
                     {!hasMultipleSections && relevant.size > 12 && (
@@ -749,7 +756,7 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                 </div>
                 <aside ref={findingsAsideRef} className="formspec-workspace__findings" aria-labelledby={findingsHeading}>
                     <Heading ref={findingsHeadingRef} id={findingsHeading} tabIndex={-1}>{chrome('workspace.findings')}</Heading>
-                    <p>{chrome('workspace.filled', { filled: progress.form.filled, total: progress.form.total })}</p>
+                    <p>{filledSummary}</p>
                     {(unresolvedFix > 0 || untouchedRequiredCount > 0 || unresolvedCheck > 0 || explainedCount > 0) && (
                         <div className="formspec-workspace__findings-summary">
                             {unresolvedFix > 0 && (

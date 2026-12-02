@@ -744,3 +744,11 @@ h6.formspec-heading {
     height: auto !important;
   }
 }
+
+:where(.formspec-container) :is(h1, .formspec-title) {
+  text-wrap: balance;
+}
+
+:where(.formspec-container) :is(button, a, select, input, summary, [role="tab"]) {
+  touch-action: manipulation;
+}

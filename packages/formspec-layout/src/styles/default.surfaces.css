@@ -257,6 +257,14 @@ hr.formspec-divider {
   line-height: 1.6;
 }
 
+.formspec-workspace__content :is(.formspec-text, .formspec-display, .formspec-intro) {
+  max-width: 64ch;
+  margin-block: 0 0.625em;
+  font-size: calc(0.84rem * var(--formspec-size-scale, 1));
+  line-height: 1.42;
+  color: var(--formspec-default-text-muted);
+}
+
 .formspec-validation-summary,
 .formspec-container .formspec-validation-summary {
   padding: 1rem 1.25rem;

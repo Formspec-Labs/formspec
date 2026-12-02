@@ -1,11 +1,11 @@
 /** @filedesc Admit a preview bundle and compose its scenario and edition-scoped filing adapters. */
 import { resolvePageSequence, type PageSequenceEntry } from '@formspec-org/layout';
 import {
-  bundleIsRenderable, composeSurfaceApp, createSurfacePreviewRuntime, createThemeAuthority, dereferenceBundleExport,
+  bundleIsRenderable, composeSurfaceApp, createBundleComponentResolver, createSurfacePreviewRuntime, createThemeAuthority, dereferenceBundleExport,
   deriveSurfacePreviewScenario, filingAction, validateSurfacePreviewScenario, type BundleExport, type DataSourcePayloadValidator,
   type ResolvedBundle, type SurfaceDefinitionComponentResolver, type SurfaceScenarioSchemaValidator,
 } from '@formspec-org/surface';
-import type { ComponentDocument, FormDefinition } from '@formspec-org/types';
+import type { FormDefinition } from '@formspec-org/types';
 import {
   createBrowserFilingStore, previewResponseRecordTools,
   type PreviewFilingStore, type PreviewFilingStoreOptions,
@@ -13,53 +13,6 @@ import {
 import type { SurfacePreviewEdition } from './BrowserSurfaceApp.js';
 import { previewFilingInvoker } from './preview-filing-invoker.js';
 import { starterWidgetModule } from './widgets/index.js';
-
-function bundleComponentResolver(
-  source: BundleExport,
-  explicit?: SurfaceDefinitionComponentResolver,
-): SurfaceDefinitionComponentResolver | undefined {
-  if (explicit) return explicit;
-  const manifest = source.manifest as {
-    component?: { url: string };
-    components?: readonly { url: string }[];
-  };
-  const refs = [
-    ...(manifest.component ? [manifest.component] : []),
-    ...(manifest.components ?? []),
-  ];
-  const docs = refs.flatMap(ref => {
-    const doc = source.documents?.[ref.url];
-    return doc && typeof doc === 'object' && !Array.isArray(doc) ? [doc as ComponentDocument] : [];
-  });
-  if (docs.length === 0) return undefined;
-  return ({ surfaceRef, routeId, slotId, definition }) => {
-    type RouteTarget = { surface: { url: string }; route: string; slot?: string; role?: string };
-    const candidates = docs.filter(doc => doc.targetDefinition?.url === definition.url);
-    const slotMatch = candidates.find(doc => {
-      const targetRoutes = (doc as { targetSurfaceRoutes?: readonly RouteTarget[] }).targetSurfaceRoutes;
-      return Boolean(targetRoutes?.some(target =>
-        target.role !== 'app-shell' &&
-        target.surface.url === surfaceRef &&
-        target.route === routeId &&
-        target.slot !== undefined &&
-        target.slot === slotId));
-    });
-    if (slotMatch) return slotMatch;
-    const routeMatch = candidates.find(doc => {
-      const targetRoutes = (doc as { targetSurfaceRoutes?: readonly RouteTarget[] }).targetSurfaceRoutes;
-      return Boolean(targetRoutes?.some(target =>
-        target.role !== 'app-shell' &&
-        target.surface.url === surfaceRef &&
-        target.route === routeId &&
-        target.slot === undefined));
-    });
-    if (routeMatch) return routeMatch;
-    return candidates.find(doc => {
-      const targetRoutes = (doc as { targetSurfaceRoutes?: readonly RouteTarget[] }).targetSurfaceRoutes;
-      return !targetRoutes?.length;
-    });
-  };
-}
 
 function bundleSectionPlans(
   bundle: ResolvedBundle,
@@ -125,7 +78,7 @@ export async function createSurfacePreviewEdition(input: {
   }
   const { scenario, preparedFixtures } = validation;
   const runtime = createSurfacePreviewRuntime(scenario, input.profileId);
-  const resolveDefinitionComponent = bundleComponentResolver(input.source, input.resolveDefinitionComponent);
+  const resolveDefinitionComponent = input.resolveDefinitionComponent ?? createBundleComponentResolver(bundle);
   const fixtures = scenario.profiles[runtime.profileId];
   if (!fixtures) throw new Error(`Scenario profile "${runtime.profileId}" is not defined.`);
   const preparedProfile = preparedFixtures?.get(runtime.profileId);

@@ -25,11 +25,14 @@ export function filingStatusLabel(
  */
 export function FormattedReceiptRef({ reference }: { reference: string }): ReactNode {
   const parts = reference.split(':');
-  if (parts.length <= 1) return reference;
-  return parts.map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 ? <>:<wbr /></> : null}
-      {part}
-    </Fragment>
-  ));
+  return (
+    <span className="fs-surface-receipt-ref" translate="no">
+      {parts.map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <>:<wbr /></> : null}
+          {part}
+        </Fragment>
+      ))}
+    </span>
+  );
 }

@@ -61,6 +61,8 @@ function bundle(title = 'First filing edition', multipleForms = false, withRoot 
             navigation: { scope: 'staff' }, slots: [] },
           { id: 'hidden', path: '/hidden', routeClass: 'intake', title: 'Hidden',
             navigation: { visible: false }, slots: [] },
+          { id: 'detail', path: '/forms/{state}/detail', routeClass: 'intake', title: 'Filing detail',
+            navigation: { visible: false }, params: [{ name: 'state' }], slots: [] },
           { id: 'home', path: title === 'First filing edition' ? '/overview' : '/start', title: 'Overview',
             routeClass: 'intake', navigation: { label: 'Filing map', order: 1 }, slots: [] },
           ...(withRoot ? [
@@ -121,6 +123,37 @@ function select(element: HTMLSelectElement, value: string) {
     element.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
+
+it('keeps host controls in one masthead and preserves host query values across history links', () => {
+  address('/overview?edition=current&profile=sample&section=old');
+  const container = render(<BrowserSurfaceApp
+    previewEditions={[{
+      scope: 'preview-one', bundle: bundle(), initialPath: '/overview', adapters: { routeParams: { state: 'mi' } },
+    }]}
+    adapters={{
+      mode: 'history',
+      preserveQueryParams: ['edition', 'profile'],
+      mastheadControls: <button type="button">Host control</button>,
+      mastheadPanel: <div data-test-panel>Host panel</div>,
+    }}
+  />);
+  expect(container.querySelectorAll('header')).toHaveLength(1);
+  expect(container.querySelector('header .fs-surface-masthead-controls')?.textContent).toContain('Host control');
+  expect(container.querySelector('header > [data-test-panel]')?.textContent).toBe('Host panel');
+  const link = container.querySelector('a[data-nav-route="form"]')!;
+  expect(link.getAttribute('href')).toBe('/forms/mi?edition=current&profile=sample');
+  click(link);
+  expect(window.location.pathname + window.location.search).toBe('/forms/mi?edition=current&profile=sample');
+});
+
+it('marks the closest visible owner of an off-menu route without claiming the owner is the current page', () => {
+  address('/forms/mi/detail');
+  const container = render(<BrowserSurfaceApp bundle={bundle()} adapters={{}} />);
+  const owner = container.querySelector('a[data-nav-route="form"]')!;
+  expect(owner.closest('li')?.getAttribute('data-has-active-child')).toBe('true');
+  expect(owner.hasAttribute('aria-current')).toBe(false);
+  expect(container.querySelector('.fs-surface-nav__current[aria-current="page"]')?.textContent).toBe('Filing detail');
+});
 
 function workspace(load = () => {}) {
   function Workspace(input: SurfaceDefinitionFormRenderInput) {

@@ -620,7 +620,7 @@ export function RepeatAccordion({ node, renderChild }: { node: LayoutNode; rende
                                     handleToggle(i, !isOpen);
                                 }}
                             >
-                                {labels[i] || `Section ${i + 1}`}
+                                {labels[i] || chromeText(engine, 'repeat.row', { label: groupTitle, index: i + 1 })}
                             </summary>
                             <div className="formspec-accordion-content formspec-accordion-content--repeat">
                                 <RepeatInstanceContext.Provider value={`${bindKey}[${i}]`}>

@@ -172,6 +172,7 @@ describe('FormspecForm — @formspec-org/walk DOM inspection contract', () => {
         const liveField = await walk.live('fullName');
         expect(liveField).toEqual({
             path: 'fullName',
+            hint: null,
             relevant: true,
             required: true,
             readonly: false,

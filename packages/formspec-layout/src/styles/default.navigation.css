@@ -15,6 +15,12 @@
   transition: var(--formspec-default-transition-fast);
 }
 
+/* Section changes swap both submit colors together to preserve text contrast. */
+.formspec-submit,
+.formspec-workspace__content button[data-action-intent="submit"] {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
 /* Rhythm under ADR 0064 decision 3 — same token layout.primitives.css used to carry. */
 .formspec-repeat-add,
 .formspec-repeat-remove {
@@ -195,18 +201,28 @@
 }
 
 /* Action hierarchy: non-submit actions (Save draft, Check every answer, Review) take crisp secondary outline treatment. */
-.formspec-action[data-action-intent]:not([data-action-intent="submit"]) {
+.formspec-action[data-action-intent]:not([data-action-intent="submit"]),
+.formspec-workspace__content[data-defer-submit="true"] button[data-action-intent="submit"] {
   color: var(--formspec-default-text);
   background: color-mix(in srgb, var(--formspec-default-surface) 88%, var(--formspec-default-tint-base));
   border: 1px solid var(--formspec-default-border-input);
   box-shadow: none;
 }
 
-.formspec-action[data-action-intent]:not([data-action-intent="submit"]):hover:not(:disabled):not([aria-disabled="true"]) {
+.formspec-action[data-action-intent]:not([data-action-intent="submit"]):hover:not(:disabled):not([aria-disabled="true"]),
+.formspec-workspace__content[data-defer-submit="true"] button[data-action-intent="submit"]:hover:not(:disabled):not([aria-disabled="true"]) {
   color: var(--formspec-default-text-strong);
   background: var(--formspec-default-surface-soft);
   border-color: var(--formspec-default-border-strong);
   box-shadow: none;
+}
+
+.formspec-workspace__content[data-defer-submit="true"] button[data-action-intent="submit"]:is(:disabled, [aria-disabled="true"]) {
+  color: var(--formspec-default-text-muted);
+  background: var(--formspec-default-surface-subtle);
+  border-color: var(--formspec-default-border);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .formspec-action-bar {
@@ -1168,6 +1184,17 @@
   color: var(--formspec-default-text);
 }
 
+/* Initial findings keep their messages and severity, with neutral emphasis until interaction. */
+.formspec-workspace[data-findings-initial="true"] .formspec-workspace__section-badge--fix {
+  color: var(--formspec-default-text-strong);
+  border-color: var(--formspec-default-border-strong);
+  background: var(--formspec-default-surface-muted);
+}
+
+.formspec-workspace[data-findings-initial="true"] li[data-severity="error"] {
+  border-inline-start-color: var(--formspec-default-border-strong);
+}
+
 .formspec-workspace__findings li[data-finding-scope="other"] {
   background: var(--formspec-default-surface-subtle);
 }
@@ -1193,6 +1220,11 @@
 
 .formspec-workspace__findings li:not(:has(button)) {
   padding: 0.5rem 0.65rem;
+}
+
+.formspec-workspace__findings li > a {
+  display: block;
+  min-height: 1.5rem;
 }
 
 .formspec-workspace__findings li button {
