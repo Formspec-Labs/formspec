@@ -3,7 +3,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { createFormEngine, initFormspecEngine } from '@formspec-org/engine';
 import { derivePlan } from '../src/plan';
 import { deriveRecipes } from '../src/emit';
-import { intentionallyHidden, revealSearch } from '../src/reveal';
+import { intentionallyHidden, needsHostData, revealSearch } from '../src/reveal';
 
 beforeAll(async () => { await initFormspecEngine(); });
 
@@ -129,4 +129,24 @@ it('checks a named value beyond the search budget of a large choice list', () =>
     } finally {
         engine.dispose();
     }
+});
+
+it('classifies direct, subject, and transitive @variable references to host data while ignoring cycles and field binds', () => {
+    const vars = [
+        { name: 'direct_inst', expression: "@instance('plan').year = 2" },
+        { name: 'direct_subj', expression: "subject('ffy') = 2025" },
+        { name: 'chained', expression: '@direct_inst and $toggle' },
+        { name: 'cycle_a', expression: '@cycle_b' },
+        { name: 'cycle_b', expression: '@cycle_a' },
+        { name: 'field_only', expression: "$flag = 'yes'" },
+    ];
+    expect(needsHostData("@instance('plan').active", [])).toBe(true);
+    expect(needsHostData("subject('ffy') = 2025", [])).toBe(true);
+    expect(needsHostData('@direct_inst', vars)).toBe(true);
+    expect(needsHostData('@direct_subj', vars)).toBe(true);
+    expect(needsHostData('@chained', vars)).toBe(true);
+    expect(needsHostData('@cycle_a', vars)).toBe(false);
+    expect(needsHostData('@field_only', vars)).toBe(false);
+    expect(needsHostData('$plain = true', vars)).toBe(false);
+    expect(needsHostData(null, vars)).toBe(false);
 });

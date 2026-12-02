@@ -1,5 +1,5 @@
 /** @filedesc Derive Definition Walk targets from the routes of an exported static Surface preview. */
-import { composeSurfaceApp, createThemeAuthority, createWidgetRegistry, dereferenceBundleExport, flattenRegistryEntries, formHref, matchRoute, planMatchedRoute, routeHref, serializeRoutePath } from '@formspec-org/surface';
+import { composeSurfaceApp, createBundleComponentResolver, createThemeAuthority, createWidgetRegistry, dereferenceBundleExport, flattenRegistryEntries, formHref, matchRoute, planMatchedRoute, routeHref, serializeRoutePath } from '@formspec-org/surface';
 import { LocaleStore, preactReactiveRuntime } from '@formspec-org/engine';
 import { targetDefinitionMatches } from '@formspec-org/types';
 
@@ -42,6 +42,7 @@ export function surfaceWalkTargets(exported, { url, params = {}, locale }) {
         throw new Error('--params must be a JSON object of string route parameter values');
     }
     const bundle = dereferenceBundleExport(exported);
+    const resolveComponent = createBundleComponentResolver(bundle);
     const app = composeSurfaceApp(bundle.surfaces, { entrySurface: bundle.entrySurface });
     const registry = flattenRegistryEntries(bundle.registries);
     const errors = [...bundle.diagnostics, ...app.diagnostics, ...registry.diagnostics].filter(d => d.severity === 'error');
@@ -79,9 +80,16 @@ export function surfaceWalkTargets(exported, { url, params = {}, locale }) {
             for (const [key, value] of new URLSearchParams(slotQuery)) targetQuery.set(key, value);
             address.hash = path + (targetQuery.size ? `?${targetQuery}` : '');
             const theme = plan.grant.themeDocument;
+            const component = resolveComponent?.({
+                surfaceRef: bundle.surfaceRefs?.get(handle.surface),
+                routeId: handle.routeId,
+                slotId: slot.slotId,
+                definition,
+            });
             for (const doc of wordingFor(definition, bundle.localeDocuments ?? [], locale, title)) {
                 targets.push({ title: doc ? `${title} (${doc.locale})` : title, url: address.href,
-                    root: `${selector} [data-formspec-render-root]`, definition, theme, locale: doc });
+                    root: `${selector} [data-formspec-render-root]`, definition, theme, locale: doc,
+                    ...(component ? { component } : {}) });
             }
         };
         const scope = attribute('data-surface', handle.surfaceId) + attribute('data-route', handle.routeId);
@@ -91,9 +99,9 @@ export function surfaceWalkTargets(exported, { url, params = {}, locale }) {
     return targets;
 }
 
-export function emitSurfaceWalk(targets, from = '@formspec-org/walk') {
+export function emitSurfaceWalk(targets, from = '@formspec-org/walk', playwrightFrom = '@playwright/test') {
     return `/** @filedesc Generated Definition Walk for the form routes of a Surface export. */
-import { test } from '@playwright/test';
+import { test } from ${JSON.stringify(playwrightFrom)};
 import { checkSurfaceForm } from ${JSON.stringify(from)};
 
 const targets: Parameters<typeof checkSurfaceForm>[1][] = ${JSON.stringify(targets, null, 2)};

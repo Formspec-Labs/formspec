@@ -1,32 +1,52 @@
 #!/usr/bin/env node
 /** @filedesc Definition Walk CLI: emit specs, run them, or check renderer accessibility. */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFormEngine, initFormspecEngine } from '@formspec-org/engine';
 import { derivePlan, deriveRecipes, emitSpec } from '@formspec-org/walk';
 
+const STATIC_MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.map': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
 const USAGE = `usage: formspec-walk emit (--docs <dir> | --manifest <package-manifest.json>) [--form <formId>] --url <page url> [--root <selector>] [--locale <code>] [--out <file>] [--from <package>]
-       formspec-walk emit --bundle <export.json> --url <hash preview URL> [--params <JSON>] [--locale <code>] [--out <file>]
+       formspec-walk emit --bundle <export.json> --url <hash preview URL> [--params <JSON>] [--locale <code>] [--out <file>] [--from <package>] [--playwright-from <package>]
        formspec-walk a11y (--docs <dir> | --manifest <package-manifest.json>) [--form <formId>] [--locale <code>] [--timeout-ms <ms>] [--out <file>]
-       formspec-walk test [Playwright test arguments]
+       formspec-walk test [--serve <dir> [--port <n>] [--host <addr>]] [Playwright test arguments]
        formspec-walk serve [--port <n>] [--host <addr>] [--timeout-ms <ms>]
 
-  --bundle    emit one keyboard, screen-reader and axe test per exported Surface form slot and Definition Locale
-  --params    route parameters for the export, e.g. '{"state":"ny"}'; the URL is the static hash preview before routing
-  --docs      a directory holding the form's documents: the Definition, its Locale(s), its Theme (any *.json), or a package directory containing package-manifest.json
-  --manifest  a package-manifest.json file describing one or more forms and their per-form Definition, Locale(s) and Theme files
-  --form      the formId (or slug) to select from package-manifest.json (required for emit when the package has multiple forms)
-  --url       the page the spec opens; it must mount a <formspec-render> or React <FormspecForm>
-  --root      selector for one renderer on a multi-form route (e.g. '[data-slot="filing"] [data-formspec-render-root]')
-  --locale    the Locale to derive the wording from (default: the Definition's inline wording)
-  --out       write here instead of stdout
-  --all       emit every --manifest form to --out-dir <dir> using --url-template <url> with {formId} or {slug}
-  --axe       include a host-page axe test in each emitted spec
-  --summary   test --summary <file> writes per-form results, findings, axe reports and uncovered items
-  --from      the package the spec imports the walk from (default @formspec-org/walk)
+  --bundle          emit one keyboard, screen-reader and axe test per exported Surface form slot and Definition Locale
+  --params          route parameters for the export, e.g. '{"state":"ny"}'; the URL is the static hash preview before routing
+  --docs            a directory holding the form's documents: the Definition, its Locale(s), its Theme (any *.json), or a package directory containing package-manifest.json
+  --manifest        a package-manifest.json file describing one or more forms and their per-form Definition, Locale(s) and Theme files
+  --form            the formId (or slug) to select from package-manifest.json (required for emit when the package has multiple forms)
+  --url             the page the spec opens; it must mount a <formspec-render> or React <FormspecForm>
+  --root            selector for one renderer on a multi-form route (e.g. '[data-slot="filing"] [data-formspec-render-root]')
+  --locale          the Locale to derive the wording from (default: the Definition's inline wording)
+  --out             write here instead of stdout
+  --all             emit every --manifest form to --out-dir <dir> using --url-template <url> with {formId} or {slug}
+  --axe             include a host-page axe test in each emitted spec
+  --summary         test --summary <file> writes per-form results, findings, axe reports and uncovered items
+  --from            the package the spec imports the walk from (default @formspec-org/walk)
+  --playwright-from the package the bundle spec imports test from (default @playwright/test)
+  --serve           serve a built SPA directory (containing index.html) locally on --host:--port for Playwright test execution
+  --port            port for test --serve (default 4173) or serve (default 8099)
+  --host            host interface for test --serve or serve (default 127.0.0.1)
 
   test   runs installed Playwright with an execution reporter: no executed tests (including all skipped) fails.
          Listing tests and shards with no assigned tests do not require execution.
@@ -136,22 +156,126 @@ if (isMain) {
     const forwarded = [];
     const reporters = [];
     let summary;
+    let serveDir;
+    let serveHost = '127.0.0.1';
+    let servePort = 4173;
     const testArgs = args.slice(1);
     for (let i = 0; i < testArgs.length; i += 1) {
       const arg = testArgs[i];
       if (arg === '--summary' || arg.startsWith('--summary=')) {
         summary = arg === '--summary' ? testArgs[++i] : arg.slice('--summary='.length);
         if (!summary || summary.startsWith('--')) failCli('--summary requires a JSON output path');
+      } else if (arg === '--serve' || arg.startsWith('--serve=')) {
+        serveDir = arg === '--serve' ? testArgs[++i] : arg.slice('--serve='.length);
+        if (!serveDir || serveDir.startsWith('--')) failCli('--serve requires a directory path');
+      } else if (arg === '--host' || arg.startsWith('--host=')) {
+        serveHost = arg === '--host' ? testArgs[++i] : arg.slice('--host='.length);
+        if (!serveHost || serveHost.startsWith('--')) failCli('--host requires an interface address');
+      } else if (arg === '--port' || arg.startsWith('--port=')) {
+        const rawPort = arg === '--port' ? testArgs[++i] : arg.slice('--port='.length);
+        servePort = Number(rawPort);
+        if (!Number.isInteger(servePort) || servePort < 0 || servePort > 65535) {
+          failCli('--port requires an integer between 0 and 65535');
+        }
       } else if (arg === '--reporter') reporters.push(testArgs[++i] ?? 'list');
       else if (arg.startsWith('--reporter=')) reporters.push(arg.slice('--reporter='.length));
       else forwarded.push(arg);
     }
     const gate = fileURLToPath(new URL('../dist/reporter.js', import.meta.url));
-    const result = spawnSync(process.execPath, [require.resolve('@playwright/test/cli'), 'test',
-      '--reporter', [...(reporters.length ? reporters : ['list']), gate].join(','), ...forwarded], { stdio: 'inherit',
-        env: { ...process.env, ...(summary ? { FORMSPEC_WALK_SUMMARY: resolve(summary) } : {}) } });
-    if (result.error) console.error(result.error.message);
-    process.exit(result.status ?? 1);
+    const playwrightArgs = [
+      require.resolve('@playwright/test/cli'),
+      'test',
+      '--reporter',
+      [...(reporters.length ? reporters : ['list']), gate].join(','),
+      ...forwarded,
+    ];
+    const childEnv = { ...process.env, ...(summary ? { FORMSPEC_WALK_SUMMARY: resolve(summary) } : {}) };
+    if (!serveDir) {
+      const result = spawnSync(process.execPath, playwrightArgs, { stdio: 'inherit', env: childEnv });
+      if (result.error) console.error(result.error.message);
+      process.exit(result.status ?? 1);
+    }
+
+    const absServeDir = resolve(serveDir);
+    const indexHtmlPath = join(absServeDir, 'index.html');
+    if (!existsSync(indexHtmlPath)) {
+      failCli(`formspec-walk test --serve: missing ${indexHtmlPath}`);
+    }
+
+    let server;
+    if (!forwarded.includes('--list')) {
+      server = createServer(async (req, res) => {
+        try {
+          const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
+          let decoded;
+          try {
+            decoded = decodeURIComponent(pathname.replace(/^\/+/, ''));
+          } catch {
+            res.writeHead(400).end('Bad Request');
+            return;
+          }
+          const rel = decoded || 'index.html';
+          const filePath = resolve(absServeDir, rel);
+          if (filePath !== absServeDir && !filePath.startsWith(absServeDir + sep)) {
+            res.writeHead(403).end('Forbidden');
+            return;
+          }
+          try {
+            const bytes = await readFile(filePath);
+            const contentType = STATIC_MIME_TYPES[extname(filePath)] ?? 'application/octet-stream';
+            res.writeHead(200, { 'content-type': contentType, 'cache-control': 'no-store' }).end(bytes);
+          } catch (err) {
+            const code = err && typeof err === 'object' ? err.code : undefined;
+            if ((code === 'ENOENT' || code === 'ENOTDIR') && extname(filePath) === '') {
+              const indexBytes = await readFile(indexHtmlPath);
+              res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(indexBytes);
+              return;
+            }
+            res.writeHead(code === 'ENOENT' || code === 'ENOTDIR' ? 404 : 500).end();
+          }
+        } catch {
+          if (!res.headersSent) res.writeHead(500);
+          res.end();
+        }
+      });
+      await new Promise((resolveListen, rejectListen) => {
+        server.once('error', rejectListen);
+        server.listen(servePort, serveHost, () => {
+          server.off('error', rejectListen);
+          resolveListen();
+        });
+      });
+    }
+
+    let child;
+    const forwardSignal = (signal) => {
+      if (child && !child.killed) child.kill(signal);
+      if (server) {
+        server.closeAllConnections?.();
+        server.close();
+      }
+    };
+    process.on('SIGINT', forwardSignal);
+    process.on('SIGTERM', forwardSignal);
+
+    try {
+      const exitCode = await new Promise((resolveExit) => {
+        child = spawn(process.execPath, playwrightArgs, { stdio: 'inherit', env: childEnv });
+        child.once('error', (error) => {
+          console.error(error.message);
+          resolveExit(1);
+        });
+        child.once('exit', (code) => resolveExit(code ?? 1));
+      });
+      process.exit(exitCode);
+    } finally {
+      process.off('SIGINT', forwardSignal);
+      process.off('SIGTERM', forwardSignal);
+      if (server) {
+        server.closeAllConnections?.();
+        await new Promise((resolveClose) => server.close(() => resolveClose()));
+      }
+    }
   }
   if (!['emit', 'a11y', 'serve'].includes(command)) failCli(USAGE);
 
@@ -237,7 +361,7 @@ if (isMain) {
       const targets = surfaceWalkTargets(JSON.parse(readFileSync(flag('bundle'), 'utf8')), {
         url: flag('url'), params: JSON.parse(flag('params') ?? '{}'), locale: flag('locale'),
       });
-      await writeOutput(flag('out'), emitSurfaceWalk(targets, flag('from')));
+      await writeOutput(flag('out'), emitSurfaceWalk(targets, flag('from'), flag('playwright-from')));
     } catch (error) {
       failCli(`formspec-walk emit: ${error.message}`);
     }

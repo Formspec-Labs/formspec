@@ -79,6 +79,7 @@ export interface LiveField {
     required: boolean;
     readonly: boolean;
     empty: boolean;
+    hint?: string | null;
     /** Rendered and visible right now (a wizard keeps other steps in the DOM, hidden). */
     inDom: boolean;
 }
@@ -257,6 +258,7 @@ export class Walk {
                     required: Boolean(vm?.required?.value),
                     readonly: Boolean(vm?.readonly?.value),
                     empty: value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0),
+                    hint: vm?.hint !== undefined ? (typeof vm.hint.value === 'string' ? vm.hint.value : null) : undefined,
                     inDom: shown.has(path),
                 };
             });
@@ -265,6 +267,26 @@ export class Walk {
 
     /** The live path for a bind-style one: itself, else its first instance. */
     async live(path: string): Promise<LiveField | undefined> {
+        const direct = await this.page.evaluate(({ selector, path }) => {
+            const el = document.querySelector(selector) as any;
+            const engine = el?.engine;
+            if (!engine) return null;
+            const vm = engine.getFieldVM(path);
+            if (!vm) return null;
+            const value = vm.value?.value;
+            const nodes = el.querySelectorAll(`[data-name=${JSON.stringify(path)}]`) as NodeListOf<HTMLElement>;
+            const inDom = Array.from(nodes).some((node) => node.checkVisibility());
+            return {
+                path,
+                relevant: Boolean(engine.isPathRelevant(path)),
+                required: Boolean(vm.required?.value),
+                readonly: Boolean(vm.readonly?.value),
+                empty: value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0),
+                hint: vm.hint !== undefined ? (typeof vm.hint.value === 'string' ? vm.hint.value : null) : undefined,
+                inDom,
+            };
+        }, { selector: this.rootSelector, path });
+        if (direct) return direct;
         const all = await this.state();
         return all.find((f) => f.path === path) ?? all.filter((f) => baseOf(f.path) === path).sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))[0];
     }
@@ -410,11 +432,17 @@ export class Walk {
 
     // ── focus and what is heard ────────────────────────────────────
 
-    private async focusStop(): Promise<(Stop & { key: string }) | null> {
-        const at = await this.page.evaluate((selector) => {
+    private async focusStop(clearVirtualAfter = false): Promise<(Stop & { key: string }) | null> {
+        const useVirtual = this.sr.name === 'virtual';
+        const at = await this.page.evaluate(async ({ selector, readVirtual, clearAfter }) => {
             const el = document.activeElement as HTMLElement | null;
             const rootEl = document.querySelector(selector);
-            if (!el || !rootEl || !rootEl.contains(el)) return null;
+            if (!el || !rootEl || !rootEl.contains(el)) {
+                if (readVirtual && clearAfter && window.__formspecVirtualScreenReader) {
+                    await window.__formspecVirtualScreenReader.clearSpokenPhraseLog();
+                }
+                return null;
+            }
             const field = el.closest('[data-name]') as HTMLElement | null;
             // An option is described by its group: a radio's hint rides the fieldset / radiogroup it sits in.
             const group = el.closest('fieldset, [role="group"], [role="radiogroup"]');
@@ -424,20 +452,28 @@ export class Walk {
             const seen = (window.__formspecWalkSeen ??= new Set<Element>());
             const repeat = seen.has(el);
             seen.add(el);
+            let phrase: string | undefined;
+            if (readVirtual && window.__formspecVirtualScreenReader) {
+                const log = await window.__formspecVirtualScreenReader.spokenPhraseLog();
+                phrase = log[log.length - 1] ?? '';
+                if (clearAfter) await window.__formspecVirtualScreenReader.clearSpokenPhraseLog();
+            }
             return {
                 path: field?.dataset.name ?? null,
                 key: repeat ? 'seen' : 'new',
                 descs: ids.map((id) => (document.getElementById(id)?.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean),
+                phrase,
             };
-        }, this.rootSelector);
+        }, { selector: this.rootSelector, readVirtual: useVirtual, clearAfter: clearVirtualAfter });
         if (!at) return null;
+        if (at.phrase !== undefined) return { path: at.path, key: at.key, descs: at.descs, phrase: at.phrase };
         const log = await this.sr.spokenPhraseLog();
         return { ...at, phrase: log[log.length - 1] ?? '' };
     }
 
     /** Put the focus just before the form, so the next Tab is the form's first stop wherever focus was. */
     private async focusBeforeForm(): Promise<void> {
-        await this.page.evaluate(({ selector, id }) => {
+        await this.page.evaluate(async ({ selector, id, clearVirtual }) => {
             const rootEl = document.querySelector(selector)!;
             let s = document.getElementById(id);
             if (!s) {
@@ -448,20 +484,25 @@ export class Walk {
             }
             window.__formspecWalkSeen = new Set<Element>();
             s.focus();
-        }, { selector: this.rootSelector, id: this.sentinel });
+            if (clearVirtual && window.__formspecVirtualScreenReader) {
+                await window.__formspecVirtualScreenReader.clearSpokenPhraseLog();
+            }
+        }, { selector: this.rootSelector, id: this.sentinel, clearVirtual: this.sr.name === 'virtual' });
     }
 
     /** Press Tab through the form from before it; each stop is the field root the focus landed in and what was heard. */
-    async tabWalk(throughPath?: string): Promise<Stop[]> {
+    async tabWalk(throughPath?: string | ReadonlySet<string>): Promise<Stop[]> {
         await this.focusBeforeForm();
         const stops: Stop[] = [];
         let entered = false;
         let last: string | null = null;
         let dwell = 0;
+        const useVirtual = this.sr.name === 'virtual';
+        const remaining = typeof throughPath === 'object' ? new Set(throughPath) : undefined;
         for (let i = 0; i < MAX_TABS; i += 1) {
-            await this.sr.clearSpokenPhraseLog();
+            if (!useVirtual) await this.sr.clearSpokenPhraseLog();
             await this.page.keyboard.press('Tab');
-            const at = await this.focusStop();
+            const at = await this.focusStop(useVirtual);
             if (!at) { if (entered) break; continue; }
             // A composite control (a date input's segments) keeps focus while Tab moves inside it.
             if (at.key === 'seen') {
@@ -472,7 +513,11 @@ export class Walk {
             dwell = 0;
             entered = true;
             stops.push({ path: at.path, phrase: at.phrase, descs: at.descs });
-            if (at.path === throughPath) break;
+            if (remaining) {
+                if (at.path && remaining.delete(at.path) && remaining.size === 0) break;
+            } else if (at.path === throughPath) {
+                break;
+            }
             if (i === MAX_TABS - 1) this.found(`Tab walk: still inside the form after ${MAX_TABS} presses; the form may trap focus`);
         }
         return stops;
@@ -555,39 +600,94 @@ export class Walk {
             stop = undefined;
         }
 
-        if (!f.readonly && !stop) {
-            // Focus the control and hear it — the Tab order is the tabOrder check's business.
-            await this.sr.clearSpokenPhraseLog();
-            await fieldRoot.locator('input, select, textarea, button, [tabindex="0"]').filter({ visible: true }).first().focus();
-            await this.page.waitForTimeout(30);
-            stop = (await this.focusStop()) ?? undefined;
-        }
-        if (!f.readonly && stop?.path !== f.path) {
-            this.found(`${f.path}: focus did not reach the field`);
-            stop = undefined;
-        }
-        if (stop) {
-            const heardName = heardNameOf(stop.phrase);
-            if (isGroup) {
-                // Focus lands on an option, or on the one control a group wraps (an upload's Browse button),
-                // whose name extends the label like a composite widget's; the group's own name is checked in the reading order.
-                const options = (w.options ?? []).map(want);
-                if (!options.some((o) => asRegex(o).test(heardName)) && !asRegex(label).test(heardName) && !(options.length === 0 && heardIs(heardName, label, true)))
-                    this.found(`${f.path}: screen reader heard "${stop.phrase}", neither the label "${label.text}" nor one of its options`);
-            } else {
-                if (!heardIs(heardName, label, composite) && !(markedLabel && heardIs(heardName, markedLabel, composite)))
-                    this.found(`${f.path}: screen reader heard "${stop.phrase}", not the label "${label.text}"`);
+        const combobox = fieldRoot.locator('[role="combobox"]').filter({ visible: true });
+        let closeCombobox = false;
+        try {
+            if (!f.readonly && !stop) {
+                if (await combobox.count() === 1) closeCombobox = true;
+                // Focus the control and hear it — the Tab order is the tabOrder check's business.
+                await this.sr.clearSpokenPhraseLog();
+                await fieldRoot.locator('input, select, textarea, button, [tabindex="0"]').filter({ visible: true }).first().focus();
+                await this.page.waitForTimeout(30);
+                stop = (await this.focusStop()) ?? undefined;
             }
-            if (w.hint) {
-                const hint = want(w.hint);
-                if (!stop.descs.some((d) => contains(d, hint) || squash(d).includes(squash(hint.text))))
-                    this.found(`${f.path}: hint "${hint.text}" is not in the control's description (${JSON.stringify(stop.descs)})`);
+            if (!f.readonly && stop?.path !== f.path) {
+                this.found(`${f.path}: focus did not reach the field`);
+                stop = undefined;
             }
-        }
-        if (w.options?.length) {
-            for (const option of w.options.map(want)) {
-                if (!await this.byRoles(fieldRoot, ['option', 'radio', 'checkbox', 'menuitemradio'], asRegex(option)).count())
-                    this.found(`${f.path}: option "${option.text}" is not offered`);
+            if (stop) {
+                const heardName = heardNameOf(stop.phrase);
+                if (isGroup) {
+                    // Focus lands on an option, or on the one control a group wraps (an upload's Browse button),
+                    // whose name extends the label like a composite widget's; the group's own name is checked in the reading order.
+                    const options = (w.options ?? []).map(want);
+                    if (!options.some((o) => asRegex(o).test(heardName)) && !asRegex(label).test(heardName) && !(options.length === 0 && heardIs(heardName, label, true)))
+                        this.found(`${f.path}: screen reader heard "${stop.phrase}", neither the label "${label.text}" nor one of its options`);
+                } else {
+                    if (!heardIs(heardName, label, composite) && !(markedLabel && heardIs(heardName, markedLabel, composite)))
+                        this.found(`${f.path}: screen reader heard "${stop.phrase}", not the label "${label.text}"`);
+                }
+                if (w.hint) {
+                    const hint = want(w.hint);
+                    const emptyDynamicHint = Boolean(hint.pattern) && f.hint !== undefined && !(f.hint ?? '').trim();
+                    if (emptyDynamicHint) {
+                        this.uncover(`${f.path}: dynamic hint evaluated empty in this state`);
+                    } else if (!stop.descs.some((d) => contains(d, hint) || squash(d).includes(squash(hint.text)))) {
+                        this.found(`${f.path}: hint "${hint.text}" is not in the control's description (${JSON.stringify(stop.descs)})`);
+                    }
+                }
+            }
+            if (w.options?.length) {
+                let controlsListbox: Locator | undefined;
+                if (await combobox.count() === 1) {
+                    const controlsId = await combobox.getAttribute('aria-controls');
+                    if (controlsId && await fieldRoot.locator(`[id=${JSON.stringify(controlsId)}]`).count() === 0) {
+                        controlsListbox = this.page.locator(`[id=${JSON.stringify(controlsId)}]`);
+                    }
+                    const expanded = await combobox.getAttribute('aria-expanded');
+                    if (expanded === 'false' && await combobox.isEnabled()) {
+                        await combobox.focus();
+                        await this.page.waitForTimeout(30);
+                        if (await combobox.getAttribute('aria-expanded') === 'false') {
+                            await combobox.press('ArrowDown');
+                            await this.page.waitForTimeout(30);
+                        }
+                        closeCombobox = true;
+                    } else if (expanded === 'true') {
+                        closeCombobox = true;
+                    }
+                }
+                const readOptionLabels = (root: Locator) => root.locator('option, [role="option"]').evaluateAll(nodes => nodes.flatMap((node) => {
+                    if (node.tagName === 'OPTION') {
+                        const opt = node as HTMLOptionElement;
+                        if (opt.hidden || (opt.closest('optgroup') as HTMLOptGroupElement | null)?.hidden) return [];
+                        if (!opt.closest('select')?.checkVisibility?.()) return [];
+                        return [(opt.getAttribute('aria-label') || opt.label || opt.textContent || '').replace(/\s+/g, ' ').trim()];
+                    }
+                    const el = node as HTMLElement;
+                    if (!el.checkVisibility?.() || el.closest('[hidden], [aria-hidden="true"], [inert]')) return [];
+                    return [(el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim()];
+                }));
+                const fastLabels = [
+                    ...await readOptionLabels(fieldRoot),
+                    ...(controlsListbox && await controlsListbox.count() === 1 ? await readOptionLabels(controlsListbox) : []),
+                ];
+                for (const option of w.options.map(want)) {
+                    const pattern = asRegex(option);
+                    if (fastLabels.some(text => pattern.test(text))) continue;
+                    const inField = await this.byRoles(fieldRoot, ['option', 'radio', 'checkbox', 'menuitemradio'], pattern).count();
+                    const inListbox = !inField && controlsListbox && await controlsListbox.count() === 1
+                        ? await this.byRoles(controlsListbox, ['option'], pattern).count()
+                        : 0;
+                    if (!inField && !inListbox) this.found(`${f.path}: option "${option.text}" is not offered`);
+                }
+            }
+        } finally {
+            if (closeCombobox && await combobox.count() === 1 && await combobox.getAttribute('aria-expanded') === 'true') {
+                await combobox.press('Escape').catch(() => undefined);
+                await combobox.evaluate(el => (el as HTMLElement).blur()).catch(() => undefined);
+                await this.page.waitForTimeout(30);
+                if (await combobox.getAttribute('aria-expanded') === 'true') await this.page.waitForTimeout(130);
             }
         }
         if (!f.readonly) await this.choice(f.path, fieldRoot);
@@ -747,36 +847,145 @@ export class Walk {
 
     /** Check a conditional field in the section where the respondent can reach it. */
     async reveal(pathOrBase: string, w: RevealWant, options: { stay?: boolean } = {}): Promise<'revealed' | 'visible' | false> {
-        return this.withRows<'revealed' | 'visible' | false>(pathOrBase, async path => {
-            const f = await this.live(path);
-            if (!f) { this.found(`${path}: the engine has no such field`); return false; }
-            const recipe = f.relevant ? [] : await this.applyRecipe(f.path, w.shownBy ?? 'engine');
-            if (!recipe) return false;
-            const fieldRoot = this.root.locator(`[data-name="${f.path}"]`);
-            try {
-                const checked = await this.withFieldShown(f.path, async () => {
-                    let reached: Stop | undefined;
-                    const revealed = await this.live(f.path);
-                    if (!revealed) return false;
-                    if (!revealed.readonly) {
-                        reached = (await this.tabWalk(f.path)).find(stop => stop.path === f.path);
-                        if (!reached) {
-                            this.found(`${f.path}: not reachable by Tab in its section`);
-                            return false;
+        return this.withRows<'revealed' | 'visible' | false>(pathOrBase, path => this.revealSingle(path, w, options));
+    }
+
+    private async revealSingle(path: string, w: RevealWant, options: { stay?: boolean } = {}): Promise<'revealed' | 'visible' | false> {
+        const f = await this.live(path);
+        if (!f) { this.found(`${path}: the engine has no such field`); return false; }
+        const recipe = f.relevant ? [] : await this.applyRecipe(f.path, w.shownBy ?? 'engine');
+        if (!recipe) return false;
+        const fieldRoot = this.root.locator(`[data-name="${f.path}"]`);
+        try {
+            const checked = await this.withFieldShown(f.path, async () => {
+                let reached: Stop | undefined;
+                const revealed = await this.live(f.path);
+                if (!revealed) return false;
+                if (!revealed.readonly) {
+                    reached = (await this.tabWalk(f.path)).find(stop => stop.path === f.path);
+                    if (!reached) {
+                        this.found(`${f.path}: not reachable by Tab in its section`);
+                        return false;
+                    }
+                }
+                return this.checkShownField(revealed, w, reached);
+            }, options.stay);
+            if (!checked) return false;
+        } finally {
+            if (recipe.length) await this.restore(recipe);
+        }
+        if (!f.relevant && !(await fieldRoot.waitFor({ state: 'hidden', timeout: 1500 }).then(() => true, () => false))) {
+            this.found(`${f.path}: still shown after its driver was reset`);
+            return false;
+        }
+        return f.relevant ? 'visible' : 'revealed';
+    }
+
+    /** Check multiple conditional fields, batching siblings revealed together on the same visible step. */
+    async revealMany(targets: Array<{ path: string; want: RevealWant }>): Promise<Map<string, 'revealed' | 'visible'>> {
+        const pending = new Map(targets.map(t => [t.path, t.want]));
+        const results = new Map<string, 'revealed' | 'visible'>();
+        if (!pending.size) return results;
+        const initiallyRelevant = new Set((await this.state()).filter(item => item.relevant).map(item => item.path));
+        while (pending.size > 0) {
+            const first = pending.entries().next().value!;
+            const [pathOrBase, w] = first;
+            pending.delete(pathOrBase);
+            await this.withRows(pathOrBase, async (path) => {
+                if (path !== pathOrBase) {
+                    const outcome = await this.revealSingle(path, w);
+                    if (outcome) results.set(pathOrBase, outcome);
+                    return outcome;
+                }
+                const f = await this.live(path);
+                if (!f) { this.found(`${path}: the engine has no such field`); return false; }
+                if (f.relevant) {
+                    const outcome = await this.revealSingle(f.path, w);
+                    if (outcome) results.set(pathOrBase, outcome);
+                    return outcome;
+                }
+                const recipe = await this.applyRecipe(f.path, w.shownBy ?? 'engine');
+                if (!recipe) return false;
+                const checkedPaths: string[] = [];
+                try {
+                    await this.withFieldShown(f.path, async () => {
+                        const nowLive = new Map((await this.state()).map(item => [item.path, item]));
+                        const anchor = nowLive.get(f.path);
+                        if (!anchor || !anchor.inDom) return false;
+                        const batch: Array<{ path: string; want: RevealWant; live: LiveField }> = [
+                            { path: f.path, want: w, live: anchor },
+                        ];
+                        for (const [candidatePath, candidateWant] of [...pending.entries()]) {
+                            if (candidateWant.shownBy && candidateWant.shownBy !== 'engine') continue;
+                            const candidateLive = nowLive.get(candidatePath);
+                            if (candidateLive?.relevant && candidateLive.inDom) {
+                                batch.push({ path: candidatePath, want: candidateWant, live: candidateLive });
+                                pending.delete(candidatePath);
+                            }
+                        }
+                        const editable = batch.filter(item => !item.live.readonly);
+                        const stopAt = new Map<string, Stop>();
+                        if (editable.length > 0) {
+                            const stops = await this.tabWalk(editable.length === 1 ? editable[0].path : new Set(editable.map(item => item.path)));
+                            for (const s of stops) if (s.path && !stopAt.has(s.path)) stopAt.set(s.path, s);
+                        }
+                        for (const item of batch) {
+                            let reached: Stop | undefined;
+                            if (!item.live.readonly) {
+                                reached = stopAt.get(item.path);
+                                if (!reached) {
+                                    this.found(`${item.path}: not reachable by Tab in its section`);
+                                    continue;
+                                }
+                            }
+                            if (await this.checkShownField(item.live, item.want, reached)) {
+                                checkedPaths.push(item.path);
+                            }
+                        }
+                        return checkedPaths.length > 0;
+                    });
+                } finally {
+                    if (recipe.length) await this.restore(recipe);
+                }
+                if (checkedPaths.length > 0) {
+                    const expectHidden = checkedPaths.filter(p => !initiallyRelevant.has(p));
+                    for (const p of checkedPaths) if (initiallyRelevant.has(p)) results.set(p, 'visible');
+                    if (expectHidden.length > 0) {
+                        const allHidden = await this.page.waitForFunction(
+                            ({ selector, paths }) => {
+                                const root = document.querySelector(selector);
+                                if (!root) return false;
+                                return paths.every(p =>
+                                    Array.from(root.querySelectorAll(`[data-name=${JSON.stringify(p)}]`))
+                                        .every(n => !(n as HTMLElement).checkVisibility()),
+                                );
+                            },
+                            { selector: this.rootSelector, paths: expectHidden },
+                            { timeout: 1500 },
+                        ).then(() => true, () => false);
+                        if (allHidden) {
+                            for (const p of expectHidden) results.set(p, 'revealed');
+                        } else {
+                            const visiblePaths = await this.page.evaluate(({ selector, paths }) => {
+                                const root = document.querySelector(selector);
+                                if (!root) return paths;
+                                return paths.filter(p =>
+                                    Array.from(root.querySelectorAll(`[data-name=${JSON.stringify(p)}]`))
+                                        .some(n => (n as HTMLElement).checkVisibility()),
+                                );
+                            }, { selector: this.rootSelector, paths: expectHidden });
+                            const stillVisible = new Set(visiblePaths);
+                            for (const p of expectHidden) {
+                                if (stillVisible.has(p)) this.found(`${p}: still shown after its driver was reset`);
+                                else results.set(p, 'revealed');
+                            }
                         }
                     }
-                    return this.checkShownField(revealed, w, reached);
-                }, options.stay);
-                if (!checked) return false;
-            } finally {
-                if (recipe.length) await this.restore(recipe);
-            }
-            if (!f.relevant && !(await fieldRoot.waitFor({ state: 'hidden', timeout: 1500 }).then(() => true, () => false))) {
-                this.found(`${f.path}: still shown after its driver was reset`);
-                return false;
-            }
-            return f.relevant ? 'visible' : 'revealed';
-        });
+                }
+                return checkedPaths.length > 0;
+            });
+        }
+        return results;
     }
 
     /** Set the values that reveal `path` — given, or searched against the page's engine. Null when none do. */
@@ -786,7 +995,11 @@ export class Walk {
             const hidden = new Function(`return ${hiddenSrc}`)();
             if (hidden(path, engine.getDefinition?.().binds ?? [])) return { hidden: true };
             const search = new Function(`return ${src}`)();
-            return { recipe: search(engine, path, {}, steps) as RecipeStep[] | null, expression: engine.whyRelevant(path).expression as string | null };
+            return {
+                recipe: search(engine, path, {}, steps) as RecipeStep[] | null,
+                expression: engine.whyRelevant(path).expression as string | null,
+                variables: (engine.getDefinition?.().variables ?? []) as Array<{ name: string; expression: string }>,
+            };
         }, { selector: this.rootSelector, src: revealSearch.toString(), hiddenSrc: intentionallyHidden.toString(), path,
             steps: shownBy === 'engine' ? undefined : shownBy });
         if (result.hidden) {
@@ -794,7 +1007,7 @@ export class Walk {
             return null;
         }
         if (result.recipe) return result.recipe;
-        if (needsHostData(result.expression)) this.uncover(`${path}: shown only with host data (${result.expression}); not derivable from the documents`);
+        if (needsHostData(result.expression, result.variables)) this.uncover(`${path}: shown only with host data (${result.expression}); not derivable from the documents`);
         else {
             const reason = `${path}: nothing enumerable reveals it (${result.expression}); a relevance the documents cannot exercise`;
             this.uncover(reason);
@@ -933,10 +1146,16 @@ export class Walk {
         await this.page.waitForTimeout(100);
         const summary = this.root.locator('.formspec-validation-summary');
         const live = await this.state();
+        const liveByPath = new Map(live.map(l => [l.path, l]));
+        const liveByBase = new Map<string, LiveField>();
+        for (const l of live) {
+            const base = baseOf(l.path);
+            if (!liveByBase.has(base)) liveByBase.set(base, l);
+        }
         const template = this.chrome('validationSummary.row');
         let checked = 0;
         for (const r of rows) {
-            const f = live.find((l) => l.path === r.path) ?? live.find((l) => baseOf(l.path) === r.path);
+            const f = liveByPath.get(r.path) ?? liveByBase.get(r.path);
             if (!f || !f.required || !f.empty || f.readonly || !f.relevant) continue;
             const label = want(r.label);
             const trimmedLabel = label.text.replace(/[:.]+$/, '') || label.text;
@@ -947,28 +1166,61 @@ export class Walk {
             const pattern = templateRegex(template, { label: summaryLabel, message: message ? want(message) : undefined });
             const href = `#${required?.id}`;
             const target = summary.locator(`a[href=${JSON.stringify(href)}]`);
-            const link = target.and(summary.getByRole('link', { name: pattern }));
-            if (!required?.id || !message || await link.count() !== 1) {
+            let link: Locator;
+            let linkText: string | undefined;
+            if (required?.id && message) {
+                const names = await target.evaluateAll(nodes =>
+                    nodes.map(a => ((a as HTMLElement).checkVisibility?.() === false || a.closest('[hidden], [aria-hidden="true"], [inert]')
+                        ? null
+                        : (a.getAttribute('aria-label') || a.textContent || '').replace(/\s+/g, ' ').trim())),
+                );
+                const matched = names.flatMap((name, i) => name !== null && pattern.test(name) ? [i] : []);
+                if (matched.length === 1) {
+                    link = target.nth(matched[0]);
+                    linkText = names[matched[0]]!;
+                } else {
+                    const ariaLink = target.and(summary.getByRole('link', { name: pattern }));
+                    if (await ariaLink.count() !== 1) {
+                        this.found(`${f.path}: required and empty, but no unique summary link targeting the field reads as ${pattern}`);
+                        continue;
+                    }
+                    link = ariaLink;
+                }
+            } else {
                 this.found(`${f.path}: required and empty, but no unique summary link targeting the field reads as ${pattern}`);
                 continue;
             }
             await link.focus();
-            await this.sr.clearSpokenPhraseLog();
             await this.page.keyboard.press('Enter');
-            await this.page.waitForTimeout(50);
-            await this.root.locator(`[data-name="${f.path}"]`).waitFor({ state: 'visible', timeout: 1500 }).catch(() => undefined);
-            const landed = await this.page.evaluate((p) => Boolean((document.activeElement as HTMLElement | null)?.closest(`[data-name="${p}"]`)), f.path);
+            const landed = await this.page.waitForFunction(
+                (p) => Boolean((document.activeElement as HTMLElement | null)?.closest(`[data-name=${JSON.stringify(p)}]`)),
+                f.path,
+                { timeout: 1500 },
+            ).then(() => true, () => false);
             if (!landed) { this.found(`${f.path}: Enter on its summary link did not move focus to the field`); continue; }
-            const at = (await this.focusStop())!;
-            const invalid = await this.page.locator(':focus').evaluate(el => {
+            const focused = await this.page.evaluate(() => {
+                const el = document.activeElement as HTMLElement | null;
+                if (!el) return null;
+                const group = el.closest('fieldset, [role="group"], [role="radiogroup"]');
+                const ids = [el, ...(group && group !== el ? [group] : [])]
+                    .flatMap(n => ['aria-describedby', 'aria-errormessage']
+                        .flatMap(name => (n.getAttribute(name) ?? '').split(/\s+/))).filter(Boolean);
+                const descs = ids.map(id => (document.getElementById(id)?.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
                 const marked = el.closest('[aria-invalid="true"]');
-                return Boolean(marked && el.closest('[data-name]')?.contains(marked));
+                const invalid = Boolean(marked && el.closest('[data-name]')?.contains(marked));
+                return { descs, invalid };
             });
-            if (!invalid) this.found(`${f.path}: focused from the summary, but the control is not marked aria-invalid`);
-            const associated = await Promise.all(at.descs.map(message => link.and(
-                summary.getByRole('link', { name: templateRegex(template, { label: summaryLabel, message: expected(message) }) }),
-            ).count()));
-            if (!associated.some(Boolean)) this.found(`${f.path}: the summary message is missing from the control's accessible error description`);
+            if (!focused?.invalid) this.found(`${f.path}: focused from the summary, but the control is not marked aria-invalid`);
+            const descs = focused?.descs ?? [];
+            const directMatch = linkText !== undefined && descs.some(msg =>
+                templateRegex(template, { label: summaryLabel, message: expected(msg) }).test(linkText!),
+            );
+            if (!directMatch) {
+                const associated = await Promise.all(descs.map(msg => link.and(
+                    summary.getByRole('link', { name: templateRegex(template, { label: summaryLabel, message: expected(msg) }) }),
+                ).count()));
+                if (!associated.some(Boolean)) this.found(`${f.path}: the summary message is missing from the control's accessible error description`);
+            }
             checked += 1;
         }
         return checked;

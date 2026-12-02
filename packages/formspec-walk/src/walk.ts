@@ -1,6 +1,6 @@
 /** @filedesc The generic walk: every check the plan asks for, over every wizard step, in one run. */
 import type { Page } from '@playwright/test';
-import { Walk, type FieldWant, type OpenOptions } from './checks.js';
+import { Walk, type FieldWant, type OpenOptions, type RevealWant } from './checks.js';
 import { orderFieldPaths, type Plan, type PlanField } from './plan.js';
 
 export interface WalkReport {
@@ -54,24 +54,32 @@ export async function walkDefinition(page: Page, plan: Plan, options: OpenOption
 
     // Check changed states after the baseline traversal. A reveal can navigate to any section.
     const live = await walk.state();
+    const conditionalTargets: Array<{ path: string; basePath: string; want: RevealWant }> = [];
+    const deferredRepeatFields: Array<{ path: string; want: FieldWant }> = [];
     for (const field of plan.fields) {
         const instances = live.filter(f => baseOf(f.path) === field.path);
         if (field.conditional) {
             const hidden = instances.filter(f => !f.relevant).map(f => f.path);
             if (!instances.length) hidden.push(field.path);
             for (const path of hidden) {
-                const result = await walk.reveal(path, fieldWant(field));
-                if (result) {
-                    covered.add(field.path);
-                    if (result === 'revealed') report.revealed += 1;
-                    else report.fields += 1;
-                }
+                conditionalTargets.push({ path, basePath: field.path, want: fieldWant(field) });
             }
         } else if (!instances.length && field.repeatOf) {
-            if (await walk.field(field.path, fieldWant(field))) {
-                covered.add(field.path);
-                report.fields += 1;
-            }
+            deferredRepeatFields.push({ path: field.path, want: fieldWant(field) });
+        }
+    }
+    const revealResults = await walk.revealMany(conditionalTargets.map(({ path, want }) => ({ path, want })));
+    for (const { path, basePath } of conditionalTargets) {
+        const result = revealResults.get(path);
+        if (!result) continue;
+        covered.add(basePath);
+        if (result === 'revealed') report.revealed += 1;
+        else report.fields += 1;
+    }
+    for (const { path, want } of deferredRepeatFields) {
+        if (await walk.field(path, want)) {
+            covered.add(path);
+            report.fields += 1;
         }
     }
 

@@ -1,5 +1,7 @@
 /** @filedesc The walk runner cannot turn zero execution or collection failures into a pass. */
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -67,5 +69,21 @@ it('retains interrupted and timed-out outcomes without promoting them to failure
     for (const status of ['failed', 'interrupted', 'timedout'] as const) {
         const reporter = new Reporter();
         expect(await reporter.onEnd({ status, startTime: new Date(), duration: 1 })).toBeUndefined();
+    }
+});
+
+it('supports --serve with valid built SPA directory and fails when index.html is missing', () => {
+    const emptyDir = mkdtempSync(path.join(tmpdir(), 'walk-serve-'));
+    try {
+        const missingResult = run('pass', ['--serve', emptyDir, '--port', '0', '--list']);
+        expect(missingResult.status).not.toBe(0);
+        expect(missingResult.stderr).toContain('index.html');
+
+        writeFileSync(path.join(emptyDir, 'index.html'), '<!doctype html><html><body></body></html>');
+        const listResult = run('pass', ['--serve', emptyDir, '--port', '0', '--list']);
+        expect(listResult.status, listResult.stdout + listResult.stderr).toBe(0);
+        expect(listResult.stdout).toContain('1 test');
+    } finally {
+        rmSync(emptyDir, { recursive: true, force: true });
     }
 });

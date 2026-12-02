@@ -1,6 +1,7 @@
 /** @filedesc An exported app produces nonempty, scoped walks and refuses unresolved destinations. */
 import { expect, it } from 'vitest';
 import { surfaceWalkExport } from '../../../tests/e2e/fixtures/surface-walk-export';
+import { derivePlan } from '../src/index.js';
 import { surfaceWalkTargets, emitSurfaceWalk } from '../bin/surface-walk.mjs';
 
 const options = { url: 'http://localhost/preview/index.html?app=filing#/?edition=sample&slot=old&section=last', params: { state: 'New York' } };
@@ -59,4 +60,44 @@ it('derives sparse regional wording and navigation from the engine Locale cascad
     const targets = surfaceWalkTargets(bundle, { ...options, locale: 'fr-CA' });
     expect(targets).toHaveLength(3);
     expect(targets[0].locale.strings).toEqual({ 'name.label': 'Nom', 'city.label': 'Ville', '$ui.wizard.next': 'Suivant' });
+});
+
+it('supports custom walk and Playwright import specifiers in emitSurfaceWalk', () => {
+    const targets = surfaceWalkTargets(surfaceWalkExport, options);
+    const emitted = emitSurfaceWalk(targets, '@custom/walk', '@custom/playwright');
+    expect(emitted).toContain('import { test } from "@custom/playwright";');
+    expect(emitted).toContain('import { checkSurfaceForm } from "@custom/walk";');
+});
+
+it('threads ComponentDocuments from the bundle onto matching walk targets so disabled repeat controls are omitted', () => {
+    const bundle = structuredClone(surfaceWalkExport);
+    const contactDef = bundle.documents['urn:example:form:contact'] as any;
+    contactDef.items.push({
+        key: 'roster', type: 'group', label: 'Roster', repeatable: true,
+        children: [{ key: 'member', type: 'field', dataType: 'string', label: 'Member name' }],
+    });
+    const componentUrl = 'urn:example:component:contact-roster';
+    (bundle.manifest as any).components = [{ url: componentUrl }];
+    (bundle.documents as Record<string, unknown>)[componentUrl] = {
+        $formspecComponent: '1.0',
+        version: '1.0.0',
+        url: componentUrl,
+        targetDefinition: { url: 'urn:example:form:contact', compatibleVersions: '^1.0.0' },
+        tree: {
+            component: 'Stack',
+            children: [
+                { component: 'Accordion', bind: 'roster', allowAdd: false, allowRemove: false,
+                    children: [{ component: 'TextInput', bind: 'member' }] },
+            ],
+        },
+    };
+    const targets = surfaceWalkTargets(bundle, options);
+    const contactTarget = targets.find(t => t.title === 'registration/contact/details');
+    const equipmentTarget = targets.find(t => t.title === 'registration/equipment/inventory');
+    expect(contactTarget?.component?.url).toBe(componentUrl);
+    expect(equipmentTarget?.component).toBeUndefined();
+    const plan = derivePlan(contactTarget!.definition, { theme: contactTarget!.theme, component: contactTarget!.component });
+    const roster = plan.groups.find(g => g.path === 'roster');
+    expect(roster?.repeat?.addLabel).toBeUndefined();
+    expect(roster?.repeat?.removeLabel).toBeUndefined();
 });

@@ -362,8 +362,9 @@ export async function runAxePass(page: Page, options: AxePassOptions = {}): Prom
         && !renderedIds.has(section.id) && isHiddenSection(section, documents!.definition) ? [i] : []));
     if (workspace) expectedMin = Math.max(expectedMin ?? 0, sectionIds.length - skipped.size, 1);
     const pager = () => pagePosition(root.locator(panelSelector!));
+    const singleVisibleSection = sectionIds.length - skipped.size <= 1;
     const drawn = workspace
-        ? (sectionIds[0] === undefined && !renderedIds.size
+        ? (singleVisibleSection && !renderedIds.size
             ? await workspaceRoot.locator(WORKSPACE_CONTENT).count()
             : renderedIds.size)
         : panelSelector ? (await pager()).count : 1;

@@ -316,6 +316,69 @@ describe('every page is visited, or the check fails', () => {
         expect(report.needsReview.some(finding => finding.rule === 'formspec-unreached-section')).toBe(false);
     });
 
+    it('counts a single named workspace section as drawn when navigation is omitted, while failing multi-section workspaces without nav', async () => {
+        const singleNamedWorkspace = form('workspace', [
+            field('top', 'Top'),
+            group('only', [field('a', 'Alpha')]),
+        ]);
+        const multiSectionWorkspace = form('workspace', [
+            group('one', [field('a', 'Alpha')]),
+            group('two', [field('b', 'Beta')]),
+        ]);
+        const html = `<!doctype html><html lang="en"><body><div id="root" data-formspec-render-root><div class="formspec-workspace" data-single-section="true"><div class="formspec-workspace__content" data-formspec-section="only"><form data-formspec-form><label for="a">Alpha</label><input id="a" data-name="only.a"></form></div></div></div></body></html>`;
+        const browser = await chromium.launch(chromiumChannel());
+        try {
+            const context = await browser.newContext();
+            try {
+                const page = await context.newPage();
+                const attachRoot = async () => {
+                    await page.setContent(html);
+                    await page.evaluate(() => {
+                        const root = document.querySelector('#root')!;
+                        Object.assign(root, {
+                            engine: {
+                                repeats: {},
+                                getFieldPaths: () => ['only.a'],
+                                getDraftSnapshot: () => ({ data: {} }),
+                                isPathRelevant: () => true,
+                                whyRelevant: () => ({ bindId: null, expression: null, dependsOn: [] }),
+                                getFieldVM: () => undefined,
+                                getOptions: () => undefined,
+                                setValue: () => undefined,
+                            },
+                            submit: () => undefined,
+                        });
+                    });
+                };
+
+                const singleReport = await checkAccessibility(page, {
+                    root: '#root',
+                    open: attachRoot,
+                    documents: { definition: singleNamedWorkspace as never },
+                    timeoutMs: 15_000,
+                });
+                expect(singleReport.failure).toBeUndefined();
+                expect(singleReport.status).toBe('completed');
+                expect(singleReport.pages).toMatchObject({ kind: 'workspace', expectedMin: 1, drawn: 1, visited: 1 });
+                expect(singleReport.violations).toEqual([]);
+
+                const multiReport = await checkAccessibility(page, {
+                    root: '#root',
+                    open: attachRoot,
+                    documents: { definition: multiSectionWorkspace as never },
+                    timeoutMs: 15_000,
+                });
+                expect(multiReport.status).toBe('failed');
+                expect(multiReport.failure).toMatchObject({ reason: 'pages' });
+                expect(multiReport.pages).toMatchObject({ kind: 'workspace', expectedMin: 2, drawn: 0 });
+            } finally {
+                await context.close();
+            }
+        } finally {
+            await browser.close();
+        }
+    });
+
     it('a field hidden by relevance is shown by the value that reveals it, and checked', async () => {
         const definition = {
             $formspec: '1.0', url: 'urn:test:reveal', version: '1.0.0', status: 'draft', title: 'reveal',

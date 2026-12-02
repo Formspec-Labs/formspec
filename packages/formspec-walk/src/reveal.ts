@@ -150,9 +150,32 @@ export function revealSearch(
     return enable(path) ? applied : null;
 }
 
-/** Whether a relevance expression reads something the documents alone cannot set: host-supplied instance data. */
-export function needsHostData(expression: string | null | undefined): boolean {
-    return /@instance\s*\(/.test(expression ?? '');
+/** Whether a relevance expression reads something the documents alone cannot set: host-supplied instance data or subject keys. */
+export function needsHostData(
+    expression: string | null | undefined,
+    variables: ReadonlyArray<{ readonly name: string; readonly expression: string }> = [],
+): boolean {
+    const varMap = new Map<string, string>();
+    for (const v of variables) {
+        if (typeof v.name === 'string' && typeof v.expression === 'string') {
+            varMap.set(v.name, v.expression);
+        }
+    }
+    const visited = new Set<string>();
+    const check = (expr: string | null | undefined): boolean => {
+        if (!expr) return false;
+        if (/(?:@instance|\bsubject)\s*\(/.test(expr)) return true;
+        for (const match of expr.matchAll(/@([A-Za-z_][A-Za-z0-9_]*)(?!\s*\()/g)) {
+            const name = match[1]!;
+            if (visited.has(name)) continue;
+            const varExpr = varMap.get(name);
+            if (!varExpr) continue;
+            visited.add(name);
+            if (check(varExpr)) return true;
+        }
+        return false;
+    };
+    return check(expression);
 }
 
 /** The target has a literal false bind on itself or an ancestor, with no possible indexed override. */

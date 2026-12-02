@@ -4,8 +4,8 @@ import { chromiumChannel } from '../src/chromium-channel.js';
 import { readFileSync } from 'node:fs';
 import { chromium, type Browser } from '@playwright/test';
 import { renderHostPage } from '@formspec-org/webcomponent/host';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { orderFieldPaths, Walk } from '../src/index.js';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { expected, orderFieldPaths, Walk } from '../src/index.js';
 import virtualBuild from '../src/virtual-build.cjs';
 
 const date = (key: string) => ({ key, type: 'field', dataType: 'date', label: 'Visit date:' });
@@ -34,11 +34,54 @@ const orderDefinition = { ...definition, binds: [], items: [{
         { key: 'firstName', type: 'field', dataType: 'string', label: 'First name' },
     ],
 }] };
+const comboboxDefinition = {
+    $formspec: '1.0', url: 'urn:test:walk-combobox-hint', version: '1.0.0', title: 'Combobox and dynamic hints',
+    items: [
+        { key: 'toggle', type: 'field', dataType: 'boolean', label: 'Needs follow-up' },
+        { key: 'country', type: 'field', dataType: 'choice', label: 'Country',
+            options: [{ value: 'US', label: 'United States' }, { value: 'CA', label: 'Canada' }] },
+        { key: 'note', type: 'field', dataType: 'string', label: 'Follow-up note',
+            hint: "{{if $toggle = true then 'Explain why follow-up is needed.' else ''}}" },
+        { key: 'summary', type: 'field', dataType: 'string', label: 'Summary',
+            hint: 'Keep brief.' },
+    ],
+};
+const comboboxComponent = {
+    $formspecComponent: '1.0', version: '1.0.0', url: 'urn:test:walk-combobox-hint:component',
+    targetDefinition: { url: 'urn:test:walk-combobox-hint', compatibleVersions: '^1.0.0' },
+    tree: {
+        component: 'Stack',
+        children: [
+            { component: 'Checkbox', bind: 'toggle' },
+            { component: 'Select', bind: 'country', searchable: true },
+            { component: 'TextInput', bind: 'note' },
+            { component: 'TextInput', bind: 'summary' },
+        ],
+    },
+};
+const revealBatchDefinition = {
+    $formspec: '1.0', url: 'urn:test:walk-reveal-batch', version: '1.0.0', title: 'Batched reveals',
+    items: [
+        { key: 'toggle', type: 'field', dataType: 'boolean', label: 'Include details' },
+        { key: 'detailsA', type: 'field', dataType: 'string', label: 'Details A' },
+        { key: 'detailsB', type: 'field', dataType: 'string', label: 'Details B' },
+    ],
+    binds: [
+        { path: 'detailsA', relevant: '$toggle = true' },
+        { path: 'detailsB', relevant: '$toggle = true' },
+    ],
+};
 
 let browser: Browser;
 const http = createServer((req, res) => {
     if (req.url === '/reader.js') {
         res.writeHead(200, { 'content-type': 'text/javascript' }).end(readFileSync(virtualBuild.virtualBrowserBuild()));
+    } else if (req.url === '/combobox') {
+        res.writeHead(200, { 'content-type': 'text/html' })
+            .end(renderHostPage({ definition: comboboxDefinition, component: comboboxComponent } as never));
+    } else if (req.url === '/reveal-batch') {
+        res.writeHead(200, { 'content-type': 'text/html' })
+            .end(renderHostPage({ definition: revealBatchDefinition } as never));
     } else {
         res.writeHead(200, { 'content-type': 'text/html' })
             .end(renderHostPage({ definition: req.url === '/ordered' ? orderDefinition : definition } as never));
@@ -155,5 +198,51 @@ it('reports missing invalid state and error association even when Enter focuses 
             'second.visit: focused from the summary, but the control is not marked aria-invalid',
             "second.visit: the summary message is missing from the control's accessible error description",
         ]);
+    } finally { await page.close(); }
+});
+
+it('opens closed searchable comboboxes to verify offered options and closes them afterward', async () => {
+    const { page, walk } = await open('/combobox');
+    try {
+        const combobox = page.locator('[data-name="country"] [role="combobox"]');
+        expect(await combobox.getAttribute('aria-expanded')).toBe('false');
+        expect(await walk.field('country', { label: 'Country', options: ['United States', 'Canada'] })).toBe(true);
+        expect(await combobox.getAttribute('aria-expanded')).toBe('false');
+        walk.expectClean();
+    } finally { await page.close(); }
+});
+
+it('treats empty dynamic template hints as uncovered while still flagging missing static hints', async () => {
+    const { page, walk } = await open('/combobox');
+    try {
+        expect(await walk.field('note', {
+            label: 'Follow-up note',
+            hint: expected(comboboxDefinition.items[2].hint!),
+        })).toBe(true);
+        expect(walk.uncovered).toContain('note: dynamic hint evaluated empty in this state');
+        expect(walk.findings).toEqual([]);
+
+        await page.locator('[data-name="summary"] .formspec-hint').evaluate(el => el.remove());
+        expect(await walk.field('summary', { label: 'Summary', hint: 'Keep brief.' })).toBe(false);
+        expect(walk.findings).toEqual([expect.stringContaining('summary: hint "Keep brief." is not in the control\'s description')]);
+    } finally { await page.close(); }
+});
+
+it('batches sibling conditional fields revealed by one shared driver in revealMany', async () => {
+    const { page, walk } = await open('/reveal-batch');
+    try {
+        const applySpy = vi.spyOn(walk as unknown as { applyRecipe: (...args: unknown[]) => unknown }, 'applyRecipe');
+        const results = await walk.revealMany([
+            { path: 'detailsA', want: { label: 'Details A' } },
+            { path: 'detailsB', want: { label: 'Details B' } },
+        ]);
+        expect(Array.from(results.entries())).toEqual([
+            ['detailsA', 'revealed'],
+            ['detailsB', 'revealed'],
+        ]);
+        expect(applySpy).toHaveBeenCalledTimes(1);
+        expect(await page.locator('[data-name="detailsA"]').isVisible()).toBe(false);
+        expect(await page.locator('[data-name="detailsB"]').isVisible()).toBe(false);
+        walk.expectClean();
     } finally { await page.close(); }
 });
