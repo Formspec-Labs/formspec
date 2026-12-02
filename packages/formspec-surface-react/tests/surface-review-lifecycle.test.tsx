@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, useState } from 'react';
-import { initFormspecEngine, initFormspecEngineTools, responseSubjectId } from '@formspec-org/engine';
+import { initFormspecEngine, initFormspecEngineTools, invokeResponseActionAsync, responseSubjectId } from '@formspec-org/engine';
 import {
   dereferenceBundleExport,
   prepareResponseFiling,
@@ -13,6 +13,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import canonicalize from 'canonicalize';
 import { BrowserSurfaceApp } from '../src/BrowserSurfaceApp.js';
 import { SurfaceApp } from '../src/SurfaceApp.js';
+import { renderDefaultDefinitionForm } from '../src/SurfaceSlot.js';
 import { createMemoryFilingStore, previewResponseRecordTools } from '../src/browser-draft-port.js';
 import { previewFilingInvoker } from '../src/preview-filing-invoker.js';
 import { RESPONSE_REVIEW_COPY_KEYS, RESPONSE_REVIEW_WIDGET_SHAPE } from '../src/widget-metadata.js';
@@ -489,6 +490,66 @@ describe('Filed, Returned, and Prerequisite-Blocked lifecycles (P0-1, P0-3, P1-3
     expect(container.querySelector('.fs-surface-transitions')).toBeNull();
   });
 
+  it.each([
+    { receiptRef: '  receipt-live-1  ', expected: 'submitted' },
+    { receiptRef: '   ', expected: 'failed' },
+    { receiptRef: undefined, expected: 'failed' },
+  ])('shows $expected after a live submit with receipt $receiptRef', async ({ receiptRef, expected }) => {
+    const definitions = new Map([[keyedDef.url, keyedDef]]);
+    const store = createMemoryFilingStore({ scope: 'edition-5', definitions });
+    const reportSave = vi.fn();
+    navigateBrowser('/award/2026');
+    const container = render(
+      <BrowserSurfaceApp
+        bundle={lifecycleBundle()}
+        adapters={{
+          routeParams: { year: '2026' },
+          draftStorage: { scope: 'edition-5', port: store.drafts },
+          responses: store.responses,
+          widgetModules: [starterWidgetModule(REVIEW_MODULE)],
+          renderDefinitionForm: input => renderDefaultDefinitionForm({
+            ...input,
+            reportSave: notice => {
+              reportSave(notice);
+              input.reportSave?.(notice);
+            },
+          }),
+          definitionActionInvoker: async ({ document, actionRef, ports, nodeId, invocationContext }) => {
+            const result = await invokeResponseActionAsync(document, actionRef, ports, nodeId, invocationContext);
+            if (!result.detail || receiptRef === undefined) return result;
+            return { ...result, detail: { ...result.detail, filing: { receiptRef, label: 'Filing receipt' } } };
+          },
+        }}
+      />,
+    );
+    const title = await vi.waitFor(() => {
+      const input = container.querySelector<HTMLInputElement>('[data-name="title"] input');
+      expect(input).not.toBeNull();
+      return input!;
+    });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, 'Example title');
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const submit = [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Submit award')!;
+    await act(async () => { submit.click(); });
+    const banner = await vi.waitFor(() => {
+      const element = container.querySelector(`.fs-surface-action-banner--${expected}`);
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    if (expected === 'submitted') {
+      const receipt = banner.querySelector('[data-receipt-ref]');
+      expect(receipt?.textContent).toContain('receipt-live-1');
+      expect(banner.textContent).toContain('Filing receipt');
+      expect(reportSave).toHaveBeenCalledWith('submitted');
+    } else {
+      expect(banner.textContent).toContain('Submission could not be recorded: no filing receipt was returned.');
+      expect(container.querySelector('.fs-surface-action-banner--submitted')).toBeNull();
+      expect(reportSave).not.toHaveBeenCalledWith('submitted');
+    }
+  });
+
   it('shows a prominent blocked alert banner on invalid submit and a submitted confirmation + honest masthead status on valid submit', async () => {
     const definitions = new Map<string, FormDefinition>([
       [keyedDef.url, keyedDef],
@@ -806,6 +867,10 @@ describe('ResponseReview human formatting, filtering, and chrome cleanup (P0-2)'
     );
 
     await vi.waitFor(() => expect(container.querySelector('.fs-response-review')).not.toBeNull());
+    const nav = container.querySelector('.fs-surface-nav')!;
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(nav.querySelector('a[aria-current="page"]')?.textContent).toBe('Annual Filing');
+    expect(nav.querySelector('.fs-surface-nav__current, [data-has-active-child]')).toBeNull();
     expect(container.querySelector('[data-response-path="reporting_year"] dd')?.textContent).toBe('2028');
     expect(container.querySelector('[data-response-path="participants_this_year"] dd')?.textContent).toBe('2,028');
     expect(container.querySelector('.fs-response-review-record-details')).toBeNull();

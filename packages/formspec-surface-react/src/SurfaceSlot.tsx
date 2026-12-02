@@ -1903,19 +1903,26 @@ function DefaultSurfaceDefinitionForm(
         return;
       }
       if (result.status === 'completed') {
+        const detail = result.detail as {
+          filing?: { receiptRef: string; label?: string; responseHash?: string };
+          previewFiling?: { receiptRef?: string; label?: string };
+        } | null;
         const isSubmitAction =
           result.validationTuple?.persistence === 'complete-response'
           || result.resolution.action?.intent === 'submit'
-          || Boolean((result.detail as { previewFiling?: unknown } | null)?.previewFiling);
+          || Boolean(detail?.filing)
+          || Boolean(detail?.previewFiling);
         if (isSubmitAction) {
-          const previewFiling = (
-            result.detail as { previewFiling?: { receiptRef?: string; label?: string } } | null
-          )?.previewFiling;
-          setActionBanner({
-            kind: 'submitted',
-            ...(previewFiling?.receiptRef ? { receiptRef: previewFiling.receiptRef } : {}),
-            ...(previewFiling?.label ? { label: previewFiling.label } : {}),
-          });
+          const receiptRef = detail?.filing?.receiptRef?.trim() || detail?.previewFiling?.receiptRef?.trim() || '';
+          const label = detail?.filing?.label ?? detail?.previewFiling?.label;
+          if (!receiptRef) {
+            setActionBanner({
+              kind: 'failed',
+              detail: 'Submission could not be recorded: no filing receipt was returned.',
+            });
+            return;
+          }
+          setActionBanner({ kind: 'submitted', receiptRef, ...(label ? { label } : {}) });
           input.reportSave?.('submitted');
         } else {
           setActionBanner(undefined);

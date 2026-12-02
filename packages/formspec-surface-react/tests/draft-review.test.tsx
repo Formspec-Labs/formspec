@@ -462,6 +462,37 @@ it.each(['/form/2026', '/review/2026'])('keeps a subject-refused draft unavailab
   expect(view.save).not.toHaveBeenCalled();
 });
 
+it.each(['denied', 'unavailable', 'error'] as const)('preserves a %s filed lookup when no saved draft is available', async (lookup) => {
+  const form: FormDefinition = {
+    $formspec: '1.0', url: 'urn:review:filing-lookup', version: '1.0.0', status: 'draft',
+    title: 'Filing', items: [{ type: 'field', key: 'title', dataType: 'string', label: 'Title' }],
+  };
+  const scope = 'filing-lookup';
+  const key = { scope, definitionUrl: form.url };
+  const store = createMemoryFilingStore({ scope, definitions: new Map([[form.url, form]]) });
+  const session = createDraftSession({ scope, port: {
+    ...store.drafts,
+    loadFiling: async () => {
+      if (lookup === 'error') throw new Error('Record read failed');
+      return { status: lookup };
+    },
+  } });
+  const expected = lookup === 'error' ? 'unavailable' : lookup;
+  const input = { plan: { definition: form } } as Parameters<typeof session.acquire>[1];
+  try {
+    const lease = session.acquire(key, input, () => {});
+    expect(await lease.result).toEqual({ status: expected });
+    expect(await loadDraftReviewInputs({ status: 'ready', definition: form }, {
+      session, site: {}, signal: new AbortController().signal, localeDocuments: undefined, activeLocale: undefined,
+    })).toMatchObject({ status: 'unavailable', draftReviewReason: expected });
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(session.readFiling(form, undefined, { signal: aborted.signal })).rejects.toMatchObject({ name: 'AbortError' });
+  } finally {
+    session.dispose();
+  }
+});
+
 it('shows the blank-answer warning on committed review after the respondent clears an initialValue', async () => {
   const defaultWarningDef = {
     $formspec: '1.0',

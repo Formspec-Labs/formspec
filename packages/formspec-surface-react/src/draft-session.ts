@@ -127,9 +127,14 @@ export function createDraftSession(
   async function loadFilingRecord(key: DraftKey, version: string, signal: AbortSignal): Promise<FilingLoadResult> {
     if (!storage.port.loadFiling) return { status: 'absent' };
     signal.throwIfAborted();
-    const result = await storage.port.loadFiling(key, version, signal);
-    signal.throwIfAborted();
-    return result;
+    try {
+      const result = await storage.port.loadFiling(key, version, signal);
+      signal.throwIfAborted();
+      return result;
+    } catch {
+      signal.throwIfAborted();
+      return { status: 'unavailable' };
+    }
   }
 
   function release(entry: Entry) {
@@ -229,9 +234,7 @@ export function createDraftSession(
             if (loaded.status === 'version-mismatch') return publish({ ...loaded, key });
             if (loaded.status === 'denied' || loaded.status === 'unavailable') return publish({ status: loaded.status });
             const isMinted = Object.values(definition.subject?.keys ?? {}).some(field => field.minted);
-            const filedLookup = await loadFilingRecord(key, definition.version, lifetime.signal).catch(
-              (): FilingLoadResult => ({ status: 'absent' }),
-            );
+            const filedLookup = await loadFilingRecord(key, definition.version, lifetime.signal);
             const afterFilingEpoch = commitEpoch.get(id) ?? 0;
             if (afterFilingEpoch !== epoch) {
               epoch = afterFilingEpoch;
@@ -242,6 +245,9 @@ export function createDraftSession(
             const filingObservation = loadedFiling?.observation;
 
             if (loaded.status === 'absent') {
+              if (filedLookup.status === 'denied' || filedLookup.status === 'unavailable') {
+                return publish({ status: filedLookup.status });
+              }
               if (filedResponse && filingObservation) {
                 const terminalStatus =
                   filingObservation.status === 'filed'
@@ -479,8 +485,8 @@ export function createDraftSession(
       definition: { url: string; version: string }, subject: DataSourceSubject | undefined,
       options?: { signal?: AbortSignal },
     ): Promise<CommittedFiling> {
+      const signal = options?.signal ? AbortSignal.any([lifetime.signal, options.signal]) : lifetime.signal;
       try {
-        const signal = options?.signal ? AbortSignal.any([lifetime.signal, options.signal]) : lifetime.signal;
         signal.throwIfAborted();
         const key = { scope: storage.scope, definitionUrl: definition.url, subject: await deriveDraftSubject(subject) };
         const result = await loadFilingRecord(key, definition.version, signal);
@@ -494,6 +500,7 @@ export function createDraftSession(
           key,
         };
       } catch {
+        signal.throwIfAborted();
         return { status: 'unavailable' };
       }
     },
