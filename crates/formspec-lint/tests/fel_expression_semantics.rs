@@ -304,3 +304,35 @@ fn indexed_current_row_reads_retain_their_suffixes() {
         "{findings:?}"
     );
 }
+
+#[test]
+fn shape_current_row_follows_the_target_subscripts() {
+    let document = json!({
+        "$formspec":"1.0","url":"urn:test:shape-scope","version":"1.0.0","status":"draft",
+        "title":"Nested repeats",
+        "items":[{"key":"outer","type":"group","repeatable":true,"label":"Outer","children":[
+            {"key":"sibling","type":"field","dataType":"integer","label":"Sibling"},
+            {"key":"inner","type":"group","repeatable":true,"label":"Inner","children":[
+                {"key":"child","type":"field","dataType":"integer","label":"Child"}
+            ]}
+        ]}],
+        "shapes":[
+            {"id":"collection","target":"outer[*].inner","constraint":"count(@current.inner) > 0",
+             "message":"Found {{ count(@current.inner) }} rows"},
+            {"id":"child","target":"outer[*].inner[*].child","constraint":"@current.child > 0",
+             "message":"Child must be positive"},
+            {"id":"row","target":"outer[*].inner[*]","constraint":"@current.child > 0",
+             "message":"Child must be positive"},
+            {"id":"invalid","target":"outer[*].inner[*].child","constraint":"@current.sibling > 0",
+             "message":"Sibling must be positive"}
+        ]
+    });
+    let findings: Vec<_> = lint(&document)
+        .diagnostics
+        .into_iter()
+        .filter(|d| d.code == "E402")
+        .collect();
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(findings[0].path, "$.shapes[3].constraint");
+    assert!(findings[0].message.contains("@current.sibling"));
+}

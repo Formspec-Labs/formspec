@@ -134,7 +134,16 @@ impl<'a> ExpressionSemantics<'a> {
                 }
             }
         }
-        if let Some(row) = self.repeat_scope(scope) {
+        // Shapes run at their expanded target path. The editor also accepts
+        // indexed targets explicitly, alongside unindexed Item scopes.
+        let row = if path.starts_with("$.shapes[")
+            || (path == "expression" && target.is_some_and(|target| target.contains('[')))
+        {
+            self.indexed_repeat_scope(target)
+        } else {
+            self.repeat_scope(scope)
+        };
+        if let Some(row) = row {
             for read in &dependencies.current_reads {
                 if read.is_empty() {
                     continue;
@@ -260,7 +269,17 @@ impl<'a> ExpressionSemantics<'a> {
             .is_some_and(|item| item.is_group || item.data_type.is_some())
     }
 
-    /// The innermost repeating Group supplies `@current`.
+    /// Find the last repeat row explicitly selected by a target.
+    fn indexed_repeat_scope(&self, target: Option<&str>) -> Option<&'a str> {
+        let (group, _) = target?.rsplit_once('[')?;
+        let scope = self.scope(Some(group));
+        self.items
+            .repeatable_groups
+            .contains(scope)
+            .then_some(scope)
+    }
+
+    /// Find the innermost repeating Group for an Item-scoped expression.
     fn repeat_scope(&self, mut scope: &'a str) -> Option<&'a str> {
         while let Some(item) = self.items.by_full_path.get(scope) {
             if item.is_repeatable {
