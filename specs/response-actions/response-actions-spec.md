@@ -164,7 +164,7 @@ Action `id` values MUST be unique within the document. JSON Schema cannot enforc
     "blocking": "block-on-error",
     "persistence": "complete-response"
   },
-  "effects": [],
+  "effects": [{ "type": "hostEvent", "eventName": "formspec.response.submit" }],
   "onFailure": "stop",
   "onDeferred": "stop"
 }
