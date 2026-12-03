@@ -66,6 +66,7 @@ import {
   type LocaleDocument,
   type OntologyDocument,
   type ReferencesDocument,
+  type RegistryEntry,
   type ResponseActionsDocument as GeneratedResponseActionsDocument,
 } from '@formspec-org/types';
 import {
@@ -323,6 +324,7 @@ export function createSurfaceSemanticControlScopeResolver(
 export interface SurfaceSlotProps {
   formStatus?: FormStatusViewContext | undefined;
   formSession?: SurfaceFormSession | undefined;
+  registryEntries?: readonly RegistryEntry[] | undefined;
   activeSection?: string | undefined;
   focusField?: string | undefined;
   sectionNavigationActive?: boolean | undefined;
@@ -581,6 +583,7 @@ export function SurfaceSlot({
   localeDocuments,
   activeLocale,
   formSession,
+  registryEntries,
   activeSection,
   focusField,
   sectionNavigationActive,
@@ -810,6 +813,7 @@ export function SurfaceSlot({
           strings={strings}
           dataSourceLoader={dataSourceLoader}
           draftSession={plan.draftReview ? formSession?.drafts : undefined}
+          registryEntries={plan.draftReview ? registryEntries : undefined}
           formStatus={plan.draftReview ? formStatus : undefined}
           reportSave={plan.draftReview ? formSession?.reportSave : undefined}
           localeDocuments={plan.draftReview ? localeDocuments : undefined}
@@ -905,6 +909,7 @@ export function SurfaceSlot({
               localeDocuments={localeDocuments}
               activeLocale={activeLocale}
               formSession={formSession && { ...formSession, workspace: undefined }}
+              registryEntries={registryEntries}
               onAdvance={onAdvance}
             />
           ))}
@@ -1626,6 +1631,7 @@ function DefaultSurfaceDefinitionForm(
     if (draftEngine) return draftEngine;
     try {
       const created = createFormEngine(plan.definition, {
+        ...(plan.registryEntries.length > 0 && { registryEntries: [...plan.registryEntries] }),
         ...(responseSubject && { responseSubject }),
         ...(initialData?.data !== undefined && {
           responseData: initialData.data as Parameters<IFormEngine['loadResponseData']>[0],
@@ -1640,7 +1646,7 @@ function DefaultSurfaceDefinitionForm(
       console.warn('Formspec Surface could not create the form engine.', error);
       return undefined;
     }
-  }, [draftEngine, initialData?.data, plan.definition, subjectIdentity]);
+  }, [draftEngine, initialData?.data, plan.definition, plan.registryEntries, subjectIdentity]);
   useEffect(() => () => { if (!draftEngine) engine?.dispose(); }, [draftEngine, engine]);
   const formVisit = useRef<object | undefined>(undefined);
   const visit = useMemo(() => ({}), [engine]);
@@ -2067,6 +2073,7 @@ interface SurfaceWidgetSlotProps {
   strings: SurfaceStrings;
   dataSourceLoader?: DataSourceLoader | undefined;
   draftSession?: DraftSession | undefined;
+  registryEntries?: readonly RegistryEntry[] | undefined;
   formStatus?: FormStatusViewContext | undefined;
   reportSave?: ((notice: SurfaceSaveNotice) => void) | undefined;
   localeDocuments?: readonly LocaleDocument[] | undefined;
@@ -2107,6 +2114,7 @@ function SurfaceWidgetSlot({
   strings,
   dataSourceLoader,
   draftSession,
+  registryEntries,
   formStatus,
   reportSave,
   localeDocuments,
@@ -2127,7 +2135,7 @@ function SurfaceWidgetSlot({
   semanticOutputScope,
 }: SurfaceWidgetSlotProps): ReactNode {
   const draftVisit = useMemo(() => plan.draftReview ? {} : undefined,
-    [plan.draftReview, draftSession, runtimeGeneration, localeDocuments, activeLocale]);
+    [plan.draftReview, draftSession, registryEntries, runtimeGeneration, localeDocuments, activeLocale]);
   const [settled, setSettled] = useState<{ draftVisit: object | undefined; delivery: WidgetDataState }>({
     draftVisit, delivery: plan.dataInputs.length === 0 && !plan.draftReview ? READY_WITH_NO_DATA : { status: 'loading' },
   });
@@ -2163,8 +2171,10 @@ function SurfaceWidgetSlot({
     onRuntimeDiagnosticsChange?.(dataDiagnosticScope, []);
 
     const site = { surfaceId: route.surfaceId, routeId: route.routeId, slotId: plan.slotId };
+    const effectiveRegistryEntries = registryEntries ?? draftSession?.registryEntries;
     const load = plan.draftReview ? loadDraftReviewInputs(plan.draftReview, {
       session: draftSession, site, signal: controller.signal, localeDocuments, activeLocale,
+      ...(effectiveRegistryEntries !== undefined ? { registryEntries: effectiveRegistryEntries } : {}),
     }) : loadWidgetDataInputs({
       inputs: plan.dataInputs.map(input => input.status === 'ready'
         && sourceRevisions.failures.some(failure =>
@@ -2241,6 +2251,7 @@ function SurfaceWidgetSlot({
     dataSourceLoader,
     draftSession,
     draftVisit,
+    registryEntries,
     localeDocuments,
     activeLocale,
     sourceRevisions.key,

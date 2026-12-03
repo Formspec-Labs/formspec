@@ -2,7 +2,7 @@
 import { resolvePageSequence, type PageSequenceEntry } from '@formspec-org/layout';
 import {
   bundleIsRenderable, composeSurfaceApp, createBundleComponentResolver, createSurfacePreviewRuntime, createThemeAuthority, dereferenceBundleExport,
-  deriveSurfacePreviewScenario, filingAction, validateSurfacePreviewScenario, type BundleExport, type DataSourcePayloadValidator,
+  deriveSurfacePreviewScenario, filingAction, flattenRegistryEntries, validateSurfacePreviewScenario, type BundleExport, type DataSourcePayloadValidator,
   type ResolvedBundle, type SurfaceDefinitionComponentResolver, type SurfaceScenarioSchemaValidator,
 } from '@formspec-org/surface';
 import type { FormDefinition } from '@formspec-org/types';
@@ -87,9 +87,12 @@ export async function createSurfacePreviewEdition(input: {
       ...options,
       ...(input.databaseName ? { databaseName: input.databaseName } : {}),
     }));
+  const registryEntries = flattenRegistryEntries(bundle.registries).entries;
+  const registryOptions = registryEntries.length > 0 ? { registryEntries } : {};
   const store = createStore({
     scope: input.scope,
     definitions: bundle.definitions,
+    ...registryOptions,
     catalogs: bundle.dataSources,
     ...(preparedProfile ? { preparedFixtures: preparedProfile } : { fixtures }),
     sectionPlans: bundleSectionPlans(bundle, resolveDefinitionComponent),
@@ -113,7 +116,7 @@ export async function createSurfacePreviewEdition(input: {
   return {
     scope: input.scope, bundle, initialPath: scenario.initialPath,
     adapters: {
-      draftStorage: { scope: input.scope, port: store.drafts }, responses: store.responses,
+      draftStorage: { scope: input.scope, port: store.drafts, ...registryOptions }, responses: store.responses,
       ...(input.sessionGeneration !== undefined ? { sessionGeneration: input.sessionGeneration } : {}),
       withResponseLoader: runtime.withResponseLoader, authorizeDataSource: runtime.authorize,
       validateDataSourcePayload: input.validatePayload,

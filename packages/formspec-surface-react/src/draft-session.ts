@@ -13,7 +13,7 @@ import {
 } from '@formspec-org/surface';
 import { definitionResponseRequests, resolveDefinitionReads, responseDeliveries, type DraftDefinitionResponsePort } from './definition-response-reads.js';
 import { readSubmitEvaluation, summarizeDraftProgress } from './draft-progress.js';
-import type { FormDefinition, FormResponse, ResponseSelector } from '@formspec-org/types';
+import type { FormDefinition, FormResponse, RegistryEntry, ResponseSelector } from '@formspec-org/types';
 import {
   createDraftWriter, readCommittedExplanationsAtRevision,
   type CommittedExplanationsReadback, type DraftCheckpointPorts, type DraftNoticeReporter, type DraftWriter,
@@ -24,6 +24,7 @@ export interface SurfaceDraftStorage {
   port: DraftPort & Partial<DraftDefinitionResponsePort>;
   responses?: ResponseSelector | undefined;
   definitions?: ReadonlyMap<string, FormDefinition> | undefined;
+  registryEntries?: readonly RegistryEntry[] | undefined;
   scope: string;
   author?: { id: string; name?: string };
 }
@@ -152,6 +153,7 @@ export function createDraftSession(
     scope: storage.scope,
     port: storage.port,
     definitions: storage.definitions,
+    registryEntries: storage.registryEntries,
     restart: browserPort?.restart,
 
     acquire(
@@ -314,6 +316,7 @@ export function createDraftSession(
               : undefined;
             const savedExplanations = response?.explanations ?? (!draftSnapshot ? filedResponse?.explanations : undefined);
             const engine = createFormEngine(definition, {
+              ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
               responseInstanceResolutions: resolutions,
               ...(Object.keys(referencedRowKeys).length > 0 && { referencedRowKeys }),
               ...(key.subject && { responseSubject: key.subject }),
@@ -608,6 +611,7 @@ export function createDraftSession(
           // Save strictly from an isolated engine at expectedRevision so edits typed concurrently on a form consumer
           // are never flushed prematurely or discarded on storage conflict/failure.
           const engine = createFormEngine(definition, {
+            ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
             responseInstanceResolutions: resolutions,
             loadExternalSources: false,
             ...(key.subject && { responseSubject: key.subject }),

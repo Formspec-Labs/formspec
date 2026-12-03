@@ -24,7 +24,7 @@ import {
   type FilingLoadResult, type FormStatusObservation, type MatchedFormStatusDraftObservation, type MatchedFilingObservation, type PreparedDraftFixture, type PreparedResponseFixtures,
   type ResponseFiling, type ResponseFilingSummary, type ResponseFixtures, type ResponseRecordTools,
 } from '@formspec-org/surface';
-import type { DispositionAuthority, Explanation, FormDefinition, FormResponse, NewerSelectedResponse, ResponseSelection, ResponseSelectionContext, ResponseSelectionDelivery, ResponseSelectionOutcome, ResponseSelectionRecord, ResponseSelectionRequest, ResponseSelector } from '@formspec-org/types';
+import type { DispositionAuthority, Explanation, FormDefinition, FormResponse, NewerSelectedResponse, RegistryEntry, ResponseSelection, ResponseSelectionContext, ResponseSelectionDelivery, ResponseSelectionOutcome, ResponseSelectionRecord, ResponseSelectionRequest, ResponseSelector } from '@formspec-org/types';
 import { definitionResponseRequests, type DraftDefinitionResponsePort, type DraftDefinitionResponseRead,
   type DraftDefinitionResponseResult } from './definition-response-reads.js';
 import { readSubmitEvaluation, summarizeDraftProgress, type SubmitEvaluation } from './draft-progress.js';
@@ -83,6 +83,7 @@ export interface OpeningResponseDependency {
 export interface PreviewFilingStoreOptions {
   scope: string;
   definitions: ReadonlyMap<string, FormDefinition>;
+  registryEntries?: readonly RegistryEntry[] | undefined;
   fixtures?: ResponseFixtures;
   /** Pre-validated fixture metadata from scenario admission; avoids re-reading raw fixture payloads. */
   preparedFixtures?: PreparedResponseFixtures;
@@ -390,7 +391,8 @@ function createFilingStore(
   subscribe: BrowserDraftPort['subscribe'], committed: () => void,
   storageAvailable: () => boolean = () => true,
 ): PreviewFilingStore {
-  const { scope, definitions, catalogs = [], openingResponseDependencies } = options;
+  const { scope, definitions, registryEntries, catalogs = [], openingResponseDependencies } = options;
+  const registryOptions = () => registryEntries?.length ? { registryEntries: [...registryEntries] } : {};
   const openingRules = (definitionUrl: string) => openingResponseDependencies?.get(definitionUrl);
   const hasOpeningRules = (definitionUrl: string) => Boolean(openingRules(definitionUrl)?.size);
   let preparedFromInput: PreparedResponseFixtures | undefined = options.preparedFixtures;
@@ -616,6 +618,7 @@ function createFilingStore(
         }
       }
       const engine = createFormEngine(definition, {
+        ...registryOptions(),
         responseInstanceResolutions: resolutions,
         ...(fixture.key.subject && { responseSubject: fixture.key.subject }),
         draftSnapshot: {
@@ -899,6 +902,7 @@ function createFilingStore(
           }
         }
         const engine = createFormEngine(definition, {
+          ...registryOptions(),
           responseInstanceResolutions: resolutions,
           ...(filing.key.subject && { responseSubject: filing.key.subject }),
           ...(parsed.explanations && { savedExplanations: parsed.explanations }),
@@ -1807,6 +1811,7 @@ function createFilingStore(
           let createdData: Record<string, unknown> | undefined;
           if (needsEngineCreation) {
             const freshEngine = createFormEngine(definition, {
+              ...registryOptions(),
               responseInstanceResolutions: nextResolutions,
               ...(key.subject && { responseSubject: key.subject }),
             });
@@ -1825,6 +1830,7 @@ function createFilingStore(
         }
 
         const evaluationEngine = createFormEngine(definition, {
+          ...registryOptions(),
           responseInstanceResolutions: nextResolutions,
           ...(key.subject && { responseSubject: key.subject }),
           draftSnapshot: {

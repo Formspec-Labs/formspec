@@ -1,9 +1,11 @@
 /** @filedesc Explicit revision-checked DraftPort.repinDraft tests (Core §4260). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as engineModule from '@formspec-org/engine';
 import { createFormEngine, initFormspecEngine } from '@formspec-org/engine';
+import { resolvePageSequence } from '@formspec-org/layout';
 import type { DraftKey } from '@formspec-org/surface';
 import { draftPortConformance } from '@formspec-org/surface/draft-port-conformance';
-import type { FormDefinition, FormResponse, ResponseSelection, ResponseSelectionDelivery } from '@formspec-org/types';
+import type { FormDefinition, FormResponse, RegistryEntry, ResponseSelection, ResponseSelectionDelivery } from '@formspec-org/types';
 import { createMemoryFilingStore, previewResponseRecordTools } from '../src/browser-draft-port.js';
 
 const scope = 'repin-scope';
@@ -210,9 +212,21 @@ describe('DraftPort explicit revision-checked repinDraft (Core §4260)', () => {
   it('derives refillFields from Definition prePopulate, rechecks explanation basis, refuses signed/completed drafts, and keeps prior filings byte-identical', async () => {
     await initFormspecEngine();
     const tools = await previewResponseRecordTools();
+    const registryEntries: RegistryEntry[] = [{
+      name: 'x-example-score', category: 'dataType', baseType: 'integer',
+      version: '1.0.0', status: 'stable', description: 'Bounded score',
+      compatibility: { formspecVersion: '>=1.0.0 <2.0.0' }, constraints: { maximum: 140 },
+    }];
+    const registeredConsumer: FormDefinition = {
+      ...consumerDef,
+      items: consumerDef.items.map(item => item.key === 'carried' || item.key === 'amount'
+        ? { ...item, extensions: { 'x-example-score': true } }
+        : item),
+    };
     const store = createMemoryFilingStore({
       scope,
-      definitions: new Map([[upstreamUrl, upstreamDef], [consumerUrl, consumerDef]]),
+      definitions: new Map([[upstreamUrl, upstreamDef], [consumerUrl, registeredConsumer]]),
+      registryEntries,
     });
 
     const firstFiling = await fileUpstream(store, 'u-1', 'urn:up:1', '2026-01-01T00:00:00Z', { baseline: 100, summary: 'v1' });
@@ -227,7 +241,8 @@ describe('DraftPort explicit revision-checked repinDraft (Core §4260)', () => {
     const { status: _s, newer: _n, ...initialPin } = initialSelection;
 
     // Create consumer draft using FormEngine with an explained warning (amount 150 > baseline 100).
-    const engine = createFormEngine(consumerDef, {
+    const engine = createFormEngine(registeredConsumer, {
+      registryEntries,
       responseSubject: subject,
       responseInstanceResolutions: { prior: initialPin },
     });
@@ -254,13 +269,17 @@ describe('DraftPort explicit revision-checked repinDraft (Core §4260)', () => {
 
     // Re-pin without explicit refillValues: carried must derive from prePopulate (120),
     // note must stay intact, and explanation basis against old baseline 100 must be rechecked (now stale)!
+    const create = vi.spyOn(engineModule, 'createFormEngine');
     const repinned = await store.drafts.repinDraft!({
       key: consumerKey,
       definitionVersion: version,
       expectedRevision: draftSave.revision,
       instances: [{ instance: 'prior', priorValueDigest: initialPin.valueDigest, priorRecords: initialPin.records }],
       refillFields: ['carried'],
-    });
+    }).then(result => {
+      expect(create.mock.calls.map(([, options]) => options?.registryEntries)).toEqual([registryEntries, registryEntries]);
+      return result;
+    }).finally(() => create.mockRestore());
     expect(repinned.status).toBe('repinned');
     if (repinned.status !== 'repinned') throw new Error('repin failed');
 
@@ -273,8 +292,18 @@ describe('DraftPort explicit revision-checked repinDraft (Core §4260)', () => {
     expect(resp.data.carried).toBe(120);
     expect(resp.data.note).toBe('Keep my unrelated narrative');
 
+    const sections = resolvePageSequence(registeredConsumer)
+      .map(({ id, fields }) => ({ ...(id === undefined ? {} : { id }), fields }));
+    const summaries = await store.drafts.readSummaries([
+      { key: 'consumer', definitionUrl: consumerUrl, definitionVersion: version, subject, sections },
+    ], { previewScope: scope, signal: new AbortController().signal });
+    expect(summaries.get('consumer')?.draft).toMatchObject({
+      status: 'current', form: { toFix: 1, ready: false },
+    });
+
     // Reopen FormEngine with repinned draft: warning explanation basis must no longer be accepted!
-    const reopened = createFormEngine(consumerDef, {
+    const reopened = createFormEngine(registeredConsumer, {
+      registryEntries,
       responseSubject: subject,
       responseInstanceResolutions: repinned.draft.pins,
       draftSnapshot: JSON.parse(repinned.draft.snapshotJson),
@@ -282,6 +311,8 @@ describe('DraftPort explicit revision-checked repinDraft (Core §4260)', () => {
     });
     const submitEval = reopened.getSubmitEvaluation!();
     expect(submitEval.evaluated.report.valid).toBe(false);
+    expect(submitEval.evaluated.report.results.filter(result => result.source === 'external'))
+      .toMatchObject([{ path: 'amount', code: 'RANGE_OVERFLOW' }]);
     expect(submitEval.evaluated.report.results.some(r => r.code === 'EXPLANATION_REQUIRED' || r.code === 'EXPLANATION_STALE')).toBe(true);
     reopened.dispose();
 

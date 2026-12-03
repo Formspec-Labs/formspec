@@ -53,6 +53,7 @@ import type {
   OntologyDocument,
   LocaleDocument,
   ReferencesDocument,
+  RegistryEntry,
   ResponseActionsDocument,
 } from '@formspec-org/types';
 import { Heading } from './heading.js';
@@ -96,6 +97,7 @@ export interface SurfaceRouteViewProps {
   onScreenerTarget?: NativeScreenerSlotProps['navigate'];
   /** Everything the core decided for this route. Nothing here re-decides it. */
   plan: SurfaceRoutePlan<SurfaceWidget>;
+  registryEntries?: readonly RegistryEntry[] | undefined;
   resolveRouteTitle?: SurfaceRouteTitleResolver | undefined;
   /** The shell's own person-facing strings. Defaults to the shipped English. */
   strings?: SurfaceStrings | undefined;
@@ -154,6 +156,7 @@ export interface SurfaceRouteViewProps {
 
 export function SurfaceRouteView({
   plan,
+  registryEntries,
   formStatus,
   bandPreferenceScope,
   resolveRouteTitle,
@@ -387,6 +390,7 @@ export function SurfaceRouteView({
           <SurfaceSlotFrame
             key={slotPlan.slotId}
             plan={slotPlan}
+            registryEntries={registryEntries}
             formStatus={formStatusContext}
             screenerCompletion={screenerCompletion}
               checkScreenerTarget={checkScreenerTarget}

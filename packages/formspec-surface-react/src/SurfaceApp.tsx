@@ -245,8 +245,17 @@ export interface SurfaceAppModel {
   diagnostics: readonly SurfaceDiagnostic[];
 }
 
+export const EMPTY_REGISTRY_ENTRIES: readonly RegistryEntry[] = [];
+
+export const normalizeRegistryEntries = (
+  entries: readonly RegistryEntry[] | undefined,
+): readonly RegistryEntry[] | undefined =>
+  entries === undefined ? undefined : entries.length > 0 ? entries : EMPTY_REGISTRY_ENTRIES;
+
 export function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel {
   const { bundle, surfaceLabel, tokenAliases, platformTheme, widgetModules } = input;
+  const registries = bundle.registries;
+  const registry = useMemo(() => flattenRegistryEntries(registries), [registries]);
 
   return useMemo(() => {
     const compositionOptions: SurfaceCompositionOptions = {
@@ -254,7 +263,6 @@ export function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel {
       entrySurface: bundle.entrySurface,
     };
     const app = composeSurfaceApp(bundle.surfaces, compositionOptions);
-    const registry = flattenRegistryEntries(bundle.registries);
     const themeAuthority = createThemeAuthority({
       tenantTheme: bundle.tenantTheme,
       platformTheme,
@@ -268,7 +276,7 @@ export function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel {
       app,
       themeAuthority,
       widgets,
-      registryEntries: registry.entries,
+      registryEntries: registry.entries.length > 0 ? registry.entries : EMPTY_REGISTRY_ENTRIES,
       diagnostics: [
         ...bundle.diagnostics,
         ...app.diagnostics,
@@ -276,7 +284,7 @@ export function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel {
         ...themeAuthority.diagnostics,
       ],
     };
-  }, [bundle, surfaceLabel, tokenAliases, platformTheme, widgetModules]);
+  }, [bundle, registry, surfaceLabel, tokenAliases, platformTheme, widgetModules]);
 }
 
 export interface SurfaceAppProps extends UseSurfaceAppInput {
@@ -986,6 +994,7 @@ export function SurfaceAppView(props: SurfaceAppProps & {
             <SurfaceRouteView
               key={browser ? runtimeGeneration : `${routePlan.handle.surfaceId}/${routePlan.handle.routeId}`}
               plan={routePlan}
+              registryEntries={browser?.drafts?.registryEntries ?? model.registryEntries}
               formSession={formSession}
               overviewDestination={overviewDestination}
               bandPreferenceScope={JSON.stringify([bundle.manifest.id, props.viewerPreferenceKey, browser?.previewScope])}

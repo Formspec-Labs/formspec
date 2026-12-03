@@ -9,7 +9,7 @@ import {
   canonicalFiniteJson, captureResponseFieldMetadata, snapshotFiniteJson, surfaceDiagnostic,
   type DraftReviewPlan, type SurfaceDiagnosticSite, type WidgetDataDelivery,
 } from '@formspec-org/surface';
-import { targetDefinitionMatches, type LocaleDocument } from '@formspec-org/types';
+import { targetDefinitionMatches, type LocaleDocument, type RegistryEntry } from '@formspec-org/types';
 import type { DraftSession, FiledObservation } from './draft-session.js';
 import { readSubmitEvaluation, summarizeDraftProgress } from './draft-progress.js';
 import { withSurfaceQuery } from './browser-location.js';
@@ -37,12 +37,13 @@ export type DraftReviewDelivery = DraftReviewReadyDelivery |
   (Extract<WidgetDataDelivery, { status: 'unavailable' }> & { draftReviewReason: DraftReviewFailure });
 
 export async function loadDraftReviewInputs(
-  plan: DraftReviewPlan, { session, site, signal, localeDocuments, activeLocale }: {
+  plan: DraftReviewPlan, { session, site, signal, localeDocuments, activeLocale, registryEntries }: {
     session: DraftSession | undefined;
     site: SurfaceDiagnosticSite;
     signal: AbortSignal;
     localeDocuments: readonly LocaleDocument[] | undefined;
     activeLocale: string | undefined;
+    registryEntries?: readonly RegistryEntry[] | undefined;
   },
 ): Promise<DraftReviewDelivery> {
   function unavailable(reason: DraftReviewFailure, inputName = 'response'): DraftReviewDelivery {
@@ -57,6 +58,7 @@ export async function loadDraftReviewInputs(
   if (plan.status === 'unresolved') return unavailable(plan.reason,
     plan.reason === 'form-unresolved' ? 'definition' : plan.reason === 'invalid-binding' ? 'draftReview' : 'response');
   if (!session) return unavailable('unavailable');
+  const effectiveRegistryEntries = registryEntries ?? session.registryEntries;
   const { definition, subject } = plan;
   const draft = await session.readCommitted(definition, subject, { afterPendingSaves: true, signal });
   let response: import('@formspec-org/types').FormResponse;
@@ -112,6 +114,7 @@ export async function loadDraftReviewInputs(
       : undefined;
     signal.throwIfAborted();
     const engine = createFormEngine(definition, {
+      ...(effectiveRegistryEntries?.length ? { registryEntries: [...effectiveRegistryEntries] } : {}),
       ...(!isFiledRecord && draftSnapshot
         ? { draftSnapshot }
         : { savedResponseData: response.data as FormDraftSnapshot['data'] }),
