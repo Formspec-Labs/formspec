@@ -196,8 +196,13 @@ const observationLabel = {
 
 type Row = Extract<FormStatusPlan, { status: 'ready' }>['groups'][number]['rows'][number];
 const filingLabel = {
-  filed: 'formStatusFiled', returned: 'formStatusReturned', accepted: 'formStatusAccepted',
-  'closed-without-acceptance': 'formStatusClosedWithoutAcceptance', reopened: 'formStatusReopened',
+  filed: 'formStatusFiled',
+  returned: 'formStatusReturned',
+  accepted: 'formStatusAccepted',
+  'accepted-with-comments': 'formStatusAcceptedWithComments',
+  'best-and-final': 'formStatusBestAndFinal',
+  'closed-without-acceptance': 'formStatusClosedWithoutAcceptance',
+  reopened: 'formStatusReopened',
 } as const;
 
 const refusalLabel = {
@@ -247,7 +252,12 @@ function FormStatusRow({ row, observation, largest, context, text }: {
     : draft.status === 'absent' && filing.status !== 'none' ? text('formStatusUnavailable')
     : text(observationLabel[draft.status]);
   const completedReceipt =
-    receipt && (receipt.status === 'filed' || receipt.status === 'accepted') && draft.status !== 'current'
+    receipt
+      && (receipt.status === 'filed'
+        || receipt.status === 'accepted'
+        || receipt.status === 'accepted-with-comments'
+        || receipt.status === 'best-and-final')
+      && draft.status !== 'current'
       ? receipt
       : undefined;
   const sections = row.status === 'ready' ? row.sections.map(section => {
@@ -567,7 +577,12 @@ export function FormStatus({ plan: originalPlan, context, level, text }: {
     const filedWithoutDraft = entries.some(({ observation: { draft, filing } }) =>
       draft.status === 'absent' && 'receiptRef' in filing);
     const isCompletedUnit = entries.some(({ observation: { draft, filing } }) =>
-      draft.status !== 'current' && 'receiptRef' in filing && (filing.status === 'filed' || filing.status === 'accepted'));
+      draft.status !== 'current'
+      && 'receiptRef' in filing
+      && (filing.status === 'filed'
+        || filing.status === 'accepted'
+        || filing.status === 'accepted-with-comments'
+        || filing.status === 'best-and-final'));
     if (isCompletedUnit) completedUnits++;
     if (!filedWithoutDraft && (!counts || counts.toFix === null || counts.toCheck === null)) partial = true;
   }

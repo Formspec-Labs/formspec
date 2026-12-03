@@ -611,6 +611,7 @@ exactly:
 `formStatusSummaryAnswered`, `formStatusSummaryToFix`, `formStatusSummaryToCheck`,
 `formStatusLegendCaption`, `formStatusMap`, `formStatusSections`,
 `formStatusFiled`, `formStatusReturned`, `formStatusAccepted`,
+`formStatusAcceptedWithComments`, `formStatusBestAndFinal`,
 `formStatusClosedWithoutAcceptance`, `formStatusReopened`, `formStatusReceiptReference`,
 `formStatusFixture`, `formStatusPreviewSubmit`, and `formStatusReviewUnavailable`.
 The preview edition, appearance, draft, and form-status keys require Locale 2.1.
@@ -1106,7 +1107,8 @@ inventory §3.0) on both screens, distinguishing warnings from hard errors under
 The host's authorized form status read selects the latest qualifying
 completed Response for the row's subject. A completed Response establishes
 Filed (`filed`). A review decision for the exact Response ID and hash
-can establish Returned (`returned`), Accepted (`accepted`), Closed without
+can establish Returned (`returned`), Accepted (`accepted`), Accepted with
+comments (`accepted-with-comments`), Best and final (`best-and-final`), Closed without
 acceptance (`closed-without-acceptance`), or Reopened (`reopened`). Show
 the verified filing and label review status unavailable when the review
 service is unavailable. Show a correction draft's progress alongside the

@@ -258,7 +258,12 @@ export function createDraftSession(
                 const terminalStatus =
                   filingObservation.status === 'filed'
                   || filingObservation.status === 'accepted'
+                  || filingObservation.status === 'accepted-with-comments'
+                  || filingObservation.status === 'best-and-final'
                   || filingObservation.status === 'closed-without-acceptance';
+                const lockedForRevision =
+                  filingObservation.status === 'closed-without-acceptance'
+                  || filingObservation.status === 'best-and-final';
                 const canInitializeRevision = isMinted && !!browserPort?.initializeRevision
                   && loadedFiling?.definitionVersion === definition.version
                   && (filingObservation.status === 'returned' || filingObservation.status === 'reopened');
@@ -275,7 +280,7 @@ export function createDraftSession(
                     status: 'filed',
                     filing: filingObservation,
                     response: filedResponse,
-                    canRevise: canInitializeRevision || (!isMinted && filingObservation.status !== 'closed-without-acceptance'),
+                    canRevise: canInitializeRevision || (!isMinted && !lockedForRevision),
                   });
                 }
               } else if (isMinted) {
