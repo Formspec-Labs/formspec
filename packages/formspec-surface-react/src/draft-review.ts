@@ -1,5 +1,5 @@
 /** @filedesc Supply all ResponseReview inputs from one authorized committed draft. */
-import { createFormEngine, initFormspecEngine, type FormDraftSnapshot } from '@formspec-org/engine';
+import { createFormEngine, initFormspecEngine, type FormDraftSnapshot, type FormEngineOptions } from '@formspec-org/engine';
 import {
   placementCovers,
   readWarningAcknowledgementGroups,
@@ -37,13 +37,15 @@ export type DraftReviewDelivery = DraftReviewReadyDelivery |
   (Extract<WidgetDataDelivery, { status: 'unavailable' }> & { draftReviewReason: DraftReviewFailure });
 
 export async function loadDraftReviewInputs(
-  plan: DraftReviewPlan, { session, site, signal, localeDocuments, activeLocale, registryEntries }: {
+  plan: DraftReviewPlan, { session, site, signal, localeDocuments, activeLocale, registryEntries, extensionFunctions, extensionConstraints }: {
     session: DraftSession | undefined;
     site: SurfaceDiagnosticSite;
     signal: AbortSignal;
     localeDocuments: readonly LocaleDocument[] | undefined;
     activeLocale: string | undefined;
     registryEntries?: readonly RegistryEntry[] | undefined;
+    extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+    extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
   },
 ): Promise<DraftReviewDelivery> {
   function unavailable(reason: DraftReviewFailure, inputName = 'response'): DraftReviewDelivery {
@@ -59,6 +61,8 @@ export async function loadDraftReviewInputs(
     plan.reason === 'form-unresolved' ? 'definition' : plan.reason === 'invalid-binding' ? 'draftReview' : 'response');
   if (!session) return unavailable('unavailable');
   const effectiveRegistryEntries = registryEntries ?? session.registryEntries;
+  const effectiveExtensionFunctions = extensionFunctions ?? session.extensionFunctions;
+  const effectiveExtensionConstraints = extensionConstraints ?? session.extensionConstraints;
   const { definition, subject } = plan;
   const draft = await session.readCommitted(definition, subject, { afterPendingSaves: true, signal });
   let response: import('@formspec-org/types').FormResponse;
@@ -115,6 +119,8 @@ export async function loadDraftReviewInputs(
     signal.throwIfAborted();
     const engine = createFormEngine(definition, {
       ...(effectiveRegistryEntries?.length ? { registryEntries: [...effectiveRegistryEntries] } : {}),
+      ...(effectiveExtensionFunctions ? { extensionFunctions: effectiveExtensionFunctions } : {}),
+      ...(effectiveExtensionConstraints ? { extensionConstraints: effectiveExtensionConstraints } : {}),
       ...(!isFiledRecord && draftSnapshot
         ? { draftSnapshot }
         : { savedResponseData: response.data as FormDraftSnapshot['data'] }),

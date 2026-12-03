@@ -8,6 +8,7 @@ import { generationNeedAnchors } from './projection-metadata.js';
 import type {
     ActionRefFinding,
     ActionResolution,
+    FormEngineOptions,
     IFormEngine,
     IssuerFetcher,
     IssuerSource,
@@ -290,6 +291,10 @@ export interface FormspecProviderProps extends WorkspaceNavigationProps {
     initialData?: Record<string, any>;
     /** Registry entries for extension field validation. */
     registryEntries?: any[];
+    /** Custom FEL extension functions keyed by function name (Core §3.12). */
+    extensionFunctions?: FormEngineOptions['extensionFunctions'];
+    /** Custom host extension constraint evaluators keyed by extension name (Core §8.1). */
+    extensionConstraints?: FormEngineOptions['extensionConstraints'];
     /** Human References resolver for the active Definition. */
     resolveFieldHelp?: FormspecFieldHelpResolver;
     /** Host URI policy. Defaults to HTTPS and same-app relative destinations. */
@@ -368,6 +373,8 @@ export function FormspecProvider(props: FormspecProviderProps) {
         semanticControlScope,
         initialData,
         registryEntries,
+        extensionFunctions,
+        extensionConstraints,
         resolveFieldHelp,
         admitFieldHelpUri = admitDefaultFieldHelpUri,
         runtimeContext,
@@ -452,12 +459,14 @@ export function FormspecProvider(props: FormspecProviderProps) {
         const eng = createFormEngine(definition, {
             runtimeContext,
             registryEntries,
+            extensionFunctions,
+            extensionConstraints,
             issuerFetcher,
             issuerOverride,
             responseData: initialData,
         });
         return eng;
-    }, [externalEngine, definition, registryEntries, runtimeContext, initialData, issuerFetcher]);
+    }, [externalEngine, definition, registryEntries, extensionFunctions, extensionConstraints, runtimeContext, initialData, issuerFetcher]);
 
     useEffect(() => {
         if (hasIssuerOverrideProp) {

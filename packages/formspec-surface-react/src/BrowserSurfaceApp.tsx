@@ -9,6 +9,7 @@ import {
 import { useBrowserAppearance } from './browser-appearance.js';
 import { resolveBrowserLocale } from './browser-locale.js';
 import type { BrowserDraftPort } from '@formspec-org/surface';
+import type { FormEngineOptions } from '@formspec-org/engine';
 import type { ResponseSelector } from '@formspec-org/types';
 import { createDraftSession, type DraftSession, type SurfaceDraftStorage } from './draft-session.js';
 import { fenceDraftWidgetActions } from './draft-widget-action.js';
@@ -64,6 +65,10 @@ function samePreviewSession(previous: SurfacePreviewEdition, current: SurfacePre
   return previous.scope === current.scope && previous.bundle === current.bundle &&
     before.draftStorage?.port === after.draftStorage?.port && before.responses === after.responses &&
     normalizeRegistryEntries(before.draftStorage?.registryEntries) === normalizeRegistryEntries(after.draftStorage?.registryEntries) &&
+    before.draftStorage?.extensionFunctions === after.draftStorage?.extensionFunctions &&
+    before.draftStorage?.extensionConstraints === after.draftStorage?.extensionConstraints &&
+    before.extensionFunctions === after.extensionFunctions &&
+    before.extensionConstraints === after.extensionConstraints &&
     before.draftStorage?.author?.id === after.draftStorage?.author?.id &&
     before.draftStorage?.author?.name === after.draftStorage?.author?.name &&
     before.sessionGeneration === after.sessionGeneration;
@@ -98,6 +103,8 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
   const model = useSurfaceApp({ ...props, bundle });
   const overrideRegistryEntries = normalizeRegistryEntries(draftStorage?.registryEntries);
   const sessionRegistryEntries = overrideRegistryEntries ?? model.registryEntries;
+  const effectiveExtensionFunctions = draftStorage?.extensionFunctions ?? props.extensionFunctions;
+  const effectiveExtensionConstraints = draftStorage?.extensionConstraints ?? props.extensionConstraints;
   // Native history can leave a dirty editor without running controlled navigation.
   // Keep its writer until the host replaces the edition's storage or identity.
   const [retained, retain] = useState(() => ({ editions: previewEditions, sessions: new Map<string, DraftSession>() }));
@@ -117,7 +124,7 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
   const checkpoint = useRef({ checkpointPorts, previewEditions });
   useLayoutEffect(() => { checkpoint.current = { checkpointPorts, previewEditions }; }, [checkpointPorts, previewEditions]);
   const liveSessions = useMemo(() => new Map<string, DraftSession>(),
-    [port, responses, props.sessionGeneration, author?.id, author?.name, sessionRegistryEntries]);
+    [port, responses, props.sessionGeneration, author?.id, author?.name, sessionRegistryEntries, effectiveExtensionFunctions, effectiveExtensionConstraints]);
   const sessions = previewEditions ? retained.sessions : liveSessions;
   const scope = draftStorage?.scope ?? previewScope;
   const drafts = useMemo(() => {
@@ -127,6 +134,8 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
     const session = createDraftSession({
       scope, port, responses, definitions: bundle.definitions, ...(author && { author }),
       registryEntries: sessionRegistryEntries,
+      ...(effectiveExtensionFunctions !== undefined && { extensionFunctions: effectiveExtensionFunctions }),
+      ...(effectiveExtensionConstraints !== undefined && { extensionConstraints: effectiveExtensionConstraints }),
     }, localPort, input => {
       const current = checkpoint.current;
       const ports = current.previewEditions ? current.previewEditions.find(entry => entry.scope === scope)?.adapters.checkpointPorts : current.checkpointPorts;
@@ -134,7 +143,7 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
     });
     sessions.set(scope, session);
     return session;
-  }, [scope, port, responses, bundle.definitions, sessions, localPort, author?.id, author?.name, sessionRegistryEntries]);
+  }, [scope, port, responses, bundle.definitions, sessions, localPort, author?.id, author?.name, sessionRegistryEntries, effectiveExtensionFunctions, effectiveExtensionConstraints]);
   const attachedSessions = useRef<Map<string, DraftSession> | undefined>(undefined);
   useEffect(() => {
     attachedSessions.current = sessions;
@@ -273,6 +282,8 @@ export function BrowserSurfaceApp(input: BrowserSurfaceAppProps) {
 
   return <SurfaceAppView
     {...props}
+    extensionFunctions={effectiveExtensionFunctions}
+    extensionConstraints={effectiveExtensionConstraints}
     mastheadControls={input.adapters?.mastheadControls ?? props.mastheadControls}
     mastheadPanel={input.adapters?.mastheadPanel ?? props.mastheadPanel}
     bundle={bundle} model={model} location={path ?? ''}

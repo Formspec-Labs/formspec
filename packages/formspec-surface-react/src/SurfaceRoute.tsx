@@ -50,6 +50,9 @@ import {
   type SurfaceStrings,
 } from '@formspec-org/surface';
 import type {
+  FormEngineOptions,
+} from '@formspec-org/engine';
+import type {
   OntologyDocument,
   LocaleDocument,
   ReferencesDocument,
@@ -98,6 +101,8 @@ export interface SurfaceRouteViewProps {
   /** Everything the core decided for this route. Nothing here re-decides it. */
   plan: SurfaceRoutePlan<SurfaceWidget>;
   registryEntries?: readonly RegistryEntry[] | undefined;
+  extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+  extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
   resolveRouteTitle?: SurfaceRouteTitleResolver | undefined;
   /** The shell's own person-facing strings. Defaults to the shipped English. */
   strings?: SurfaceStrings | undefined;
@@ -157,6 +162,8 @@ export interface SurfaceRouteViewProps {
 export function SurfaceRouteView({
   plan,
   registryEntries,
+  extensionFunctions,
+  extensionConstraints,
   formStatus,
   bandPreferenceScope,
   resolveRouteTitle,
@@ -391,6 +398,8 @@ export function SurfaceRouteView({
             key={slotPlan.slotId}
             plan={slotPlan}
             registryEntries={registryEntries}
+            extensionFunctions={extensionFunctions}
+            extensionConstraints={extensionConstraints}
             formStatus={formStatusContext}
             screenerCompletion={screenerCompletion}
               checkScreenerTarget={checkScreenerTarget}

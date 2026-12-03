@@ -1,7 +1,7 @@
 /** @filedesc Retain editable draft sessions across browser history and qualify all access by key. */
 import {
   createFormEngine, initFormspecEngine, responseSubjectId,
-  type ActionRefFinding, type FormDraftSnapshot, type IFormEngine,
+  type ActionRefFinding, type FormDraftSnapshot, type FormEngineOptions, type IFormEngine,
 } from '@formspec-org/engine';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence, type PageSequenceEntry, type ProgressCounts } from '@formspec-org/layout';
@@ -25,6 +25,8 @@ export interface SurfaceDraftStorage {
   responses?: ResponseSelector | undefined;
   definitions?: ReadonlyMap<string, FormDefinition> | undefined;
   registryEntries?: readonly RegistryEntry[] | undefined;
+  extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+  extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
   scope: string;
   author?: { id: string; name?: string };
 }
@@ -154,6 +156,8 @@ export function createDraftSession(
     port: storage.port,
     definitions: storage.definitions,
     registryEntries: storage.registryEntries,
+    extensionFunctions: storage.extensionFunctions,
+    extensionConstraints: storage.extensionConstraints,
     restart: browserPort?.restart,
 
     acquire(
@@ -317,6 +321,8 @@ export function createDraftSession(
             const savedExplanations = response?.explanations ?? (!draftSnapshot ? filedResponse?.explanations : undefined);
             const engine = createFormEngine(definition, {
               ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
+              ...(storage.extensionFunctions ? { extensionFunctions: storage.extensionFunctions } : {}),
+              ...(storage.extensionConstraints ? { extensionConstraints: storage.extensionConstraints } : {}),
               responseInstanceResolutions: resolutions,
               ...(Object.keys(referencedRowKeys).length > 0 && { referencedRowKeys }),
               ...(key.subject && { responseSubject: key.subject }),
@@ -612,6 +618,8 @@ export function createDraftSession(
           // are never flushed prematurely or discarded on storage conflict/failure.
           const engine = createFormEngine(definition, {
             ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
+            ...(storage.extensionFunctions ? { extensionFunctions: storage.extensionFunctions } : {}),
+            ...(storage.extensionConstraints ? { extensionConstraints: storage.extensionConstraints } : {}),
             responseInstanceResolutions: resolutions,
             loadExternalSources: false,
             ...(key.subject && { responseSubject: key.subject }),

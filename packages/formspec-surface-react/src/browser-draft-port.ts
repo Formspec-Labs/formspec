@@ -14,6 +14,7 @@ import {
   selectResponses,
   type DraftExplanation,
   type FormDraftSnapshot,
+  type FormEngineOptions,
 } from '@formspec-org/engine';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence, type PageSequenceEntry } from '@formspec-org/layout';
@@ -84,6 +85,8 @@ export interface PreviewFilingStoreOptions {
   scope: string;
   definitions: ReadonlyMap<string, FormDefinition>;
   registryEntries?: readonly RegistryEntry[] | undefined;
+  extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+  extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
   fixtures?: ResponseFixtures;
   /** Pre-validated fixture metadata from scenario admission; avoids re-reading raw fixture payloads. */
   preparedFixtures?: PreparedResponseFixtures;
@@ -391,8 +394,12 @@ function createFilingStore(
   subscribe: BrowserDraftPort['subscribe'], committed: () => void,
   storageAvailable: () => boolean = () => true,
 ): PreviewFilingStore {
-  const { scope, definitions, registryEntries, catalogs = [], openingResponseDependencies } = options;
-  const registryOptions = () => registryEntries?.length ? { registryEntries: [...registryEntries] } : {};
+  const { scope, definitions, registryEntries, extensionFunctions, extensionConstraints, catalogs = [], openingResponseDependencies } = options;
+  const registryOptions = () => ({
+    ...(registryEntries?.length ? { registryEntries: [...registryEntries] } : {}),
+    ...(extensionFunctions !== undefined ? { extensionFunctions } : {}),
+    ...(extensionConstraints !== undefined ? { extensionConstraints } : {}),
+  });
   const openingRules = (definitionUrl: string) => openingResponseDependencies?.get(definitionUrl);
   const hasOpeningRules = (definitionUrl: string) => Boolean(openingRules(definitionUrl)?.size);
   let preparedFromInput: PreparedResponseFixtures | undefined = options.preparedFixtures;

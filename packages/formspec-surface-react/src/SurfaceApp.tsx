@@ -91,6 +91,7 @@ import {
   type TransitionConditionEvaluator,
   type WidgetRegistry,
 } from "@formspec-org/surface";
+import type { FormEngineOptions } from "@formspec-org/engine";
 import type { RegistryEntry, LocaleDocument, ThemeDocument } from "@formspec-org/types";
 import { SurfaceRouteView } from "./SurfaceRoute.js";
 import type {
@@ -288,6 +289,10 @@ export function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel {
 }
 
 export interface SurfaceAppProps extends UseSurfaceAppInput {
+  /** Custom FEL extension functions keyed by function name (Core §3.12). */
+  extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+  /** Custom host extension constraint evaluators keyed by extension name (Core §8.1). */
+  extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
   /** Explicit awaited host completion; omitted means stateless navigation. */
   screenerCompletion?: SurfaceScreenerCompletionPolicy | undefined;
   /** Selected host language for native Screener presentation. */
@@ -995,6 +1000,8 @@ export function SurfaceAppView(props: SurfaceAppProps & {
               key={browser ? runtimeGeneration : `${routePlan.handle.surfaceId}/${routePlan.handle.routeId}`}
               plan={routePlan}
               registryEntries={browser?.drafts?.registryEntries ?? model.registryEntries}
+              extensionFunctions={browser?.drafts?.extensionFunctions ?? props.extensionFunctions}
+              extensionConstraints={browser?.drafts?.extensionConstraints ?? props.extensionConstraints}
               formSession={formSession}
               overviewDestination={overviewDestination}
               bandPreferenceScope={JSON.stringify([bundle.manifest.id, props.viewerPreferenceKey, browser?.previewScope])}

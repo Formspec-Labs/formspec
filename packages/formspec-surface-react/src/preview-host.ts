@@ -5,6 +5,7 @@ import {
   deriveSurfacePreviewScenario, filingAction, flattenRegistryEntries, validateSurfacePreviewScenario, type BundleExport, type DataSourcePayloadValidator,
   type ResolvedBundle, type SurfaceDefinitionComponentResolver, type SurfaceScenarioSchemaValidator,
 } from '@formspec-org/surface';
+import type { FormEngineOptions } from '@formspec-org/engine';
 import type { FormDefinition } from '@formspec-org/types';
 import {
   createBrowserFilingStore, previewResponseRecordTools,
@@ -59,6 +60,8 @@ export async function createSurfacePreviewEdition(input: {
   validatePayload?: (request: Pick<Parameters<DataSourcePayloadValidator>[0], 'schema' | 'value'>) =>
     ReturnType<DataSourcePayloadValidator>;
   resolveDefinitionComponent?: SurfaceDefinitionComponentResolver;
+  extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+  extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
   createFilingStore?: (options: PreviewFilingStoreOptions) => PreviewFilingStore;
 }): Promise<SurfacePreviewEdition> {
   const bundle = dereferenceBundleExport(input.source);
@@ -89,10 +92,15 @@ export async function createSurfacePreviewEdition(input: {
     }));
   const registryEntries = flattenRegistryEntries(bundle.registries).entries;
   const registryOptions = registryEntries.length > 0 ? { registryEntries } : {};
+  const extensionOptions = {
+    ...(input.extensionFunctions !== undefined ? { extensionFunctions: input.extensionFunctions } : {}),
+    ...(input.extensionConstraints !== undefined ? { extensionConstraints: input.extensionConstraints } : {}),
+  };
   const store = createStore({
     scope: input.scope,
     definitions: bundle.definitions,
     ...registryOptions,
+    ...extensionOptions,
     catalogs: bundle.dataSources,
     ...(preparedProfile ? { preparedFixtures: preparedProfile } : { fixtures }),
     sectionPlans: bundleSectionPlans(bundle, resolveDefinitionComponent),
@@ -116,7 +124,9 @@ export async function createSurfacePreviewEdition(input: {
   return {
     scope: input.scope, bundle, initialPath: scenario.initialPath,
     adapters: {
-      draftStorage: { scope: input.scope, port: store.drafts, ...registryOptions }, responses: store.responses,
+      draftStorage: { scope: input.scope, port: store.drafts, ...registryOptions, ...extensionOptions },
+      ...extensionOptions,
+      responses: store.responses,
       ...(input.sessionGeneration !== undefined ? { sessionGeneration: input.sessionGeneration } : {}),
       withResponseLoader: runtime.withResponseLoader, authorizeDataSource: runtime.authorize,
       validateDataSourcePayload: input.validatePayload,
