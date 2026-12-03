@@ -29,6 +29,7 @@ export {
     lintDocument,
     parseRegistry,
     printFEL,
+    resolveVocabulary,
     rewriteFEL,
     rewriteFELReferences,
     rewriteMessageTemplate,
@@ -45,4 +46,6 @@ export type {
     FELConditionGroupLifted,
     FELConditionGroupLiftResult,
     FELConditionGroupUnlifted,
+    ResolvedVocabulary,
+    VocabularyFilter,
 } from './fel-api-tools.js';

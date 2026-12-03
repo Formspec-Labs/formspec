@@ -1128,3 +1128,192 @@ fn registry_entry_access_class_carries_class_shape() {
         Some("protected")
     );
 }
+
+#[test]
+fn parses_and_validates_vocabulary_and_concept_entries() {
+    let val = json!({
+        "$formspecRegistry": "1.1",
+        "publisher": { "name": "Test Org", "homepage": "https://test.org" },
+        "published": "2026-12-01T00:00:00Z",
+        "entries": [
+            {
+                "name": "x-vocab-icd10",
+                "category": "vocabulary",
+                "version": "1.0.0",
+                "status": "stable",
+                "description": "ICD-10 codes.",
+                "compatibility": { "formspecVersion": ">=1.0.0" },
+                "vocabularySystem": "http://hl7.org/fhir/sid/icd-10",
+                "vocabularyVersion": "2024",
+                "filter": {
+                    "ancestor": "F00-F99",
+                    "maxDepth": 3,
+                    "include": ["F32", "F33"],
+                    "exclude": ["F33"]
+                },
+                "metadata": { "displayName": "ICD-10" }
+            },
+            {
+                "name": "x-onto-ein",
+                "category": "concept",
+                "version": "1.0.0",
+                "status": "stable",
+                "description": "IRS EIN concept.",
+                "compatibility": { "formspecVersion": ">=1.0.0" },
+                "conceptUri": "https://www.irs.gov/terms/employer-identification-number",
+                "conceptSystem": "https://www.irs.gov/terms",
+                "conceptCode": "EIN",
+                "metadata": { "displayName": "Employer Identification Number" }
+            }
+        ]
+    });
+    let reg = Registry::from_json(&val).expect("parse ok");
+    assert!(reg.validate().is_empty());
+
+    let vocab = reg.find_one("x-vocab-icd10", None).unwrap();
+    assert_eq!(
+        vocab.vocabulary_system.as_deref(),
+        Some("http://hl7.org/fhir/sid/icd-10")
+    );
+    assert_eq!(vocab.vocabulary_version.as_deref(), Some("2024"));
+    let filter = vocab.filter.as_ref().unwrap();
+    assert_eq!(filter.ancestor.as_deref(), Some("F00-F99"));
+    assert_eq!(filter.max_depth, Some(3));
+    assert!(filter.allows_code("F32"));
+    assert!(!filter.allows_code("F33"));
+    assert!(!filter.allows_code("Z99"));
+
+    let concept = reg.find_one("x-onto-ein", None).unwrap();
+    assert_eq!(
+        concept.concept_uri.as_deref(),
+        Some("https://www.irs.gov/terms/employer-identification-number")
+    );
+    assert_eq!(concept.concept_system.as_deref(), Some("https://www.irs.gov/terms"));
+    assert_eq!(concept.concept_code.as_deref(), Some("EIN"));
+
+    let info = reg.lookup("x-onto-ein").unwrap();
+    assert_eq!(
+        info.display_name.as_deref(),
+        Some("Employer Identification Number")
+    );
+
+    let wire = registry_entry_to_json_value(vocab, crate::JsonWireStyle::JsCamel);
+    assert_eq!(wire["vocabularySystem"], "http://hl7.org/fhir/sid/icd-10");
+    assert_eq!(wire["filter"]["maxDepth"], 3);
+    assert!(wire.get("conceptUri").is_none());
+}
+
+#[test]
+fn validate_vocabulary_and_concept_require_identity_fields() {
+    let val = json!({
+        "publisher": { "name": "X", "homepage": "https://x.test" },
+        "published": "2026-12-01T00:00:00Z",
+        "entries": [
+            {
+                "name": "x-vocab-missing",
+                "category": "vocabulary",
+                "version": "1.0.0",
+                "status": "stable",
+                "description": "Missing system."
+            },
+            {
+                "name": "x-onto-missing",
+                "category": "concept",
+                "version": "1.0.0",
+                "status": "stable",
+                "description": "Missing URI."
+            }
+        ]
+    });
+    let reg = Registry::from_json(&val).unwrap();
+    let issues = reg.validate();
+    assert!(issues.iter().any(|m| m.contains("vocabularySystem")));
+    assert!(issues.iter().any(|m| m.contains("conceptUri")));
+}
+
+#[test]
+fn resolve_vocabulary_merges_ontology_override_and_fails_closed_on_collision() {
+    let reg_a = Registry::from_json(&json!({
+        "publisher": { "name": "Org A", "homepage": "https://a.test" },
+        "published": "2026-12-01T00:00:00Z",
+        "entries": [{
+            "name": "x-vocab-gender",
+            "category": "vocabulary",
+            "version": "1.0.0",
+            "status": "stable",
+            "description": "Gender codes",
+            "vocabularySystem": "http://hl7.org/fhir/ValueSet/administrative-gender",
+            "vocabularyVersion": "4.0.1",
+            "filter": { "include": ["female", "male", "other"] },
+            "metadata": { "displayName": "Administrative Gender" }
+        }]
+    }))
+    .unwrap();
+
+    let resolved = reg_a
+        .resolve_vocabulary(
+            "http://hl7.org/fhir/ValueSet/administrative-gender",
+            None,
+            None,
+        )
+        .unwrap();
+    assert_eq!(resolved.version.as_deref(), Some("4.0.1"));
+    assert_eq!(resolved.registry_entry.as_deref(), Some("x-vocab-gender"));
+    assert!(resolved.filter.as_ref().unwrap().allows_code("male"));
+
+    let override_filter = VocabularyFilter {
+        include: Some(vec!["unknown".into()]),
+        ..VocabularyFilter::default()
+    };
+    let overridden = reg_a
+        .resolve_vocabulary(
+            "http://hl7.org/fhir/ValueSet/administrative-gender",
+            Some("5.0.0"),
+            Some(&override_filter),
+        )
+        .unwrap();
+    assert_eq!(overridden.version.as_deref(), Some("5.0.0"));
+    assert!(!overridden.filter.as_ref().unwrap().allows_code("male"));
+    assert!(overridden.filter.as_ref().unwrap().allows_code("unknown"));
+
+    // Cross-document collision fails closed per §2.2
+    let reg_b = Registry::from_json(&json!({
+        "publisher": { "name": "Org B", "homepage": "https://b.test" },
+        "published": "2026-12-01T00:00:00Z",
+        "entries": [{
+            "name": "x-other-gender",
+            "category": "vocabulary",
+            "version": "1.0.0",
+            "status": "stable",
+            "description": "Competing gender codes",
+            "vocabularySystem": "http://hl7.org/fhir/ValueSet/administrative-gender",
+            "vocabularyVersion": "5.0.0"
+        }]
+    }))
+    .unwrap();
+    let err = resolve_vocabulary_across(
+        &[reg_a, reg_b],
+        "http://hl7.org/fhir/ValueSet/administrative-gender",
+        None,
+        None,
+    )
+    .unwrap_err();
+    assert!(matches!(err, VocabularyResolutionError::AmbiguousVocabulary { .. }));
+}
+
+#[test]
+fn fel_name_bridge_round_trips_valid_extension_identifiers() {
+    for name in [
+        "x-formspec-age",
+        "x-formspec-luhn",
+        "x-formspec-mask",
+        "x-formspec-plural-category",
+    ] {
+        let fel = registry_name_to_fel_name(name).expect("valid extension name");
+        assert_eq!(fel, name.replace('-', "_"));
+        assert_eq!(fel_name_to_registry_name(&fel).as_deref(), Some(name));
+    }
+    assert_eq!(fel_name_to_registry_name("x_bad__name"), None);
+    assert_eq!(fel_name_to_registry_name("x_Bad"), None);
+    assert_eq!(fel_name_to_registry_name("not_ext"), None);
+}

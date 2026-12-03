@@ -14,22 +14,34 @@ use formspec_core::repeat_references::{
     unsubscripted_repeat_message, unsubscripted_repeats, variable_target,
 };
 
+use crate::registry_runtime::find_declared_callable;
 use crate::types::{
-    ConstraintKind, ItemInfo, Severity, ValidationCode, ValidationResult, ValidationSource,
+    ConstraintKind, ExtensionConstraint, ItemInfo, Severity, ValidationCode, ValidationResult,
+    ValidationSource,
 };
 
+/// Lower and optional upper positional arity bounds `(min_args, max_args)`.
 type Arity = (usize, Option<usize>);
 
+/// Single FEL call site invoking a non-builtin function name.
 #[derive(Debug)]
 struct ExtensionCall {
+    /// Number of arguments supplied at this call site.
     argc: usize,
+    /// Document path containing this expression.
     path: String,
+    /// Raw FEL expression source text.
     expression: String,
 }
 
+/// Cached signature/declaration check results for all non-builtin calls in a Definition.
 #[derive(Debug)]
 struct CheckedExtensions {
+    /// Host or registry built-in arities keyed in `ExtensionCalls::names` order.
     signatures: Vec<Option<Arity>>,
+    /// Declared canonical registry names for calls without a runtime implementation.
+    declared_missing: Vec<Option<String>>,
+    /// Validation findings produced by checking the signatures and declarations above.
     errors: Vec<ValidationResult>,
 }
 
@@ -41,59 +53,121 @@ pub(crate) struct ExtensionCalls {
 }
 
 impl ExtensionCalls {
-    /// Check signatures from the current host, without invoking any implementation.
+    /// Check signatures from the current host and loaded registries, without invoking any implementation.
     pub(crate) fn check(
         &self,
         extensions: Option<&dyn ExtensionFunctions>,
+        registry_constraints: &[ExtensionConstraint],
     ) -> Vec<ValidationResult> {
         if self.names.is_empty() {
             return Vec::new();
         }
-        // Only the signatures of referenced names affect the result. Resolve them
-        // before taking the lock because hosts can implement arity lookup in JS.
+        // Only the signatures and registry declarations of referenced names affect the result.
         let signatures: Vec<_> = self
             .names
             .keys()
             .map(|name| extensions.and_then(|host| host.arity(name)))
             .collect();
+        let declared_missing: Vec<_> = self
+            .names
+            .keys()
+            .zip(&signatures)
+            .map(|(name, arity)| {
+                if arity.is_some() {
+                    None
+                } else {
+                    find_declared_callable(registry_constraints, name)
+                        .map(|entry| entry.name.clone())
+                }
+            })
+            .collect();
         let mut checked = self.checked.lock().expect("extension check cache");
         if let Some(memo) = checked
             .as_ref()
-            .filter(|memo| memo.signatures == signatures)
+            .filter(|memo| memo.signatures == signatures && memo.declared_missing == declared_missing)
         {
             return memo.errors.clone();
         }
         let mut errors = Vec::new();
-        for ((name, calls), arity) in self.names.iter().zip(&signatures) {
+        for (((name, calls), arity), declared_name) in
+            self.names.iter().zip(&signatures).zip(&declared_missing)
+        {
             for call in calls {
-                let (code, diagnostic) = match arity {
-                    None => (
-                        ValidationCode::UndefinedFunction,
-                        Diagnostic::undefined_function(name),
-                    ),
+                let (code, message) = match arity {
+                    None => {
+                        let message = match declared_name {
+                            Some(canonical) => format!(
+                                "Registry function '{name}' ('{canonical}') is declared in a loaded registry, but no runtime implementation is registered"
+                            ),
+                            None => Diagnostic::undefined_function(name).message,
+                        };
+                        (ValidationCode::UndefinedFunction, message)
+                    }
                     Some((min, max))
                         if call.argc < *min || max.is_some_and(|max| call.argc > max) =>
                     {
                         (
                             ValidationCode::ArityMismatch,
-                            Diagnostic::arity_mismatch(name, *min, *max, call.argc),
+                            Diagnostic::arity_mismatch(name, *min, *max, call.argc).message,
                         )
                     }
                     _ => continue,
                 };
-                errors.push(finding(
-                    &call.path,
-                    &call.expression,
-                    code,
-                    diagnostic.message,
-                ));
+                errors.push(finding(&call.path, &call.expression, code, message));
             }
         }
         *checked = Some(CheckedExtensions {
             signatures,
+            declared_missing,
             errors: errors.clone(),
         });
         errors
+    }
+
+    /// Non-refusal lifecycle diagnostics for FEL calls to retired or deprecated registry entries.
+    pub(crate) fn lifecycle_findings(
+        &self,
+        registry_constraints: &[ExtensionConstraint],
+    ) -> Vec<ValidationResult> {
+        if self.names.is_empty() || registry_constraints.is_empty() {
+            return Vec::new();
+        }
+        let mut findings = Vec::new();
+        for (name, calls) in &self.names {
+            let Some(entry) = find_declared_callable(registry_constraints, name) else {
+                continue;
+            };
+            let (severity, code, message) = match entry.status.as_str() {
+                "retired" => (
+                    Severity::Warning,
+                    ValidationCode::ExtensionRetired,
+                    format!("Extension '{}' is retired", entry.name),
+                ),
+                "deprecated" => (
+                    Severity::Info,
+                    ValidationCode::ExtensionDeprecated,
+                    entry
+                        .deprecation_notice
+                        .clone()
+                        .unwrap_or_else(|| format!("Extension '{}' is deprecated", entry.name)),
+                ),
+                _ => continue,
+            };
+            for call in calls {
+                findings.push(ValidationResult {
+                    path: call.path.clone(),
+                    severity,
+                    constraint_kind: ConstraintKind::Constraint,
+                    code: code.clone(),
+                    message: message.clone(),
+                    constraint: Some(call.expression.clone()),
+                    source: Some(ValidationSource::External),
+                    shape_id: None,
+                    context: None,
+                });
+            }
+        }
+        findings
     }
 }
 

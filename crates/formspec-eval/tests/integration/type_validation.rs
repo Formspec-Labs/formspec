@@ -943,6 +943,7 @@ fn extension_max_length_counts_characters_not_bytes() {
         base_type: None,
         compatibility_version: None,
         deprecation_notice: None,
+        ..Default::default()
     }];
 
     let mut data = HashMap::new();
@@ -999,6 +1000,7 @@ fn extension_results_use_spec_valid_constraint_kind_and_source() {
         base_type: None,
         compatibility_version: None,
         deprecation_notice: None,
+        ..Default::default()
     }];
 
     let mut data = HashMap::new();

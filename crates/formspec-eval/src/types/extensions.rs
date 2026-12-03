@@ -24,4 +24,30 @@ pub struct ExtensionConstraint {
     pub deprecation_notice: Option<String>,
     /// Formspec version compatibility range (e.g. ">=1.0.0 <2.0.0").
     pub compatibility_version: Option<String>,
+    /// Extension category (`constraint`, `function`, `dataType`, `vocabulary`, `concept`, etc.).
+    pub category: Option<String>,
+    /// Upper bound on FEL positional arguments when `parameters` is declared.
+    pub max_arity: Option<usize>,
+    /// Optional FEL identifier alias declared via `metadata.felName`.
+    pub fel_name: Option<String>,
+}
+
+impl Default for ExtensionConstraint {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            display_name: None,
+            pattern: None,
+            max_length: None,
+            minimum: None,
+            maximum: None,
+            base_type: None,
+            status: "stable".to_string(),
+            deprecation_notice: None,
+            compatibility_version: None,
+            category: None,
+            max_arity: None,
+            fel_name: None,
+        }
+    }
 }

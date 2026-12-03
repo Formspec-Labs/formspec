@@ -10,14 +10,18 @@ mod wire_json;
 #[cfg(test)]
 mod tests;
 
+pub use name::{fel_name_to_registry_name, registry_name_to_fel_name};
+pub use parse::parse_vocabulary_filter_value;
+pub use registry::resolve_vocabulary_across;
 pub use types::{
     ContactPoint, ExtensionCategory, Parameter, Publisher, Registry, RegistryEntry, RegistryError,
-    RegistryWarning,
+    RegistryWarning, ResolvedVocabulary, VocabularyFilter, VocabularyResolutionError,
 };
 pub use version::version_satisfies;
 pub use wire_json::{
     registry_entry_count_from_raw, registry_entry_to_json_value,
-    registry_parse_summary_to_json_value, version_constraint_option,
+    registry_parse_summary_to_json_value, resolved_vocabulary_to_json_value,
+    version_constraint_option, vocabulary_filter_to_json_value,
 };
 
 use crate::extension_analysis::RegistryEntryStatus;

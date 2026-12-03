@@ -239,6 +239,12 @@ pub fn validated_extension_constraints_from_registry_documents(
                     .and_then(|c| c.get("formspecVersion"))
                     .and_then(Value::as_str)
                     .map(String::from),
+                category: entry_str(entry, "category"),
+                max_arity: entry
+                    .get("parameters")
+                    .and_then(Value::as_array)
+                    .map(Vec::len),
+                fel_name: entry_metadata_str(entry, "felName"),
             });
         }
     }
@@ -272,6 +278,16 @@ fn extract_entry_lossy(name: &str, entry: &Value) -> ExtensionConstraint {
         compatibility_version: entry
             .get("compatibility")
             .and_then(|c| c.get("formspecVersion"))
+            .and_then(Value::as_str)
+            .map(String::from),
+        category: entry.get("category").and_then(Value::as_str).map(String::from),
+        max_arity: entry
+            .get("parameters")
+            .and_then(Value::as_array)
+            .map(Vec::len),
+        fel_name: entry
+            .get("metadata")
+            .and_then(|m| m.get("felName"))
             .and_then(Value::as_str)
             .map(String::from),
     }

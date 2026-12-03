@@ -336,3 +336,206 @@ fn shape_current_row_follows_the_target_subscripts() {
     assert_eq!(findings[0].path, "$.shapes[3].constraint");
     assert!(findings[0].message.contains("@current.sibling"));
 }
+
+#[test]
+fn registry_functions_and_constraints_are_recognized_in_fel_expressions() {
+    let registry = json!({
+        "$formspec": "1.0",
+        "kind": "registry",
+        "url": "urn:test:registry",
+        "version": "1.0.0",
+        "status": "active",
+        "entries": [
+            {
+                "name": "x-formspec-age",
+                "category": "function",
+                "status": "active",
+                "metadata": { "felName": "age_years" },
+                "parameters": [
+                    { "name": "birthDate", "type": "date" },
+                    { "name": "referenceDate", "type": "date" }
+                ],
+                "returns": "integer"
+            },
+            {
+                "name": "x-formspec-luhn",
+                "category": "constraint",
+                "status": "active",
+                "parameters": [
+                    { "name": "value", "type": "string" }
+                ],
+                "returns": "boolean"
+            },
+            {
+                "name": "check_postal",
+                "category": "constraint",
+                "status": "active",
+                "parameters": [
+                    { "name": "value", "type": "string" }
+                ],
+                "returns": "boolean"
+            }
+        ]
+    });
+    let document = json!({
+        "$formspec": "1.0",
+        "url": "urn:test:registry-fel",
+        "version": "1.0.0",
+        "status": "draft",
+        "title": "Registry callables",
+        "items": [
+            { "key": "dob", "type": "field", "dataType": "date", "label": "DOB" },
+            { "key": "card", "type": "field", "dataType": "string", "label": "Card" },
+            {
+                "key": "years",
+                "type": "field",
+                "dataType": "integer",
+                "label": "Years",
+                "initialValue": "=x_formspec_age($dob)"
+            },
+            {
+                "key": "aliasYears",
+                "type": "field",
+                "dataType": "integer",
+                "label": "Alias Years",
+                "initialValue": "=age_years($dob, @today)"
+            }
+        ],
+        "shapes": [
+            {
+                "id": "card-luhn",
+                "target": "card",
+                "constraint": "x_formspec_luhn($card) and check_postal($card)",
+                "message": "Invalid"
+            }
+        ]
+    });
+
+    let without_registry = lint(&document);
+    assert!(
+        without_registry
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "E401")
+            .count()
+            == 4,
+        "{:?}",
+        without_registry.diagnostics
+    );
+
+    let with_registry = lint_with_options(
+        &document,
+        &LintOptions {
+            registry_documents: vec![registry],
+            ..LintOptions::default()
+        },
+    );
+    let unexpected: Vec<_> = with_registry
+        .diagnostics
+        .iter()
+        .filter(|d| matches!(d.code.as_wire_str(), "E401" | "E408" | "E601" | "E602"))
+        .collect();
+    assert!(unexpected.is_empty(), "{unexpected:?}");
+}
+
+#[test]
+fn registry_callables_emit_e408_e601_and_e602_in_fel_expressions() {
+    let registry = json!({
+        "$formspec": "1.0",
+        "kind": "registry",
+        "url": "urn:test:registry-lifecycle",
+        "version": "1.0.0",
+        "status": "active",
+        "entries": [
+            {
+                "name": "x-test-legacy",
+                "category": "function",
+                "status": "deprecated",
+                "deprecationNotice": "Use x-test-next instead.",
+                "parameters": [
+                    { "name": "value", "type": "string" }
+                ],
+                "returns": "string"
+            },
+            {
+                "name": "x-test-retired",
+                "category": "constraint",
+                "status": "retired",
+                "deprecationNotice": "No longer supported.",
+                "parameters": [
+                    { "name": "value", "type": "string" }
+                ],
+                "returns": "boolean"
+            },
+            {
+                "name": "max",
+                "category": "function",
+                "status": "retired",
+                "parameters": [
+                    { "name": "onlyOne", "type": "integer" }
+                ],
+                "returns": "integer"
+            }
+        ]
+    });
+    let document = json!({
+        "$formspec": "1.0",
+        "url": "urn:test:registry-errors",
+        "version": "1.0.0",
+        "status": "draft",
+        "title": "Registry callable checks",
+        "items": [
+            { "key": "a", "type": "field", "dataType": "string", "label": "A" },
+            { "key": "b", "type": "field", "dataType": "integer", "label": "B" },
+            { "key": "c", "type": "field", "dataType": "integer", "label": "C" },
+            {
+                "key": "derived",
+                "type": "field",
+                "dataType": "string",
+                "label": "Derived",
+                "initialValue": "=x_test_legacy($a, 'extra')"
+            },
+            {
+                "key": "highest",
+                "type": "field",
+                "dataType": "integer",
+                "label": "Highest",
+                "initialValue": "=max($b, $c)"
+            }
+        ],
+        "shapes": [
+            {
+                "id": "retired-check",
+                "target": "a",
+                "constraint": "x_test_retired($a)",
+                "message": "Invalid"
+            }
+        ]
+    });
+
+    let result = lint_with_options(
+        &document,
+        &LintOptions {
+            registry_documents: vec![registry],
+            ..LintOptions::default()
+        },
+    );
+    let e408: Vec<_> = result.diagnostics.iter().filter(|d| d.code == "E408").collect();
+    assert_eq!(e408.len(), 1, "{:?}", result.diagnostics);
+    assert_eq!(e408[0].path, "$.items[3].initialValue");
+    assert!(e408[0].message.contains("x_test_legacy"));
+
+    let e602: Vec<_> = result.diagnostics.iter().filter(|d| d.code == "E602").collect();
+    assert_eq!(e602.len(), 1, "{:?}", result.diagnostics);
+    assert_eq!(e602[0].path, "$.items[3].initialValue");
+    assert!(e602[0].message.contains("Use x-test-next instead."));
+    assert!(e602[0].suggested_fix.is_some());
+    assert!(e602[0].spec_ref.is_some());
+
+    let e601: Vec<_> = result.diagnostics.iter().filter(|d| d.code == "E601").collect();
+    assert_eq!(e601.len(), 1, "{:?}", result.diagnostics);
+    assert_eq!(e601[0].path, "$.shapes[0].constraint");
+    assert!(e601[0].message.contains("No longer supported."));
+    assert!(e601[0].suggested_fix.is_some());
+    assert!(e601[0].spec_ref.is_some());
+}

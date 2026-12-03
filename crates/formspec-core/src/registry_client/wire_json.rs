@@ -3,11 +3,13 @@
 use serde_json::{Map, Value, json};
 
 use crate::JsonWireStyle;
-use crate::wire_keys::{registry_entry_keys, registry_parse_summary_keys};
+use crate::wire_keys::{
+    registry_entry_extended_keys, registry_entry_keys, registry_parse_summary_keys,
+};
 
 use super::{
-    ContactPoint, Registry, RegistryEntry, RegistryWarning, extension_category_to_wire,
-    registry_entry_status_to_wire,
+    ContactPoint, Registry, RegistryEntry, RegistryWarning, ResolvedVocabulary, VocabularyFilter,
+    extension_category_to_wire, registry_entry_status_to_wire,
 };
 
 /// Empty string means “no constraint” for `find_one` host inputs.
@@ -127,5 +129,78 @@ pub fn registry_entry_to_json_value(entry: &RegistryEntry, style: JsonWireStyle)
         }
     };
     m.insert("parameters".into(), params_json);
+
+    let ext_keys = registry_entry_extended_keys(style);
+    if let Some(ref sys) = entry.vocabulary_system {
+        m.insert(ext_keys.vocabulary_system.into(), json!(sys));
+    }
+    if let Some(ref ver) = entry.vocabulary_version {
+        m.insert(ext_keys.vocabulary_version.into(), json!(ver));
+    }
+    if let Some(ref filter) = entry.filter {
+        m.insert("filter".into(), vocabulary_filter_to_json_value(filter, style));
+    }
+    if let Some(ref uri) = entry.concept_uri {
+        m.insert(ext_keys.concept_uri.into(), json!(uri));
+    }
+    if let Some(ref sys) = entry.concept_system {
+        m.insert(ext_keys.concept_system.into(), json!(sys));
+    }
+    if let Some(ref code) = entry.concept_code {
+        m.insert(ext_keys.concept_code.into(), json!(code));
+    }
+    if let Some(ref meta) = entry.metadata {
+        m.insert("metadata".into(), meta.clone());
+    }
     Value::Object(m)
+}
+
+/// Project a [`VocabularyFilter`] to JSON without emitting absent fields.
+#[must_use]
+pub fn vocabulary_filter_to_json_value(
+    filter: &VocabularyFilter,
+    style: JsonWireStyle,
+) -> Value {
+    let ext_keys = registry_entry_extended_keys(style);
+    let mut obj = Map::new();
+    if let Some(ref ancestor) = filter.ancestor {
+        obj.insert("ancestor".into(), json!(ancestor));
+    }
+    if let Some(max_depth) = filter.max_depth {
+        obj.insert(ext_keys.filter_max_depth.into(), json!(max_depth));
+    }
+    if let Some(ref include) = filter.include {
+        obj.insert("include".into(), json!(include));
+    }
+    if let Some(ref exclude) = filter.exclude {
+        obj.insert("exclude".into(), json!(exclude));
+    }
+    Value::Object(obj)
+}
+
+/// Project a [`ResolvedVocabulary`] to JSON for WASM / Python host bindings.
+#[must_use]
+pub fn resolved_vocabulary_to_json_value(
+    resolved: &ResolvedVocabulary,
+    style: JsonWireStyle,
+) -> Value {
+    let (version_key, entry_key) = match style {
+        JsonWireStyle::JsCamel => ("version", "registryEntry"),
+        JsonWireStyle::PythonSnake => ("version", "registry_entry"),
+    };
+    let mut obj = Map::new();
+    obj.insert("system".into(), json!(resolved.system));
+    if let Some(ref version) = resolved.version {
+        obj.insert(version_key.into(), json!(version));
+    }
+    if let Some(ref filter) = resolved.filter {
+        obj.insert("filter".into(), vocabulary_filter_to_json_value(filter, style));
+    }
+    if let Some(ref entry) = resolved.registry_entry {
+        obj.insert(entry_key.into(), json!(entry));
+    }
+    if let Some(ref metadata) = resolved.metadata {
+        obj.insert("metadata".into(), metadata.clone());
+    }
+    Value::Object(obj)
 }

@@ -11,8 +11,9 @@ use std::collections::{HashMap, HashSet};
 
 use fel_core::exact_json::Value;
 
-use crate::eval_options::EvalOptions;
+use crate::eval_options::{EvalOptions, ExtensionConstraintEvaluator};
 use crate::fel_eval::Fel;
+use crate::registry_runtime::RegistryExtensionFunctions;
 use crate::resolved_options::ResolvedOptionLists;
 use crate::types::{EvalDiagnostic, EvalTrigger, ExtensionConstraint, ItemInfo, ValidationResult};
 
@@ -78,6 +79,12 @@ pub(crate) fn revalidate_scoped(
         .get("shapes")
         .and_then(Value::as_array)
         .map(Vec::as_slice);
+    let registry_functions = RegistryExtensionFunctions::new(
+        options.extensions,
+        &options.extension_constraints,
+        options.context.now_iso.as_deref(),
+        options.context.locale.as_deref(),
+    );
     let validation = Validation {
         by_path,
         values,
@@ -98,12 +105,13 @@ pub(crate) fn revalidate_scoped(
             .iter()
             .map(|c| (c.name.as_str(), c))
             .collect(),
+        constraint_evaluators: &options.constraint_evaluators,
         resolved_option_lists: &options.resolved_option_lists,
         formspec_version: definition
             .get("$formspec")
             .and_then(Value::as_str)
             .unwrap_or("1.0.0"),
-        fel: Fel::new(options.extensions),
+        fel: Fel::new(Some(&registry_functions)),
     };
 
     // Bind constraints + extension constraints
@@ -236,11 +244,17 @@ pub(crate) fn explanation_findings(
             validation_state(items, index, values, variables, invalid_paths, options).0
         });
         let site = state.site(index, &finding.path);
+        let registry_functions = RegistryExtensionFunctions::new(
+            options.extensions,
+            &options.extension_constraints,
+            options.context.now_iso.as_deref(),
+            options.context.locale.as_deref(),
+        );
         match reads::inputs_for_shape(
             shape,
             &shapes_by_id,
             &site,
-            Fel::new(options.extensions),
+            Fel::new(Some(&registry_functions)),
             &mut cache,
             &mut reads_cache,
         ) {
@@ -278,6 +292,8 @@ struct Validation<'a> {
     shapes_by_id: HashMap<String, &'a Value>,
     /// Registry extension constraints by extension name.
     ext_by_name: HashMap<&'a str, &'a ExtensionConstraint>,
+    /// Host-supplied custom extension constraint evaluators.
+    constraint_evaluators: &'a [&'a dyn ExtensionConstraintEvaluator],
     /// Host-supplied resolved option lists for remote option sets and URI options.
     resolved_option_lists: &'a ResolvedOptionLists,
     /// Definition `$formspec` version, for extension compatibility ranges.

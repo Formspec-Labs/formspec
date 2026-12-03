@@ -14,11 +14,72 @@ use crate::semantic_helpers::{error, warning};
 use crate::tree::ItemTreeIndex;
 use crate::{LintCode, LintDiagnostic};
 
-/// Declarations visible to static checks across the document.
+/// Registry metadata indexed for a `function` or `constraint` callable in FEL.
+#[derive(Clone, Copy)]
+struct RegistryCallableSpec<'a> {
+    /// Canonical extension name from the registry entry.
+    registry_name: &'a str,
+    /// Lifecycle status (`draft`, `active`, `stable`, `deprecated`, `retired`).
+    status: &'a str,
+    /// Optional deprecation notice from the registry entry.
+    deprecation_notice: Option<&'a str>,
+    /// Upper bound on positional argument count (`parameters.len()`).
+    max_arity: Option<usize>,
+}
+
+/// Index `function` and `constraint` registry entries by raw name, converted FEL identifier, and `metadata.felName`.
+fn index_registry_callables<'a>(
+    registry_documents: &'a [Value],
+    builtin_functions: &HashSet<&'a str>,
+) -> std::collections::HashMap<String, RegistryCallableSpec<'a>> {
+    let mut callables = std::collections::HashMap::new();
+    for entry in registry_documents
+        .iter()
+        .filter_map(|doc| doc["entries"].as_array())
+        .flatten()
+    {
+        if !matches!(entry["category"].as_str(), Some("function" | "constraint")) {
+            continue;
+        }
+        let Some(name) = entry["name"].as_str().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let spec = RegistryCallableSpec {
+            registry_name: name,
+            status: entry["status"].as_str().unwrap_or("active"),
+            deprecation_notice: entry["deprecationNotice"].as_str(),
+            max_arity: entry["parameters"].as_array().map(Vec::len),
+        };
+        let mut insert_alias = |alias: String| {
+            if !builtin_functions.contains(alias.as_str()) {
+                callables.entry(alias).or_insert(spec);
+            }
+        };
+        insert_alias(name.to_owned());
+        if let Some(fel_name) = formspec_core::registry_client::registry_name_to_fel_name(name) {
+            insert_alias(fel_name);
+        }
+        if let Some(fel_name) = entry["metadata"]["felName"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+        {
+            insert_alias(fel_name.to_owned());
+        }
+    }
+    callables
+}
+
+/// Static semantic checker for FEL expressions within a Formspec document.
 pub(crate) struct ExpressionSemantics<'a> {
+    /// Target Formspec document being checked.
     document: &'a Value,
+    /// Indexed structural item tree.
     items: &'a ItemTreeIndex,
+    /// Built-in FEL function names.
     functions: HashSet<&'a str>,
+    /// Registry-declared function and constraint callables indexed by FEL name.
+    registry_functions: std::collections::HashMap<String, RegistryCallableSpec<'a>>,
+    /// Declared variable bindings in scope.
     variables: HashSet<(&'a str, &'a str)>,
 }
 
@@ -29,15 +90,8 @@ impl<'a> ExpressionSemantics<'a> {
         items: &'a ItemTreeIndex,
         registry_documents: &'a [Value],
     ) -> Self {
-        let mut functions: HashSet<_> = builtin_function_catalog().iter().map(|f| f.name).collect();
-        functions.extend(
-            registry_documents
-                .iter()
-                .filter_map(|r| r["entries"].as_array())
-                .flatten()
-                .filter(|entry| entry["category"] == "function")
-                .filter_map(|entry| entry["name"].as_str()),
-        );
+        let functions: HashSet<_> = builtin_function_catalog().iter().map(|f| f.name).collect();
+        let registry_functions = index_registry_callables(registry_documents, &functions);
         let variables = document["variables"]
             .as_array()
             .into_iter()
@@ -48,6 +102,7 @@ impl<'a> ExpressionSemantics<'a> {
             document,
             items,
             functions,
+            registry_functions,
             variables,
         }
     }
@@ -66,6 +121,7 @@ impl<'a> ExpressionSemantics<'a> {
                 .into_iter()
                 .map(|mismatch| error(LintCode::E408, 4, path, mismatch.message)),
         );
+        self.check_registry_calls(parsed, path, diagnostics);
         self.check_reads(
             &extract_dependencies(parsed),
             path,
@@ -73,6 +129,70 @@ impl<'a> ExpressionSemantics<'a> {
             migration,
             |_, finding| diagnostics.push(finding),
         );
+    }
+
+    /// Check registry-declared FEL callables for arity overflow (`E408`) and lifecycle (`E601`/`E602`).
+    fn check_registry_calls(
+        &self,
+        parsed: &Expr,
+        path: &str,
+        diagnostics: &mut Vec<LintDiagnostic>,
+    ) {
+        if self.registry_functions.is_empty() {
+            return;
+        }
+        let mut seen_lifecycle = HashSet::new();
+        fel_core::visit_function_calls(parsed, &mut |name, argc| {
+            let Some(spec) = self.registry_functions.get(name) else {
+                return;
+            };
+            if let Some(max_arity) = spec.max_arity
+                && argc > max_arity
+            {
+                diagnostics.push(error(
+                    LintCode::E408,
+                    4,
+                    path,
+                    format!(
+                        "Function {name}() accepts at most {max_arity} argument{}, got {argc}",
+                        if max_arity == 1 { "" } else { "s" }
+                    ),
+                ));
+            }
+            if !seen_lifecycle.insert(name.to_owned()) {
+                return;
+            }
+            let format_notice = |state_label: &str| -> String {
+                let mut msg = if name == spec.registry_name {
+                    format!("Registry function {name}() is {state_label}")
+                } else {
+                    format!(
+                        "Registry function {name}() ({}) is {state_label}",
+                        spec.registry_name
+                    )
+                };
+                if let Some(notice) = spec.deprecation_notice.filter(|s| !s.is_empty()) {
+                    msg.push_str(": ");
+                    msg.push_str(notice);
+                }
+                msg
+            };
+            if spec.status == "retired" {
+                diagnostics.push(crate::metadata::with_metadata(LintDiagnostic::warning(
+                    LintCode::E601,
+                    3,
+                    path,
+                    format_notice("retired"),
+                )));
+            } else if spec.status == "deprecated" {
+                diagnostics.push(crate::metadata::with_metadata(LintDiagnostic::info(
+                    LintCode::E602,
+                    3,
+                    path,
+                    format_notice("deprecated"),
+                )));
+            }
+        });
     }
 
     fn check_reads(
@@ -84,7 +204,7 @@ impl<'a> ExpressionSemantics<'a> {
         mut emit: impl FnMut(&str, LintDiagnostic),
     ) {
         for function in dependencies.functions().collect::<BTreeSet<_>>() {
-            if !self.functions.contains(function) {
+            if !self.functions.contains(function) && !self.registry_functions.contains_key(function) {
                 emit(
                     function,
                     error(

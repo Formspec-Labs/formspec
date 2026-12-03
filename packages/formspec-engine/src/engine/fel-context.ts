@@ -31,6 +31,8 @@ export interface FelContextSnapshot {
     dateFormats?: Record<string, string>;
     meta?: Record<string, string | number | boolean>;
     subjectKeys?: ResponseSubjectKeys;
+    /** Loaded Registry documents backing built-in FEL helpers in ad-hoc reads. */
+    registryDocuments?: unknown[];
 }
 
 export function felContextSchema(
@@ -63,6 +65,7 @@ export interface FelContextSnapshotInput {
     dateFormats?: Record<string, string>;
     meta?: Record<string, string | number | boolean>;
     subjectKeys?: FelContextSnapshot['subjectKeys'];
+    registryDocuments?: unknown[];
 }
 
 /**
@@ -101,5 +104,8 @@ export function felContextSnapshot(options: FelContextSnapshotInput): FelContext
         dateFormats: options.dateFormats,
         meta: options.meta,
         subjectKeys: options.subjectKeys,
+        ...(options.registryDocuments !== undefined
+            ? { registryDocuments: options.registryDocuments }
+            : {}),
     };
 }

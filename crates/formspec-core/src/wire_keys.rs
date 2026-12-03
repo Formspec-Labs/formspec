@@ -46,6 +46,44 @@ pub fn registry_entry_keys(style: JsonWireStyle) -> (&'static str, &'static str)
     }
 }
 
+/// Optional Registry 1.1 semantic/vocabulary keys for [`crate::registry_client::registry_entry_to_json_value`].
+pub struct RegistryEntryExtendedKeys {
+    /// Wire key for `vocabularySystem` / `vocabulary_system`.
+    pub vocabulary_system: &'static str,
+    /// Wire key for `vocabularyVersion` / `vocabulary_version`.
+    pub vocabulary_version: &'static str,
+    /// Wire key for `filter.maxDepth` / `filter.max_depth`.
+    pub filter_max_depth: &'static str,
+    /// Wire key for `conceptUri` / `concept_uri`.
+    pub concept_uri: &'static str,
+    /// Wire key for `conceptSystem` / `concept_system`.
+    pub concept_system: &'static str,
+    /// Wire key for `conceptCode` / `concept_code`.
+    pub concept_code: &'static str,
+}
+
+/// Optional Registry 1.1 semantic/vocabulary field names for the given wire style.
+pub fn registry_entry_extended_keys(style: JsonWireStyle) -> RegistryEntryExtendedKeys {
+    match style {
+        JsonWireStyle::JsCamel => RegistryEntryExtendedKeys {
+            vocabulary_system: "vocabularySystem",
+            vocabulary_version: "vocabularyVersion",
+            filter_max_depth: "maxDepth",
+            concept_uri: "conceptUri",
+            concept_system: "conceptSystem",
+            concept_code: "conceptCode",
+        },
+        JsonWireStyle::PythonSnake => RegistryEntryExtendedKeys {
+            vocabulary_system: "vocabulary_system",
+            vocabulary_version: "vocabulary_version",
+            filter_max_depth: "max_depth",
+            concept_uri: "concept_uri",
+            concept_system: "concept_system",
+            concept_code: "concept_code",
+        },
+    }
+}
+
 /// Keys for [`crate::assembler::assembly_result_to_json_value`] provenance rows + root.
 pub fn assembly_provenance_keys(style: JsonWireStyle) -> (&'static str, &'static str) {
     match style {

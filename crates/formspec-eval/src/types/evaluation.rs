@@ -125,6 +125,8 @@ pub struct EvalContext {
     pub subject: Option<EvalSubject>,
     /// Wall-clock instant for FEL `now()` / date helpers (ISO-8601 string).
     pub now_iso: Option<String>,
+    /// Active BCP 47 locale code for FEL `locale()` and localized helpers.
+    pub locale: Option<String>,
     /// Paths that were non-relevant in the prior evaluation cycle.
     pub previous_non_relevant: Option<Vec<String>>,
     /// Referenced row keys per `(groupPath, keyField)` enforced against removal on Submit (Core §4.2.2.2).

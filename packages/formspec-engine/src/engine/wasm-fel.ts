@@ -9,6 +9,7 @@ import type { ResolvedOptionListsInput, ResponseSubjectKeys } from '../interface
 /** Options object consumed by the WASM definition evaluator (JSON-serialized internally). */
 export function wasmEvaluateDefinitionPayload(options: {
     nowIso: string;
+    locale?: string;
     trigger?: 'continuous' | 'submit' | 'demand' | 'disabled';
     previousResult: Pick<EvalResult, 'nonRelevant'> | null;
     instances: Record<string, unknown>;
@@ -20,6 +21,7 @@ export function wasmEvaluateDefinitionPayload(options: {
     explanations?: DraftExplanation[];
 }): {
     nowIso: string;
+    locale?: string;
     trigger?: 'continuous' | 'submit' | 'demand' | 'disabled';
     previousNonRelevant: string[] | undefined;
     instances: Record<string, unknown>;
@@ -38,6 +40,7 @@ export function wasmEvaluateDefinitionPayload(options: {
         && Object.keys(options.referencedRowKeys).length > 0;
     return {
         nowIso: options.nowIso,
+        ...(options.locale ? { locale: options.locale } : {}),
         ...(options.trigger !== undefined ? { trigger: options.trigger } : {}),
         previousNonRelevant: options.previousResult?.nonRelevant,
         instances: options.instances,

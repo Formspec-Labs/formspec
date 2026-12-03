@@ -639,3 +639,20 @@ export function wasmValidateExtensionUsage(
     );
     return JSON.parse(resultJson);
 }
+
+/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence. */
+export function wasmResolveVocabulary(
+    registries: unknown[],
+    system: string,
+    version?: string,
+    filter?: import('./interfaces.js').VocabularyFilter,
+): import('./interfaces.js').ResolvedVocabulary {
+    assertWasmToolsReadySync();
+    const resultJson = wasmTools().resolveVocabulary(
+        JSON.stringify(registries),
+        system,
+        version,
+        filter ? JSON.stringify(filter) : undefined,
+    );
+    return JSON.parse(resultJson);
+}

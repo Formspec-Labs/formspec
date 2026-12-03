@@ -11,8 +11,10 @@ use formspec_core::subject_key::SubjectKey;
 use crate::fel_eval::{Fel, parse_host_expression};
 use crate::fel_json::{json_to_runtime_fel, json_to_runtime_fel_typed};
 use crate::interpolation::{Interpolated, interpolate_fel};
+use crate::registry_constraints::extension_constraints_from_registry_documents;
+use crate::registry_runtime::RegistryExtensionFunctions;
 use crate::scope::{ScopeData, ScopeIndex, Site, count_flat_rows};
-use crate::types::strip_indices;
+use crate::types::{ExtensionConstraint, strip_indices};
 use crate::{EvalOptions, EvaluationResult};
 
 /// Form-scope FEL state a host loads once per evaluation and reads many times.
@@ -20,7 +22,11 @@ use crate::{EvalOptions, EvaluationResult};
 pub struct HostFelContext {
     data_types: HashMap<String, String>,
     excluded_null: HashSet<String>,
+    /// Un-indexed item paths in the Definition.
     declarations: HashSet<String>,
+    /// Loaded registry constraints backing built-in FEL helpers.
+    extension_constraints: Vec<ExtensionConstraint>,
+    /// Structural index over evaluated field paths and repeat counts.
     index: ScopeIndex,
     state: ScopeData,
 }
@@ -189,6 +195,12 @@ impl HostFelContext {
             self.declarations.iter().cloned(),
             state.env.data.keys().cloned(),
         );
+        if let Some(docs) = snapshot
+            .get("registryDocuments")
+            .and_then(JsonValue::as_array)
+        {
+            self.extension_constraints = extension_constraints_from_registry_documents(docs);
+        }
         self.state = state;
         Ok(())
     }
@@ -265,6 +277,7 @@ impl HostFelContext {
             data_types,
             excluded_null,
             declarations: item_paths,
+            extension_constraints: options.extension_constraints.clone(),
             index,
             state,
         }
@@ -296,7 +309,13 @@ impl HostFelContext {
     ) -> Result<EvalResult, String> {
         let expr = parse_host_expression(expression)?;
         let env = self.site(current_item_path, replace_self_ref, now_iso);
-        Ok(Fel::new(extensions).evaluate(&expr, &env))
+        let registry_functions = RegistryExtensionFunctions::new(
+            extensions,
+            &self.extension_constraints,
+            now_iso,
+            self.state.env.locale.as_deref(),
+        );
+        Ok(Fel::new(Some(&registry_functions)).evaluate(&expr, &env))
     }
 
     /// [`HostFelContext::evaluate`] recording every evaluation step.
@@ -310,13 +329,19 @@ impl HostFelContext {
     ) -> Result<(EvalResult, Trace), String> {
         let expr = parse_host_expression(expression)?;
         let env = self.site(current_item_path, replace_self_ref, now_iso);
+        let registry_functions = RegistryExtensionFunctions::new(
+            extensions,
+            &self.extension_constraints,
+            now_iso,
+            self.state.env.locale.as_deref(),
+        );
         let mut trace = Trace::new();
         let result = evaluate_with(
             &expr,
             &env,
             EvaluatorOptions {
                 trace: Some(&mut trace),
-                extensions,
+                extensions: Some(&registry_functions),
                 ..EvaluatorOptions::default()
             },
         );
@@ -336,7 +361,13 @@ impl HostFelContext {
         extensions: Option<&dyn ExtensionFunctions>,
     ) -> Interpolated {
         let env = self.site(current_item_path, replace_self_ref, now_iso);
-        interpolate_fel(template, &env, Fel::new(extensions))
+        let registry_functions = RegistryExtensionFunctions::new(
+            extensions,
+            &self.extension_constraints,
+            now_iso,
+            self.state.env.locale.as_deref(),
+        );
+        interpolate_fel(template, &env, Fel::new(Some(&registry_functions)))
     }
 }
 

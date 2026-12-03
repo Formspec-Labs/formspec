@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use formspec_core::registry_client::{
-    self, Registry, parse_registry_entry_status, registry_entry_to_json_value,
-    registry_parse_summary_to_json_value, version_constraint_option,
+    self, Registry, parse_registry_entry_status, parse_vocabulary_filter_value,
+    registry_entry_to_json_value, registry_parse_summary_to_json_value, resolve_vocabulary_across,
+    resolved_vocabulary_to_json_value, version_constraint_option,
 };
 use formspec_core::{
     JsonWireStyle, extension_usage_issues_to_json_value, json_definition_items_tree_from_value,
@@ -85,4 +86,55 @@ pub fn validate_extension_usage_wasm(
     let issues = validate_extension_usage(&items, &registry);
     let json = extension_usage_issues_to_json_value(&issues);
     to_json_string(&json).map_err(|e| JsError::new(&e))
+}
+
+/// Resolve a terminology binding across loaded Registry documents with optional Ontology overrides.
+#[wasm_bindgen(js_name = "resolveVocabulary")]
+pub fn resolve_vocabulary_wasm(
+    registries_json: &str,
+    system: &str,
+    version: Option<String>,
+    filter_json: Option<String>,
+) -> Result<String, JsError> {
+    resolve_vocabulary_inner(
+        registries_json,
+        system,
+        version.as_deref(),
+        filter_json.as_deref(),
+    )
+    .map_err(|e| JsError::new(&e))
+}
+
+/// Parse JSON inputs, resolve vocabulary `system` across registries, and return camelCase JSON.
+pub(crate) fn resolve_vocabulary_inner(
+    registries_json: &str,
+    system: &str,
+    version: Option<&str>,
+    filter_json: Option<&str>,
+) -> Result<String, String> {
+    let raw_registries: Value = parse_value_str(registries_json, "registries JSON")?;
+    let docs = raw_registries
+        .as_array()
+        .ok_or("registries JSON must be an array")?;
+    let mut registries = Vec::with_capacity(docs.len());
+    for doc in docs {
+        registries.push(Registry::from_json(doc).map_err(|e| e.to_string())?);
+    }
+
+    let filter = match filter_json
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "null")
+    {
+        Some(raw_filter) => {
+            let filter_val: Value = parse_value_str(raw_filter, "filter JSON")?;
+            Some(parse_vocabulary_filter_value(&filter_val).map_err(|e| e.to_string())?)
+        }
+        None => None,
+    };
+
+    let version = version.filter(|s| !s.is_empty());
+    let resolved = resolve_vocabulary_across(&registries, system, version, filter.as_ref())
+        .map_err(|e| e.to_string())?;
+    let json = resolved_vocabulary_to_json_value(&resolved, JsonWireStyle::JsCamel);
+    to_json_string(&json)
 }

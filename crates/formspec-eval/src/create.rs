@@ -32,6 +32,10 @@ pub struct CreateOptions<'a> {
     pub now_iso: Option<String>,
     /// Current subject identity for FEL subject lookups.
     pub subject: Option<EvalSubject>,
+    /// Active BCP 47 locale code for FEL `locale()` and localized helpers.
+    pub locale: Option<String>,
+    /// Extension constraints and registry function declarations resolved from loaded registries.
+    pub extension_constraints: Vec<crate::ExtensionConstraint>,
     /// Host FEL extension functions.
     pub extensions: Option<&'a dyn ExtensionFunctions>,
 }
@@ -608,7 +612,13 @@ impl<'a> Creation<'a> {
             index.add_value_path(path);
         }
         let mut scope = ScopeData::for_values(&index, &flat.values, self.evaluation_options);
-        let fel = Fel::new(self.options.extensions);
+        let registry_functions = crate::registry_runtime::RegistryExtensionFunctions::new(
+            self.options.extensions,
+            &self.options.extension_constraints,
+            self.options.now_iso.as_deref(),
+            self.options.locale.as_deref(),
+        );
+        let fel = Fel::new(Some(&registry_functions));
         let definitions = crate::rebuild::parse_variables(definition);
         let expressions: Vec<_> = definitions
             .iter()
@@ -688,10 +698,12 @@ fn creation_evaluation_options<'a>(
     let mut instances = options.instances.clone();
     hydrate_inline_instances(definition, &mut instances);
     EvalOptions {
+        extension_constraints: options.extension_constraints.clone(),
         instances,
         extensions: options.extensions,
         context: EvalContext {
             now_iso: options.now_iso.clone(),
+            locale: options.locale.clone(),
             subject: options.subject.clone(),
             ..EvalContext::default()
         },

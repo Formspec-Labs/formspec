@@ -136,6 +136,7 @@ fn exact_decimals_still_enforce_registry_numeric_limits() {
             status: "stable".to_string(),
             deprecation_notice: None,
             compatibility_version: None,
+            ..Default::default()
         }]);
         let result = evaluate(&def, &HashMap::new(), &options);
         assert_eq!(result.validations.len(), 1, "{:?}", result.validations);

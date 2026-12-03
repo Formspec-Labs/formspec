@@ -203,6 +203,8 @@ pub enum ValidationCode {
     ExtensionRetired,
     /// Extension is deprecated for this context.
     ExtensionDeprecated,
+    /// Active extension constraint has no host evaluator or registered implementation.
+    UnsupportedExtension,
     /// Extension compatibility matrix mismatch.
     ExtensionCompatibilityMismatch,
     /// String does not match `pattern`.
@@ -241,6 +243,7 @@ impl ValidationCode {
             "UNRESOLVED_EXTENSION" => Self::UnresolvedExtension,
             "EXTENSION_RETIRED" => Self::ExtensionRetired,
             "EXTENSION_DEPRECATED" => Self::ExtensionDeprecated,
+            "UNSUPPORTED_EXTENSION" => Self::UnsupportedExtension,
             "EXTENSION_COMPATIBILITY_MISMATCH" => Self::ExtensionCompatibilityMismatch,
             "PATTERN_MISMATCH" => Self::PatternMismatch,
             "MAX_LENGTH_EXCEEDED" => Self::MaxLengthExceeded,
@@ -272,6 +275,7 @@ impl ValidationCode {
             ValidationCode::UnresolvedExtension => "UNRESOLVED_EXTENSION",
             ValidationCode::ExtensionRetired => "EXTENSION_RETIRED",
             ValidationCode::ExtensionDeprecated => "EXTENSION_DEPRECATED",
+            ValidationCode::UnsupportedExtension => "UNSUPPORTED_EXTENSION",
             ValidationCode::ExtensionCompatibilityMismatch => "EXTENSION_COMPATIBILITY_MISMATCH",
             ValidationCode::PatternMismatch => "PATTERN_MISMATCH",
             ValidationCode::MaxLengthExceeded => "MAX_LENGTH_EXCEEDED",

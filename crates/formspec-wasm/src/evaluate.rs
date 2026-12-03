@@ -6,13 +6,13 @@ use fel_core::ExtensionFunctions;
 use fel_core::exact_json::Value;
 use formspec_core::json_object_to_string_map;
 use formspec_eval::{
-    AnswerInput, AnswerState, EvalOptions, eval_host_context_from_json_map, evaluate,
-    evaluate_filed, evaluate_screener_document, evaluation_result_to_host_snapshot_json_value,
-    parse_answer_state,
+    AnswerInput, AnswerState, EvalOptions, ExtensionConstraintEvaluator,
+    eval_host_context_from_json_map, evaluate, evaluate_filed, evaluate_screener_document,
+    evaluation_result_to_host_snapshot_json_value, parse_answer_state,
 };
 use wasm_bindgen::prelude::*;
 
-use crate::extensions::FelExtensionHost;
+use crate::extensions::{ExtensionConstraintHost, FelExtensionHost};
 use crate::json_host::{parse_json_as, to_json_string};
 
 // ── Definition Evaluation ───────────────────────────────────────
@@ -28,23 +28,52 @@ pub fn evaluate_definition_wasm(
     data_json: &str,
     context_json: Option<String>,
     extensions: Option<FelExtensionHost>,
+    constraints: Option<ExtensionConstraintHost>,
 ) -> Result<String, JsError> {
-    evaluate_definition_inner(
+    evaluate_definition_with_constraints_inner(
         definition_json,
         data_json,
         context_json,
         extensions.as_ref().map(|e| e as &dyn ExtensionFunctions),
+        constraints
+            .as_ref()
+            .map(|c| c as &dyn ExtensionConstraintEvaluator),
     )
     .map_err(|e| JsError::new(&e))
 }
 
+#[cfg_attr(not(test), expect(dead_code))]
 pub(crate) fn evaluate_definition_inner(
     definition_json: &str,
     data_json: &str,
     context_json: Option<String>,
     extensions: Option<&dyn ExtensionFunctions>,
 ) -> Result<String, String> {
-    evaluate_definition_json(definition_json, data_json, context_json, extensions, false)
+    evaluate_definition_json(
+        definition_json,
+        data_json,
+        context_json,
+        extensions,
+        None,
+        false,
+    )
+}
+
+pub(crate) fn evaluate_definition_with_constraints_inner(
+    definition_json: &str,
+    data_json: &str,
+    context_json: Option<String>,
+    extensions: Option<&dyn ExtensionFunctions>,
+    constraint_evaluator: Option<&dyn ExtensionConstraintEvaluator>,
+) -> Result<String, String> {
+    evaluate_definition_json(
+        definition_json,
+        data_json,
+        context_json,
+        extensions,
+        constraint_evaluator,
+        false,
+    )
 }
 
 /// Prepare stable Response data and its submit verdict with the supplied clock.
@@ -58,12 +87,16 @@ pub fn evaluate_filed_wasm(
     data_json: &str,
     context_json: Option<String>,
     extensions: Option<FelExtensionHost>,
+    constraints: Option<ExtensionConstraintHost>,
 ) -> Result<String, JsError> {
     evaluate_definition_json(
         definition_json,
         data_json,
         context_json,
         extensions.as_ref().map(|e| e as &dyn ExtensionFunctions),
+        constraints
+            .as_ref()
+            .map(|c| c as &dyn ExtensionConstraintEvaluator),
         true,
     )
     .map_err(|e| JsError::new(&e))
@@ -74,12 +107,14 @@ fn evaluate_definition_json(
     data_json: &str,
     context_json: Option<String>,
     extensions: Option<&dyn ExtensionFunctions>,
+    constraint_evaluator: Option<&dyn ExtensionConstraintEvaluator>,
     settle: bool,
 ) -> Result<String, String> {
     let definition: Value = parse_json_as(definition_json, "definition JSON")?;
     let data_val: Value = parse_json_as(data_json, "data JSON")?;
 
     let data = json_object_to_string_map(&data_val);
+    let constraint_evaluators = constraint_evaluator.into_iter().collect();
 
     let options = match context_json {
         Some(context_json) => {
@@ -99,11 +134,13 @@ fn evaluate_definition_json(
                 context: bundle.context,
                 resolved_option_lists: bundle.resolved_option_lists,
                 extensions,
+                constraint_evaluators,
                 item_text: bundle.item_text,
             }
         }
         None => EvalOptions {
             extensions,
+            constraint_evaluators,
             ..EvalOptions::default()
         },
     };
@@ -242,7 +279,7 @@ pub fn create_repeat_row_wasm(
     .map_err(|error| JsError::new(&error))
 }
 
-fn create_inner(
+pub(crate) fn create_inner(
     definition_json: &str,
     data_json: &str,
     group_path: Option<&str>,
@@ -274,6 +311,8 @@ fn create_inner(
         pending_paths: strings("pendingPaths"),
         now_iso: bundle.context.now_iso,
         subject: bundle.context.subject,
+        locale: bundle.context.locale,
+        extension_constraints: bundle.constraints,
         extensions,
     };
     let created = match group_path {

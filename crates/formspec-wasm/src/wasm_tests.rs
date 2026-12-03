@@ -1608,4 +1608,174 @@ mod tests {
         let ok: Value = serde_json::from_str(&ok_raw).unwrap();
         assert_eq!(ok["validations"].as_array().unwrap().len(), 0);
     }
+
+    #[test]
+    fn resolve_vocabulary_inner_merges_ontology_and_refuses_collisions() {
+        use crate::registry::resolve_vocabulary_inner;
+
+        let reg1 = json!({
+            "$formspec": "1.0",
+            "kind": "registry",
+            "url": "urn:test:reg1",
+            "version": "1.0.0",
+            "status": "active",
+            "published": "2026-01-01T00:00:00Z",
+            "publisher": { "name": "Test Org" },
+            "entries": [{
+                "name": "x-org-states",
+                "category": "vocabulary",
+                "version": "1.0.0",
+                "status": "stable",
+                "description": "US states",
+                "vocabularySystem": "urn:iso:std:iso:3166:-2",
+                "vocabularyVersion": "2020",
+                "filter": { "include": ["US-CA", "US-NY"] },
+                "metadata": { "displayName": "US States" }
+            }]
+        });
+        let registries = json!([reg1]).to_string();
+        let resolved: Value = serde_json::from_str(
+            &resolve_vocabulary_inner(
+                &registries,
+                "urn:iso:std:iso:3166:-2",
+                Some("2025"),
+                Some(&json!({ "exclude": ["US-NY"] }).to_string()),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(resolved["system"], "urn:iso:std:iso:3166:-2");
+        assert_eq!(resolved["version"], "2025");
+        assert_eq!(resolved["filter"]["exclude"], json!(["US-NY"]));
+        assert_eq!(resolved["registryEntry"], "x-org-states");
+
+        let reg2 = json!({
+            "$formspec": "1.0",
+            "kind": "registry",
+            "url": "urn:test:reg2",
+            "version": "1.0.0",
+            "status": "active",
+            "published": "2026-01-01T00:00:00Z",
+            "publisher": { "name": "Other Org" },
+            "entries": [{
+                "name": "x-org-other-states",
+                "category": "vocabulary",
+                "version": "1.0.0",
+                "status": "stable",
+                "description": "Duplicate states",
+                "vocabularySystem": "urn:iso:std:iso:3166:-2"
+            }]
+        });
+        let err = resolve_vocabulary_inner(
+            &json!([reg1, reg2]).to_string(),
+            "urn:iso:std:iso:3166:-2",
+            None,
+            None,
+        )
+        .unwrap_err();
+        assert!(err.contains("multiple") || err.contains("Ambiguous"), "{err}");
+    }
+
+    #[test]
+    fn evaluate_definition_with_constraints_and_create_inner_support_registry_runtime() {
+        use crate::evaluate::{create_inner, evaluate_definition_with_constraints_inner};
+        use formspec_eval::{ExtensionConstraintEvaluator, ExtensionConstraintOutcome};
+
+        struct CustomCheck;
+        impl ExtensionConstraintEvaluator for CustomCheck {
+            fn supports(&self, extension_name: &str) -> Result<bool, String> {
+                Ok(extension_name == "x-org-prefix")
+            }
+
+            fn evaluate_constraint(
+                &self,
+                _extension_name: &str,
+                value: &fel_core::exact_json::Value,
+                config: Option<&fel_core::exact_json::Value>,
+                _item_path: &str,
+            ) -> ExtensionConstraintOutcome {
+                let prefix = config
+                    .and_then(|c| c.get("prefix"))
+                    .and_then(|p| p.as_str())
+                    .unwrap_or("PRE-");
+                if value.as_str().is_some_and(|s| s.starts_with(prefix)) {
+                    ExtensionConstraintOutcome::Pass
+                } else {
+                    ExtensionConstraintOutcome::Fail(Some(format!("Must start with {prefix}")))
+                }
+            }
+        }
+
+        let common_doc: Value = serde_json::from_str(include_str!(
+            "../../../registries/formspec-common.registry.json"
+        ))
+        .unwrap();
+        let custom_doc = json!({
+            "$formspec": "1.0",
+            "kind": "registry",
+            "url": "urn:test:custom",
+            "version": "1.0.0",
+            "status": "active",
+            "entries": [
+                { "name": "x-org-prefix", "category": "constraint", "status": "stable", "parameters": [{ "name": "v", "type": "string" }] },
+                { "name": "x-org-missing", "category": "constraint", "status": "stable", "parameters": [{ "name": "v", "type": "string" }] }
+            ]
+        });
+
+        let def = json!({
+            "$formspec": "1.0",
+            "url": "urn:test:wasm-registry-runtime",
+            "version": "1.0.0",
+            "title": "WASM Runtime",
+            "items": [
+                { "key": "card", "type": "field", "dataType": "string", "extensions": { "x-formspec-luhn": true } },
+                { "key": "code", "type": "field", "dataType": "string", "extensions": { "x-org-prefix": { "prefix": "OK-" } } },
+                { "key": "missingRule", "type": "field", "dataType": "string", "extensions": { "x-org-missing": true } },
+                { "key": "dob", "type": "field", "dataType": "date" },
+                { "key": "age", "type": "field", "dataType": "integer", "initialValue": "=x_formspec_age($dob)" }
+            ],
+            "binds": [
+                { "path": "age", "calculate": "x_formspec_age($dob)" }
+            ]
+        });
+
+        let context = json!({
+            "nowIso": "2026-06-15T00:00:00Z",
+            "locale": "pl",
+            "registryDocuments": [common_doc, custom_doc]
+        })
+        .to_string();
+
+        let eval_out: Value = serde_json::from_str(
+            &evaluate_definition_with_constraints_inner(
+                &def.to_string(),
+                &json!({ "card": "4111111111111112", "code": "NOPE", "dob": "2000-06-15" }).to_string(),
+                Some(context.clone()),
+                None,
+                Some(&CustomCheck),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(eval_out["values"]["age"], 26);
+        let validations = eval_out["validations"].as_array().unwrap();
+        assert!(validations.iter().any(|v| v["path"] == "card" && v["code"] == "CONSTRAINT_FAILED"));
+        assert!(validations.iter().any(|v| v["path"] == "code" && v["code"] == "CONSTRAINT_FAILED" && v["message"] == "Must start with OK-"));
+        assert!(validations.iter().any(|v| v["path"] == "missingRule" && v["code"] == "UNSUPPORTED_EXTENSION"));
+
+        let created: Value = serde_json::from_str(
+            &create_inner(
+                &def.to_string(),
+                &json!({ "dob": "2000-06-15" }).to_string(),
+                None,
+                Some(&context),
+                None,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(created["refused"], false);
+        assert_eq!(created["data"]["age"], 26);
+    }
 }

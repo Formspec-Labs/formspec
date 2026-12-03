@@ -12,6 +12,39 @@ use crate::registry_constraints::{
 use crate::resolved_options::ResolvedOptionLists;
 use crate::types::{EvalContext, EvalSubject, EvalTrigger, ExtensionConstraint, ItemTextRequest};
 
+/// Outcome returned by a host [`ExtensionConstraintEvaluator`] for one field value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExtensionConstraintOutcome {
+    /// Extension constraint is satisfied (no validation error).
+    Pass,
+    /// Extension constraint failed with an optional validation message override.
+    Fail(Option<String>),
+    /// Host evaluator failed at runtime and must fail closed with an author diagnostic.
+    Error(String),
+    /// Evaluator does not handle this extension name; allow fallbacks or fail closed.
+    Unsupported,
+}
+
+/// Host-supplied evaluator for registry `constraint` extensions (Core §8.1).
+pub trait ExtensionConstraintEvaluator {
+    /// Returns whether this evaluator handles `extension_name`, or an error if availability probing failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error string when probing host support throws or returns an invalid value,
+    /// causing evaluation to fail closed.
+    fn supports(&self, extension_name: &str) -> Result<bool, String>;
+
+    /// Evaluate `extension_name` against `value` for the item at `item_path`.
+    fn evaluate_constraint(
+        &self,
+        extension_name: &str,
+        value: &Value,
+        config: Option<&Value>,
+        item_path: &str,
+    ) -> ExtensionConstraintOutcome;
+}
+
 /// Options for a single definition evaluation ([`crate::pipeline::evaluate`]).
 #[derive(Clone)]
 pub struct EvalOptions<'a> {
@@ -30,6 +63,8 @@ pub struct EvalOptions<'a> {
     /// Without them, a call to an extension function is a definition error
     /// (Core §3.10.1).
     pub extensions: Option<&'a dyn ExtensionFunctions>,
+    /// Host extension constraint evaluators (Core §8.1), tried before built-ins.
+    pub constraint_evaluators: Vec<&'a dyn ExtensionConstraintEvaluator>,
     /// Resolve Item text too ([`crate::EvaluationResult::item_text`]); `None` skips the text pass.
     pub item_text: Option<ItemTextRequest>,
 }
@@ -43,6 +78,7 @@ impl Default for EvalOptions<'_> {
             context: EvalContext::default(),
             resolved_option_lists: ResolvedOptionLists::default(),
             extensions: None,
+            constraint_evaluators: Vec::new(),
             item_text: None,
         }
     }
@@ -59,6 +95,13 @@ impl fmt::Debug for EvalOptions<'_> {
             .field(
                 "extensions",
                 &self.extensions.map(|_| "<host extension functions>"),
+            )
+            .field(
+                "constraint_evaluators",
+                &format_args!(
+                    "<{} host constraint evaluator(s)>",
+                    self.constraint_evaluators.len()
+                ),
             )
             .field("item_text", &self.item_text)
             .finish()
@@ -125,6 +168,7 @@ impl<'a> EvalOptions<'a> {
             },
             resolved_option_lists,
             extensions: None,
+            constraint_evaluators: Vec::new(),
             item_text: None,
         })
     }
@@ -180,6 +224,24 @@ impl<'a> EvalOptions<'a> {
     /// Resolve extension function calls through the host's `extensions` (Core §3.12).
     pub fn extensions(mut self, extensions: &'a dyn ExtensionFunctions) -> Self {
         self.extensions = Some(extensions);
+        self
+    }
+
+    /// Append a host-supplied extension constraint evaluator (Core §8.1).
+    pub fn constraint_evaluator(
+        mut self,
+        evaluator: &'a dyn ExtensionConstraintEvaluator,
+    ) -> Self {
+        self.constraint_evaluators.push(evaluator);
+        self
+    }
+
+    /// Replace host-supplied extension constraint evaluators (Core §8.1).
+    pub fn constraint_evaluators(
+        mut self,
+        evaluators: Vec<&'a dyn ExtensionConstraintEvaluator>,
+    ) -> Self {
+        self.constraint_evaluators = evaluators;
         self
     }
 }

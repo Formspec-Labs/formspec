@@ -12,11 +12,13 @@ use url::Url;
 use fel_core::parse;
 
 use crate::convert::resolve_value_by_path;
+use crate::eval_options::{ExtensionConstraintEvaluator, ExtensionConstraintOutcome};
 use crate::interpolation::interpolate_fel;
+use crate::registry_runtime::{evaluate_builtin_constraint, is_builtin_constraint};
 use crate::resolved_options::ResolvedOptionLists;
 use crate::types::{
-    ConstraintKind, ExtensionConstraint, ItemInfo, RemoteOptionSource, Severity, ValidationCode,
-    ValidationResult, ValidationSource,
+    ConstraintKind, EvalDiagnostic, ExtensionConstraint, ItemInfo, RemoteOptionSource, Severity,
+    ValidationCode, ValidationResult, ValidationSource,
 };
 
 use crate::value_predicate::is_empty_bind_value;
@@ -231,8 +233,10 @@ impl Validation<'_> {
             item,
             &val,
             &self.ext_by_name,
+            self.constraint_evaluators,
             self.formspec_version,
             &mut findings.results,
+            &mut findings.diagnostics,
         );
 
         // Cardinality check for repeatable groups
@@ -407,13 +411,15 @@ fn is_valid_uri(s: &str) -> bool {
     !s.is_empty() && Url::parse(s).is_ok()
 }
 
-/// Check extension constraints (pattern, maxLength, min/max, status, compatibility) for a field.
+/// Check extension constraints (pattern, maxLength, min/max, built-ins, host evaluators, status, compatibility) for a field.
 fn validate_extension_constraints(
     item: &ItemInfo,
     val: &Value,
     ext_by_name: &HashMap<&str, &ExtensionConstraint>,
+    constraint_evaluators: &[&dyn ExtensionConstraintEvaluator],
     formspec_version: &str,
     results: &mut Vec<ValidationResult>,
+    diagnostics: &mut Vec<EvalDiagnostic>,
 ) {
     for ext_name in &item.extensions {
         let Some(constraint) = ext_by_name.get(ext_name.as_str()) else {
@@ -486,6 +492,77 @@ fn validate_extension_constraints(
                     context: None,
                 });
             }
+        }
+
+        // Core §8.1.1 / Registry §3.2.2 non-interference: vocabulary/concept/function declarations never block item validation.
+        if matches!(
+            constraint.category.as_deref(),
+            Some("vocabulary" | "concept" | "function")
+        ) {
+            continue;
+        }
+
+        let has_declarative = constraint.pattern.is_some()
+            || constraint.max_length.is_some()
+            || constraint.minimum.is_some()
+            || constraint.maximum.is_some();
+        let mut supporting_evaluators = Vec::new();
+        let mut support_error: Option<String> = None;
+        for evaluator in constraint_evaluators {
+            match evaluator.supports(ext_name) {
+                Ok(true) => supporting_evaluators.push(*evaluator),
+                Ok(false) => {}
+                Err(err_message) => {
+                    support_error = Some(err_message);
+                    break;
+                }
+            }
+        }
+        if let Some(err_message) = support_error {
+            results.push(ValidationResult {
+                path: item.path.clone(),
+                severity: Severity::Error,
+                constraint_kind: ConstraintKind::Constraint,
+                code: ValidationCode::ConstraintFailed,
+                message: format!(
+                    "Extension constraint '{ext_name}' availability check failed: {err_message}"
+                ),
+                constraint: None,
+                source: Some(ValidationSource::External),
+                shape_id: None,
+                context: None,
+            });
+            diagnostics.push(EvalDiagnostic {
+                path: item.path.clone(),
+                expression: format!("extension:{ext_name}"),
+                shape_id: None,
+                code: Some("EXTENSION_CONSTRAINT_ERROR".to_owned()),
+                message: err_message,
+            });
+            continue;
+        }
+        let host_supports = !supporting_evaluators.is_empty();
+        let builtin_supports = is_builtin_constraint(ext_name);
+
+        if constraint.category.as_deref() == Some("constraint")
+            && !has_declarative
+            && !host_supports
+            && !builtin_supports
+        {
+            results.push(ValidationResult {
+                path: item.path.clone(),
+                severity: Severity::Error,
+                constraint_kind: ConstraintKind::Constraint,
+                code: ValidationCode::UnsupportedExtension,
+                message: format!(
+                    "Extension constraint '{ext_name}' has no host or built-in evaluator"
+                ),
+                constraint: None,
+                source: Some(ValidationSource::External),
+                shape_id: None,
+                context: None,
+            });
+            continue;
         }
 
         // Skip value constraints if the value is null/empty (§3.8.1)
@@ -574,6 +651,111 @@ fn validate_extension_constraints(
                     });
                 }
             }
+        }
+
+        // Host custom constraint evaluators take precedence over built-in constraint handlers.
+        let config = item.extension_configs.get(ext_name.as_str());
+        let mut handled = false;
+        for evaluator in supporting_evaluators {
+            match evaluator.evaluate_constraint(ext_name, val, config, &item.path) {
+                ExtensionConstraintOutcome::Unsupported => {}
+                ExtensionConstraintOutcome::Pass => {
+                    handled = true;
+                    break;
+                }
+                ExtensionConstraintOutcome::Fail(message) => {
+                    results.push(ValidationResult {
+                        path: item.path.clone(),
+                        severity: Severity::Error,
+                        constraint_kind: ConstraintKind::Constraint,
+                        code: ValidationCode::ConstraintFailed,
+                        message: message.unwrap_or_else(|| format!("Must be a valid {label}")),
+                        constraint: None,
+                        source: Some(ValidationSource::External),
+                        shape_id: None,
+                        context: None,
+                    });
+                    handled = true;
+                    break;
+                }
+                ExtensionConstraintOutcome::Error(err_message) => {
+                    results.push(ValidationResult {
+                        path: item.path.clone(),
+                        severity: Severity::Error,
+                        constraint_kind: ConstraintKind::Constraint,
+                        code: ValidationCode::ConstraintFailed,
+                        message: format!(
+                            "Extension constraint '{ext_name}' evaluation failed: {err_message}"
+                        ),
+                        constraint: None,
+                        source: Some(ValidationSource::External),
+                        shape_id: None,
+                        context: None,
+                    });
+                    diagnostics.push(EvalDiagnostic {
+                        path: item.path.clone(),
+                        expression: format!("extension:{ext_name}"),
+                        shape_id: None,
+                        code: Some("EXTENSION_CONSTRAINT_ERROR".to_owned()),
+                        message: err_message,
+                    });
+                    handled = true;
+                    break;
+                }
+            }
+        }
+
+        if !handled && builtin_supports {
+            match evaluate_builtin_constraint(ext_name, val, label) {
+                ExtensionConstraintOutcome::Pass => {
+                    handled = true;
+                }
+                ExtensionConstraintOutcome::Fail(message) => {
+                    results.push(ValidationResult {
+                        path: item.path.clone(),
+                        severity: Severity::Error,
+                        constraint_kind: ConstraintKind::Constraint,
+                        code: ValidationCode::ConstraintFailed,
+                        message: message.unwrap_or_else(|| format!("Must be a valid {label}")),
+                        constraint: None,
+                        source: Some(ValidationSource::External),
+                        shape_id: None,
+                        context: None,
+                    });
+                    handled = true;
+                }
+                ExtensionConstraintOutcome::Error(err_message) => {
+                    results.push(ValidationResult {
+                        path: item.path.clone(),
+                        severity: Severity::Error,
+                        constraint_kind: ConstraintKind::Constraint,
+                        code: ValidationCode::ConstraintFailed,
+                        message: err_message,
+                        constraint: None,
+                        source: Some(ValidationSource::External),
+                        shape_id: None,
+                        context: None,
+                    });
+                    handled = true;
+                }
+                ExtensionConstraintOutcome::Unsupported => {}
+            }
+        }
+
+        if !handled && constraint.category.as_deref() == Some("constraint") && !has_declarative {
+            results.push(ValidationResult {
+                path: item.path.clone(),
+                severity: Severity::Error,
+                constraint_kind: ConstraintKind::Constraint,
+                code: ValidationCode::UnsupportedExtension,
+                message: format!(
+                    "Extension constraint '{ext_name}' has no host or built-in evaluator"
+                ),
+                constraint: None,
+                source: Some(ValidationSource::External),
+                shape_id: None,
+                context: None,
+            });
         }
     }
 }

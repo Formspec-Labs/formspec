@@ -278,7 +278,8 @@
         "UNRESOLVED_EXTENSION",
         "EXTENSION_COMPATIBILITY_MISMATCH",
         "EXTENSION_RETIRED",
-        "EXTENSION_DEPRECATED"
+        "EXTENSION_DEPRECATED",
+        "UNSUPPORTED_EXTENSION"
       ],
       "description": "Standard validation result codes that every runtime MUST emit identically. The leading codes are the reserved built-in codes in Core §2.5.1 and validation-result.schema.json. The remaining codes are registry extensions. Shape-level and external codes such as BUDGET_SUM_MISMATCH and EIN_NOT_FOUND are user-defined."
     },

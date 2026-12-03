@@ -101,7 +101,13 @@ pub(crate) fn recalculate_phase(
     aggregates: &mut AggregateMemo,
     resolve_text: bool,
 ) -> Recalculated {
-    let fel = Fel::new(options.extensions);
+    let registry_functions = crate::registry_runtime::RegistryExtensionFunctions::new(
+        options.extensions,
+        &options.extension_constraints,
+        options.context.now_iso.as_deref(),
+        options.context.locale.as_deref(),
+    );
+    let fel = Fel::new(Some(&registry_functions));
     let mut values = data.clone();
 
     let mut state = ScopeData::for_values(index, &values, options);

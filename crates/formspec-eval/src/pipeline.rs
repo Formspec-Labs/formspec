@@ -8,6 +8,7 @@ use crate::output_data::build_output_data;
 use crate::rebuild;
 use crate::rebuild_item_tree;
 use crate::recalculate::{CalculateOrder, Recalculated, recalculate_phase};
+use crate::registry_runtime::RegistryExtensionFunctions;
 use crate::revalidate::revalidate_scoped;
 use crate::runtime_context::{apply_previous_non_relevant, hydrate_inline_instances};
 use crate::scope::{AggregateMemo, ScopeIndex};
@@ -158,9 +159,15 @@ pub(crate) fn creation_refusal(
                 .cloned()
         })
         .or_else(|| {
+            let registry_functions = RegistryExtensionFunctions::new(
+                options.extensions,
+                &options.extension_constraints,
+                options.context.now_iso.as_deref(),
+                options.context.locale.as_deref(),
+            );
             prepared
                 .extension_calls
-                .check(options.extensions)
+                .check(Some(&registry_functions), &options.extension_constraints)
                 .into_iter()
                 .next()
         })
@@ -285,7 +292,15 @@ fn evaluate_prepared_with_held(
     if !prepared.definition_errors.is_empty() {
         return Err(prepared.definition_errors.clone());
     }
-    let call_errors = prepared.extension_calls.check(options.extensions);
+    let registry_functions = RegistryExtensionFunctions::new(
+        options.extensions,
+        &options.extension_constraints,
+        options.context.now_iso.as_deref(),
+        options.context.locale.as_deref(),
+    );
+    let call_errors = prepared
+        .extension_calls
+        .check(Some(&registry_functions), &options.extension_constraints);
     if !call_errors.is_empty() {
         return Err(call_errors);
     }
@@ -507,6 +522,13 @@ fn evaluate_prepared_with_held(
     let data = build_output_data(&items, &index.counts, &values, &flat.undeclared, default_nrb);
     if options.trigger == types::EvalTrigger::Submit && !context.referenced_row_keys.is_empty() {
         check_row_references_on_submit(definition, &data, &context.referenced_row_keys, &mut validations);
+    }
+    if options.trigger != types::EvalTrigger::Disabled {
+        validations.extend(
+            prepared
+                .extension_calls
+                .lifecycle_findings(&options.extension_constraints),
+        );
     }
     let undeclared_data_paths: Vec<String> = flat
         .undeclared

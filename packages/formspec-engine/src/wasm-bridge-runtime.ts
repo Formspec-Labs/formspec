@@ -178,6 +178,9 @@ export function wasmEvalFelWithContextEnvelope(
 /** Host extension functions (Core §3.12) handed to evaluating exports; Rust calls `arity` and `invoke`. */
 export type FelExtensionHost = import('../wasm-pkg-runtime/formspec_wasm_runtime.js').FelExtensionHost;
 
+/** Host extension constraint evaluators (Core §8.1) handed to evaluating exports. */
+export type ExtensionConstraintHost = import('../wasm-pkg-runtime/formspec_wasm_runtime.js').ExtensionConstraintHost;
+
 /** Throws when `name` may not be an extension function: a FEL built-in or reserved word (Core §3.12). */
 export function wasmCheckFelExtensionName(name: string): void {
     wasm().checkFelExtensionName(name);
@@ -401,6 +404,8 @@ export function wasmItemLocationAtPath<T = any>(
 /** Sources and Response context available during creation. */
 export interface WasmCreateOptions {
     nowIso?: string;
+    locale?: string;
+    registryDocuments?: unknown[];
     instances?: Record<string, unknown>;
     pendingInstances?: string[];
     pendingPaths?: string[];
@@ -468,6 +473,7 @@ export function wasmCreateRepeatRow(
 
 type WasmEvaluationContext = {
     nowIso?: string;
+    locale?: string;
     trigger?: 'continuous' | 'submit' | 'demand' | 'disabled';
     previousNonRelevant?: string[];
     instances?: Record<string, unknown>;
@@ -525,8 +531,9 @@ export function wasmEvaluateDefinition(
     data: Record<string, unknown>,
     context?: WasmEvaluationContext,
     extensions?: FelExtensionHost,
+    constraints?: ExtensionConstraintHost,
 ): WasmEvaluation {
-    return runWasmEvaluation(wasm().evaluateDefinition, definition, data, context, extensions);
+    return runWasmEvaluation(wasm().evaluateDefinition, definition, data, context, extensions, constraints);
 }
 
 /** Prepare stable Response data and its submit verdict. Throws if the data do not converge. */
@@ -535,8 +542,9 @@ export function wasmEvaluateFiled(
     data: Record<string, unknown>,
     context?: WasmEvaluationContext,
     extensions?: FelExtensionHost,
+    constraints?: ExtensionConstraintHost,
 ): WasmEvaluation {
-    return runWasmEvaluation(wasm().evaluateFiled, definition, data, context, extensions);
+    return runWasmEvaluation(wasm().evaluateFiled, definition, data, context, extensions, constraints);
 }
 
 function runWasmEvaluation(
@@ -545,12 +553,14 @@ function runWasmEvaluation(
     data: Record<string, unknown>,
     context?: WasmEvaluationContext,
     extensions?: FelExtensionHost,
+    constraints?: ExtensionConstraintHost,
 ): WasmEvaluation {
     const resultJson = evaluate(
         JSON.stringify(definition),
         JSON.stringify(data),
         context ? JSON.stringify(context) : undefined,
         extensions,
+        constraints,
     );
     const parsed = parseWasmJson(resultJson) as WasmEvaluation;
     parsed.undeclaredDataPaths ??= [];

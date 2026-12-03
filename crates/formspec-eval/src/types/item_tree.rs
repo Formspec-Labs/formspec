@@ -112,6 +112,9 @@ pub struct ItemInfo {
     /// Whether `prePopulate.editable: false` locks this field.
     pub pre_populate_locked: bool,
     /// Child items.
+    /// Extension configs declared on this item (non-false, non-null values from `item.extensions`).
+    pub extension_configs: std::collections::HashMap<String, Value>,
+    /// Child items.
     pub children: Vec<ItemInfo>,
 }
 
@@ -150,6 +153,7 @@ impl Default for ItemInfo {
             pre_populate_instance: None,
             pre_populate_path: None,
             pre_populate_locked: false,
+            extension_configs: std::collections::HashMap::new(),
             children: Vec::new(),
         }
     }

@@ -165,7 +165,103 @@ pub struct RegistryEntry {
     /// `access-class` payload (`token` or `prefix`, plus `maps`): REQUIRED on
     /// `access-class` entries.
     pub class_shape: Option<serde_json::Value>,
+
+    /// `vocabulary` terminology system URI: REQUIRED on `vocabulary` entries.
+    pub vocabulary_system: Option<String>,
+
+    /// `vocabulary` terminology version string.
+    pub vocabulary_version: Option<String>,
+
+    /// `vocabulary` subset constraints limiting included/excluded codes.
+    pub filter: Option<VocabularyFilter>,
+
+    /// `concept` globally unique IRI: REQUIRED on `concept` entries.
+    pub concept_uri: Option<String>,
+
+    /// `concept` defining ontology or code system URI.
+    pub concept_system: Option<String>,
+
+    /// `concept` short code within `concept_system`.
+    pub concept_code: Option<String>,
+
+    /// Descriptive and presentation metadata (`displayName`, `felName`, etc.).
+    pub metadata: Option<serde_json::Value>,
 }
+
+/// Subset constraints for a terminology vocabulary (extension-registry.md §3.2).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VocabularyFilter {
+    /// Root code for hierarchical filtering (`ancestor`).
+    pub ancestor: Option<String>,
+    /// Maximum depth from `ancestor` (`maxDepth`).
+    pub max_depth: Option<u64>,
+    /// Explicit list of included codes (`include`).
+    pub include: Option<Vec<String>>,
+    /// Explicit list of excluded codes (`exclude`).
+    pub exclude: Option<Vec<String>>,
+}
+
+impl VocabularyFilter {
+    /// Check whether `code` satisfies `include` and `exclude` lists.
+    #[must_use]
+    pub fn allows_code(&self, code: &str) -> bool {
+        if let Some(include) = &self.include
+            && !include.iter().any(|allowed| allowed == code)
+        {
+            return false;
+        }
+        if let Some(exclude) = &self.exclude
+            && exclude.iter().any(|denied| denied == code)
+        {
+            return false;
+        }
+        true
+    }
+}
+
+/// Resolved vocabulary metadata after merging Ontology overrides onto Registry defaults (§7.9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedVocabulary {
+    /// Terminology system URI.
+    pub system: String,
+    /// Effective terminology version (`Ontology` binding takes precedence over Registry).
+    pub version: Option<String>,
+    /// Effective subset filter (`Ontology` binding takes precedence over Registry).
+    pub filter: Option<VocabularyFilter>,
+    /// Name of the backing Registry entry when matched.
+    pub registry_entry: Option<String>,
+    /// Descriptive metadata inherited from the backing Registry entry.
+    pub metadata: Option<serde_json::Value>,
+}
+
+/// Errors raised when resolving a vocabulary fails closed (§2.2 collisions or invalid URI).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VocabularyResolutionError {
+    /// Supplied terminology system URI was blank or whitespace-padded.
+    EmptySystem,
+    /// Multiple loaded Registry declarations claim the same vocabulary system (§2.2).
+    AmbiguousVocabulary {
+        /// Colliding vocabulary system URI.
+        system: String,
+        /// Participating Registry entry names.
+        entries: Vec<String>,
+    },
+}
+
+impl std::fmt::Display for VocabularyResolutionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EmptySystem => f.write_str("vocabulary system URI must be non-empty"),
+            Self::AmbiguousVocabulary { system, entries } => write!(
+                f,
+                "ambiguous vocabulary system '{system}': multiple registry declarations ({})",
+                entries.join(", ")
+            ),
+        }
+    }
+}
+
+impl std::error::Error for VocabularyResolutionError {}
 
 /// Function/constraint parameter declaration.
 #[derive(Debug, Clone)]

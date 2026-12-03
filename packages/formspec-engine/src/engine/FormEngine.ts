@@ -19,6 +19,11 @@ import type {
 } from '@formspec-org/types';
 import { freezeSourceMetadata, readSourceResult, sourceErrorMessage } from './instance-source.js';
 import { diffEvalResults, type EvalDiagnostic, type EvalResult, type EvalValidation } from '../diff.js';
+import {
+    ExtensionConstraintEvaluators,
+    type ExtensionConstraintEvaluatorFn,
+    type ExtensionConstraintRegistration,
+} from '../extension-constraints.js';
 import { FelExtensionFunctions, type FelExtensionFunctionRegistration } from '../extension-functions.js';
 import type {
     SetValueOptions,
@@ -177,6 +182,8 @@ export class FormEngine implements IFormEngine {
     private readonly _registryEntries = new Map<string, RegistryEntry>();
     /** Host FEL extension functions (Core §3.12), passed to every Rust evaluation. */
     private readonly _extensionFunctions = new FelExtensionFunctions();
+    /** Host extension constraint evaluators (Core §8.1), tried before built-in validators. */
+    private readonly _extensionConstraints = new ExtensionConstraintEvaluators();
     private readonly _explanationState: ReadonlyEngineSignal<ExplanationState>;
     private readonly _explanationRefreshVersion: EngineSignal<number>;
     private _pendingExplanationState: {
@@ -259,6 +266,7 @@ export class FormEngine implements IFormEngine {
             issuerFetcher,
             issuerOverride,
             extensionFunctions,
+            extensionConstraints,
         } = options;
         this._instanceSourceResolver = options.instanceSourceResolver;
         this._responseSubject = cloneValue(options.responseSubject ?? undefined);
@@ -337,6 +345,9 @@ export class FormEngine implements IFormEngine {
         }
         for (const [name, registration] of Object.entries(extensionFunctions ?? {})) {
             this._extensionFunctions.register(name, registration);
+        }
+        for (const [name, registration] of Object.entries(extensionConstraints ?? {})) {
+            this._extensionConstraints.register(name, registration);
         }
         if (registryEntries) {
             for (const entry of registryEntries) {
@@ -1023,6 +1034,8 @@ export class FormEngine implements IFormEngine {
     private creationContext(pendingPaths?: string[]) {
         return {
             nowIso: this.nowISO(),
+            ...(this._runtimeContext.locale ? { locale: this._runtimeContext.locale } : {}),
+            registryDocuments: this._registryDocuments,
             instances: this.instanceData,
             pendingInstances: [...this._pendingInstanceSources],
             pendingPaths,
@@ -1982,6 +1995,14 @@ export class FormEngine implements IFormEngine {
         this._evaluate();
     }
 
+    public registerExtensionConstraint(
+        name: string,
+        registration: ExtensionConstraintRegistration | ExtensionConstraintEvaluatorFn,
+    ): void {
+        this._extensionConstraints.register(name, registration);
+        this._evaluate();
+    }
+
     public setRegistryEntries(entries: RegistryEntry[]): void {
         this._registryEntries.clear();
         for (const entry of entries) {
@@ -2594,6 +2615,7 @@ export class FormEngine implements IFormEngine {
                 dateFormats: this._localeStore.dateFormats() ?? undefined,
                 meta: this._runtimeContext.meta,
                 subjectKeys: this._responseSubject?.keys,
+                registryDocuments: this._registryDocuments,
             })));
             this._felContext.key = key;
         }
@@ -2798,6 +2820,7 @@ export class FormEngine implements IFormEngine {
             data,
             wasmEvaluateDefinitionPayload({
                 nowIso: this.nowISO(),
+                locale: this._runtimeContext.locale,
                 previousResult,
                 instances: this.instanceData,
                 registryDocuments: this._registryDocuments,
@@ -2806,6 +2829,7 @@ export class FormEngine implements IFormEngine {
                 subjectKeys: this._responseSubject?.keys,
             }),
             this._extensionFunctions,
+            this._extensionConstraints,
         ) as EvalResult;
         const refusal = baseResult.validations.find(result => this.isCalculationRefusal(result.code));
         if (refusal && constructing) {
@@ -2881,6 +2905,7 @@ export class FormEngine implements IFormEngine {
             data,
             wasmEvaluateDefinitionPayload({
                 nowIso,
+                locale: this._runtimeContext.locale,
                 trigger,
                 previousResult: options.data === undefined ? this._fullResult : null,
                 explanations: this._explanations.value,
@@ -2894,6 +2919,7 @@ export class FormEngine implements IFormEngine {
                 ...(trigger === 'submit' ? { referencedRowKeys: this._referencedRowKeys } : {}),
             }),
             this._extensionFunctions,
+            this._extensionConstraints,
         ) as EvalResult;
         return trigger === 'submit' || result.refused ? result : this.shapedEvalResult(result);
     }

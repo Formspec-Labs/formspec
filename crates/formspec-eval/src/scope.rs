@@ -385,6 +385,7 @@ impl ScopeData {
         if let Some(now_iso) = options.context.now_iso.as_deref() {
             state.env.set_now_from_iso(now_iso);
         }
+        state.env.locale.clone_from(&options.context.locale);
         state.env.instances = options
             .instances
             .iter()

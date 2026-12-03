@@ -8,8 +8,119 @@
 //! reserved-word rule in `fel-core` for registration.
 
 use fel_core::{ExtensionFunctions, Value, check_extension_name};
+use formspec_eval::{ExtensionConstraintEvaluator, ExtensionConstraintOutcome};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen(typescript_custom_section)]
+const EXTENSION_CONSTRAINT_HOST_TS: &str = r#"
+/** Host-supplied evaluators for Registry 1.1 `constraint` extensions (Core §8.1). */
+export interface ExtensionConstraintHost {
+    /** Returns whether this host evaluator handles `extensionName`. */
+    supports(extensionName: string): boolean;
+    /**
+     * Evaluate `extensionName` against JSON `valueJson` and optional JSON `configJson` at `itemPath`.
+     * Returns JSON `{ status: "pass" | "fail" | "unsupported", message?: string }`.
+     */
+    evaluate(
+        extensionName: string,
+        valueJson: string,
+        configJson: string | undefined,
+        itemPath: string,
+    ): string;
+}
+"#;
+
+#[wasm_bindgen]
+extern "C" {
+    /// JS object implementing `ExtensionConstraintHost`.
+    #[wasm_bindgen(typescript_type = "ExtensionConstraintHost")]
+    pub type ExtensionConstraintHost;
+
+    #[wasm_bindgen(method, catch, js_name = "supports")]
+    fn js_supports(this: &ExtensionConstraintHost, extension_name: &str) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch, js_name = "evaluate")]
+    fn js_evaluate(
+        this: &ExtensionConstraintHost,
+        extension_name: &str,
+        value_json: &str,
+        config_json: Option<&str>,
+        item_path: &str,
+    ) -> Result<JsValue, JsValue>;
+}
+
+impl ExtensionConstraintEvaluator for ExtensionConstraintHost {
+    fn supports(&self, extension_name: &str) -> Result<bool, String> {
+        match self.js_supports(extension_name) {
+            Ok(val) => val.as_bool().ok_or_else(|| {
+                format!(
+                    "extension constraint host supports('{extension_name}') must return a boolean"
+                )
+            }),
+            Err(thrown) => Err(thrown_message(&thrown)),
+        }
+    }
+
+    fn evaluate_constraint(
+        &self,
+        extension_name: &str,
+        value: &fel_core::exact_json::Value,
+        config: Option<&fel_core::exact_json::Value>,
+        item_path: &str,
+    ) -> ExtensionConstraintOutcome {
+        let value_json = value.to_string();
+        let config_json = config.map(ToString::to_string);
+        let raw = match self.js_evaluate(
+            extension_name,
+            &value_json,
+            config_json.as_deref(),
+            item_path,
+        ) {
+            Ok(js_val) => match js_val.as_string() {
+                Some(text) => text,
+                None => {
+                    return ExtensionConstraintOutcome::Error(
+                        "extension constraint host must return a JSON string".into(),
+                    );
+                }
+            },
+            Err(thrown) => return ExtensionConstraintOutcome::Error(thrown_message(&thrown)),
+        };
+
+        let parsed = match fel_core::exact_json::from_str(&raw) {
+            Ok(val) => val,
+            Err(err) => {
+                return ExtensionConstraintOutcome::Error(format!(
+                    "extension constraint result is not valid JSON: {err}"
+                ));
+            }
+        };
+
+        let Some(obj) = parsed.as_object() else {
+            return ExtensionConstraintOutcome::Error(
+                "extension constraint result must be a JSON object".into(),
+            );
+        };
+        let Some(status) = obj.get("status").and_then(fel_core::exact_json::Value::as_str) else {
+            return ExtensionConstraintOutcome::Error(
+                "extension constraint result must include a string 'status'".into(),
+            );
+        };
+        match status {
+            "pass" => ExtensionConstraintOutcome::Pass,
+            "fail" => ExtensionConstraintOutcome::Fail(
+                obj.get("message")
+                    .and_then(fel_core::exact_json::Value::as_str)
+                    .map(str::to_owned),
+            ),
+            "unsupported" => ExtensionConstraintOutcome::Unsupported,
+            other => ExtensionConstraintOutcome::Error(format!(
+                "unknown extension constraint status '{other}'"
+            )),
+        }
+    }
+}
 
 #[wasm_bindgen(typescript_custom_section)]
 const FEL_EXTENSION_HOST_TS: &str = r#"

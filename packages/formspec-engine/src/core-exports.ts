@@ -47,6 +47,7 @@ export type {
     RemoteOptionsState,
     ResolvedOptionListsInput,
     ResolvedOptionListsSnapshot,
+    ResolvedVocabulary,
     RewriteMap,
     RuntimeMappingResult,
     SchemaValidationError,
@@ -55,6 +56,7 @@ export type {
     SchemaValidatorSchemas,
     SetValueOptions,
     SubmitEvaluationSnapshot,
+    VocabularyFilter,
     WriteSource,
 } from './interfaces.js';
 export {
@@ -68,6 +70,11 @@ export {
 } from './engine/warning-explanations.js';
 export type { EvalDiagnostic } from './diff.js';
 export type { FelExtensionFunctionRegistration } from './extension-functions.js';
+export type {
+    ExtensionConstraintEvaluationResult,
+    ExtensionConstraintEvaluatorFn,
+    ExtensionConstraintRegistration,
+} from './extension-constraints.js';
 export type { ValidationProfile } from '@formspec-org/types';
 export type {
     ActionRefFinding,

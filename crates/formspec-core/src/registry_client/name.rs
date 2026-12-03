@@ -34,3 +34,26 @@ pub(super) fn is_valid_extension_name(name: &str) -> bool {
         }
     }
 }
+
+/// Convert a valid `x-*` extension name to its canonical underscore FEL identifier.
+///
+/// FEL identifiers disallow `-` (`fel-core` lexer), so Registry entries such as
+/// `x-formspec-age` bind in FEL under `x_formspec_age`. Returns `None` when `name`
+/// is not a valid Formspec extension identifier.
+#[must_use]
+pub fn registry_name_to_fel_name(name: &str) -> Option<String> {
+    is_valid_extension_name(name).then(|| name.replace('-', "_"))
+}
+
+/// Convert a canonical underscore FEL extension identifier back to `x-*`.
+///
+/// Returns `None` unless replacing `_` with `-` produces a valid Formspec
+/// extension identifier matching `^x-[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$`.
+#[must_use]
+pub fn fel_name_to_registry_name(fel_name: &str) -> Option<String> {
+    if !fel_name.starts_with("x_") || fel_name.contains('-') {
+        return None;
+    }
+    let candidate = fel_name.replace('_', "-");
+    is_valid_extension_name(&candidate).then_some(candidate)
+}

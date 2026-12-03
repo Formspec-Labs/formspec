@@ -43,8 +43,11 @@ import {
     wasmTryLiftConditionGroup,
     wasmValidateExtensionUsage,
     wasmValidateLifecycleTransition,
+    wasmResolveVocabulary,
     wasmWellKnownRegistryUrl,
 } from '../wasm-bridge-tools.js';
+
+export type { ResolvedVocabulary, VocabularyFilter } from '../interfaces.js';
 
 export { analyzeExpressionInDefinition, getDefinitionInstanceReads, checkInstanceProjection, type InstanceProjectionDiagnostic, type ProjectionConsumer } from '../wasm-bridge-tools.js';
 
@@ -101,6 +104,7 @@ export const lintDocument = wasmLintDocument;
 export const parseRegistry = wasmParseRegistry;
 export const findRegistryEntry = wasmFindRegistryEntry;
 export const validateLifecycleTransition = wasmValidateLifecycleTransition;
+export const resolveVocabulary = wasmResolveVocabulary;
 export const wellKnownRegistryUrl = wasmWellKnownRegistryUrl;
 export const deriveJsonLdContext = wasmDeriveJsonLdContext;
 export type { JsonLdContextDiagnostic } from '../wasm-bridge-tools.js';

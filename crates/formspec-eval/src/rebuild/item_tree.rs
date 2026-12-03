@@ -235,6 +235,16 @@ fn build_item_info_from_ctx(
             .and_then(|pp| pp.get("editable"))
             .and_then(Value::as_bool)
             == Some(false),
+        extension_configs: item
+            .get("extensions")
+            .and_then(|v| v.as_object())
+            .map(|obj| {
+                obj.iter()
+                    .filter(|(_, val)| !matches!(val, Value::Bool(false) | Value::Null))
+                    .map(|(k, val)| (k.clone(), val.clone()))
+                    .collect()
+            })
+            .unwrap_or_default(),
         children,
     };
     apply_bind(&mut info, &bind);

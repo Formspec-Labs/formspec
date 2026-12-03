@@ -23,6 +23,7 @@ export {
     lintDocument,
     parseRegistry,
     findRegistryEntry,
+    resolveVocabulary,
     validateLifecycleTransition,
     wellKnownRegistryUrl,
     generateChangelog,

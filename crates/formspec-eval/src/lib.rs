@@ -46,6 +46,7 @@ mod eval_options;
 mod output_data;
 mod pipeline;
 mod registry_constraints;
+mod registry_runtime;
 mod resolved_options;
 mod runtime_context;
 mod scope;
@@ -71,7 +72,9 @@ pub use eval_json::{
     evaluation_result_to_json_value_styled, item_text_request_from_json_object,
     resolved_option_lists_from_json_object,
 };
-pub use eval_options::{EvalOptions, recheck_eval_options};
+pub use eval_options::{
+    EvalOptions, ExtensionConstraintEvaluator, ExtensionConstraintOutcome, recheck_eval_options,
+};
 pub use host_context::HostFelContext;
 pub use nrb::{apply_nrb, collect_held_non_relevant_values, is_empty_held_value, resolve_nrb};
 pub use output_data::filed_response_data_matches;

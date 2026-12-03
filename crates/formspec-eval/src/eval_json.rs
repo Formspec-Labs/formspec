@@ -372,6 +372,10 @@ fn parse_eval_context(ctx_obj: &Map<String, Value>) -> Result<EvalContext, Strin
             .or_else(|| ctx_obj.get("now_iso"))
             .and_then(|v| v.as_str())
             .map(str::to_string),
+        locale: ctx_obj
+            .get("locale")
+            .and_then(|v| v.as_str())
+            .map(str::to_string),
         previous_non_relevant,
         referenced_row_keys,
     })

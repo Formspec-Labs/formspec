@@ -9,7 +9,7 @@ use crate::extension_analysis::RegistryEntryStatus;
 
 use super::types::{
     ContactPoint, ExtensionCategory, Parameter, Publisher, RegistryEntry, RegistryError,
-    RegistryWarning,
+    RegistryWarning, VocabularyFilter,
 };
 
 pub(super) fn parse_publisher(
@@ -194,6 +194,104 @@ fn parse_parameter(val: &Value) -> Option<Parameter> {
     })
 }
 
+pub(super) fn parse_vocabulary_filter(
+    val: &Value,
+    index: usize,
+) -> Result<VocabularyFilter, RegistryError> {
+    let obj = val.as_object().ok_or_else(|| {
+        RegistryError::InvalidEntry(index, "vocabulary filter must be an object".into())
+    })?;
+
+    for key in obj.keys() {
+        if !matches!(
+            key.as_str(),
+            "ancestor" | "maxDepth" | "include" | "exclude"
+        ) {
+            return Err(RegistryError::InvalidEntry(
+                index,
+                format!("unknown property in vocabulary filter: {key}"),
+            ));
+        }
+    }
+
+    let ancestor = obj
+        .get("ancestor")
+        .map(|v| {
+            v.as_str().map(String::from).ok_or_else(|| {
+                RegistryError::InvalidEntry(index, "filter.ancestor must be a string".into())
+            })
+        })
+        .transpose()?;
+
+    let max_depth = obj
+        .get("maxDepth")
+        .map(|v| {
+            v.as_u64().filter(|&d| d >= 1).ok_or_else(|| {
+                RegistryError::InvalidEntry(
+                    index,
+                    "filter.maxDepth must be an integer >= 1".into(),
+                )
+            })
+        })
+        .transpose()?;
+
+    let parse_code_list = |key: &str| -> Result<Option<Vec<String>>, RegistryError> {
+        obj.get(key)
+            .map(|v| {
+                let arr = v.as_array().ok_or_else(|| {
+                    RegistryError::InvalidEntry(index, format!("filter.{key} must be an array"))
+                })?;
+                if arr.is_empty() {
+                    return Err(RegistryError::InvalidEntry(
+                        index,
+                        format!("filter.{key} must contain at least one code"),
+                    ));
+                }
+                arr.iter()
+                    .map(|item| {
+                        item.as_str().map(String::from).ok_or_else(|| {
+                            RegistryError::InvalidEntry(
+                                index,
+                                format!("filter.{key} entries must be strings"),
+                            )
+                        })
+                    })
+                    .collect()
+            })
+            .transpose()
+    };
+
+    Ok(VocabularyFilter {
+        ancestor,
+        max_depth,
+        include: parse_code_list("include")?,
+        exclude: parse_code_list("exclude")?,
+    })
+}
+
+/// Parse an Ontology/Registry vocabulary filter object from JSON.
+///
+/// # Errors
+///
+/// Returns [`RegistryError`] when `val` is not an object or contains invalid filter fields.
+pub fn parse_vocabulary_filter_value(val: &Value) -> Result<VocabularyFilter, RegistryError> {
+    parse_vocabulary_filter(val, 0)
+}
+
+fn entry_optional_string(
+    obj: &Map<String, Value>,
+    key: &str,
+    index: usize,
+) -> Result<Option<String>, RegistryError> {
+    obj.get(key)
+        .map(|v| {
+            v.as_str().map(String::from).ok_or_else(|| {
+                RegistryError::InvalidEntry(index, format!("{key} must be a string"))
+            })
+        })
+        .transpose()
+}
+
 pub(super) fn parse_entry(val: &Value, index: usize) -> Result<RegistryEntry, RegistryError> {
     let obj = val
         .as_object()
@@ -273,6 +371,16 @@ pub(super) fn parse_entry(val: &Value, index: usize) -> Result<RegistryEntry, Re
     let row = obj.get("row").cloned();
     let category_shape = obj.get("categoryShape").cloned();
     let class_shape = obj.get("classShape").cloned();
+    let vocabulary_system = entry_optional_string(obj, "vocabularySystem", index)?;
+    let vocabulary_version = entry_optional_string(obj, "vocabularyVersion", index)?;
+    let filter = obj
+        .get("filter")
+        .map(|v| parse_vocabulary_filter(v, index))
+        .transpose()?;
+    let concept_uri = entry_optional_string(obj, "conceptUri", index)?;
+    let concept_system = entry_optional_string(obj, "conceptSystem", index)?;
+    let concept_code = entry_optional_string(obj, "conceptCode", index)?;
+    let metadata = obj.get("metadata").cloned();
 
     Ok(RegistryEntry {
         name,
@@ -293,5 +401,12 @@ pub(super) fn parse_entry(val: &Value, index: usize) -> Result<RegistryEntry, Re
         row,
         category_shape,
         class_shape,
+        vocabulary_system,
+        vocabulary_version,
+        filter,
+        concept_uri,
+        concept_system,
+        concept_code,
+        metadata,
     })
 }
