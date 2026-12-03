@@ -454,7 +454,23 @@ function planSlot<TComponent>(
             { unitRef, experienceRef: binding.experienceRef },
           ),
         );
+        if (binding.role === 'interactive-workflow') {
+          unit.workflowRole = 'interactive-workflow';
+          unit.workflowStatus = 'unbound';
+          unit.workflowReason = 'unit-unresolved';
+        }
+        return { ...shared, slotType: 'experience-unit', unit };
       }
+
+      evaluateExperienceUnitWorkflowBinding({
+        slot,
+        binding,
+        unit,
+        bindingRoute,
+        context,
+        site,
+        diagnostics,
+      });
       return { ...shared, slotType: 'experience-unit', unit };
     }
 
@@ -672,6 +688,292 @@ function planSlot<TComponent>(
   // No `default` arm, deliberately. A sixth slot type must break the build here
   // rather than fall through to a shrug at runtime.
   return exhaustive(slot.slotType);
+}
+
+const INTERACTIVE_WORKFLOW_SLOT_TYPES = new Set<string>([
+  'module-widget',
+  'definition-form',
+  'draft-start',
+  'screener',
+  'form-status',
+]);
+
+function surfaceSlotIsInteractive(
+  routesById: ReadonlyMap<string, readonly SurfaceRoute[]>,
+  candidate: SurfaceSlot,
+  visitedRouteIds: ReadonlySet<string>,
+): boolean {
+  if (INTERACTIVE_WORKFLOW_SLOT_TYPES.has(candidate.slotType)) return true;
+  if (candidate.slotType !== 'embed-route') return false;
+  const routeRef = ownString(candidate.binding as Record<string, unknown>, 'routeRef');
+  if (!routeRef || visitedRouteIds.has(routeRef)) return false;
+  const targets = routesById.get(routeRef) ?? [];
+  if (targets.length !== 1) return false;
+  const nextVisited = new Set(visitedRouteIds);
+  nextVisited.add(routeRef);
+  return targets[0]!.slots.some((child) =>
+    surfaceSlotIsInteractive(routesById, child, nextVisited),
+  );
+}
+
+function collectSurfaceWorkflowCoverage(
+  routesById: ReadonlyMap<string, readonly SurfaceRoute[]>,
+  slots: readonly SurfaceSlot[],
+  visitedRouteIds: ReadonlySet<string>,
+): { actionIds: Set<string>; definitionUrls: Set<string> } {
+  const actionIds = new Set<string>();
+  const definitionUrls = new Set<string>();
+  const visit = (candidate: SurfaceSlot, visited: ReadonlySet<string>): void => {
+    const binding = (candidate.binding ?? {}) as Record<string, unknown>;
+    if (candidate.slotType === 'module-widget') {
+      const actionBindings = ownRecord(binding, 'actionBindings');
+      if (actionBindings) {
+        for (const rawEntry of Object.values(actionBindings)) {
+          if (!isStrictPlainRecord(rawEntry)) continue;
+          const actionRef = ownString(rawEntry, 'actionRef');
+          if (actionRef) actionIds.add(actionRef);
+        }
+      }
+      return;
+    }
+    if (candidate.slotType === 'definition-form') {
+      const definitionRef = ownString(binding, 'definitionRef');
+      if (definitionRef) definitionUrls.add(definitionRef);
+      return;
+    }
+    if (candidate.slotType === 'embed-route') {
+      const routeRef = ownString(binding, 'routeRef');
+      if (!routeRef || visited.has(routeRef)) return;
+      const targets = routesById.get(routeRef) ?? [];
+      if (targets.length !== 1) return;
+      const nextVisited = new Set(visited);
+      nextVisited.add(routeRef);
+      for (const child of targets[0]!.slots) {
+        visit(child, nextVisited);
+      }
+    }
+  };
+  for (const candidate of slots) visit(candidate, visitedRouteIds);
+  return { actionIds, definitionUrls };
+}
+
+function findUnboundUnitActionRefs(
+  unit: ExperienceUnitPlan,
+  responseActions: readonly ResponseActionsDocumentLike[],
+  coverage: { actionIds: ReadonlySet<string>; definitionUrls: ReadonlySet<string> },
+): string[] {
+  const actionRefs = unit.unit?.actionRefs;
+  if (!Array.isArray(actionRefs) || actionRefs.length === 0) return [];
+  const unbound: string[] = [];
+  const seen = new Set<string>();
+  for (const rawRef of actionRefs) {
+    const id = typeof rawRef?.id === 'string' ? rawRef.id : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const resolved = findUniquePlainAction(responseActions, id);
+    if (!resolved) continue;
+    const scope = resolved.document.scope;
+    const targetDefinition = resolved.document.targetDefinition?.url;
+    const boundByWidget = coverage.actionIds.has(id);
+    const boundByForm =
+      scope !== 'app'
+      && typeof targetDefinition === 'string'
+      && coverage.definitionUrls.has(targetDefinition);
+    if (!boundByWidget && !boundByForm) {
+      unbound.push(id);
+    }
+  }
+  return unbound;
+}
+
+function evaluateExperienceUnitWorkflowBinding<TComponent>(input: {
+  slot: SurfaceSlot;
+  binding: Readonly<Record<string, unknown>>;
+  unit: ExperienceUnitPlan;
+  bindingRoute: SurfaceRoute;
+  context: SlotPlanContext<TComponent>;
+  site: SurfaceDiagnosticSite;
+  diagnostics: SurfaceDiagnostic[];
+}): void {
+  const { slot, binding, unit, bindingRoute, context, site, diagnostics } = input;
+  const surfaceVersion = context.handle.surface.$formspecSurface;
+  const hasRole = Object.prototype.hasOwnProperty.call(binding, 'role');
+  const hasImplementedBy = Object.prototype.hasOwnProperty.call(binding, 'implementedBy');
+  const rawRole = hasRole ? binding.role : undefined;
+  const rawImplementedBy = hasImplementedBy ? binding.implementedBy : undefined;
+
+  if ((hasRole || hasImplementedBy) && surfaceVersion !== '0.4') {
+    unit.workflowRole = rawRole === 'interactive-workflow' ? 'interactive-workflow' : 'rationale';
+    unit.workflowStatus = 'unbound';
+    unit.workflowReason = 'surface-version-unsupported';
+    diagnostics.push(
+      surfaceDiagnostic(
+        'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+        `Slot "${slot.id}" uses Surface 0.4 interactive workflow fields (role/implementedBy) on Surface ${String(surfaceVersion)}.`,
+        site,
+        { unitRef: unit.unitRef, reason: 'surface-version-unsupported', surfaceVersion },
+      ),
+    );
+    return;
+  }
+
+  const routesById = new Map<string, SurfaceRoute[]>();
+  for (const candidate of context.handle.surface.routes) {
+    routesById.set(candidate.id, [...(routesById.get(candidate.id) ?? []), candidate]);
+  }
+  const visitedRoot = new Set<string>([bindingRoute.id]);
+  const responseActions = context.responseActions ?? [];
+
+  if (rawRole === 'interactive-workflow') {
+    unit.workflowRole = 'interactive-workflow';
+    const implementedBy = Array.isArray(rawImplementedBy)
+      ? rawImplementedBy.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+      : [];
+    if (!hasImplementedBy || implementedBy.length === 0) {
+      unit.workflowStatus = 'unbound';
+      unit.workflowReason = 'implemented-by-missing';
+      diagnostics.push(
+        surfaceDiagnostic(
+          'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+          `Interactive workflow slot "${slot.id}" ("${unit.unitRef}") names no sibling interactive slots in implementedBy.`,
+          site,
+          { unitRef: unit.unitRef, reason: 'implemented-by-missing' },
+        ),
+      );
+      return;
+    }
+
+    const siblingById = new Map<string, SurfaceSlot[]>();
+    for (const candidate of bindingRoute.slots) {
+      siblingById.set(candidate.id, [...(siblingById.get(candidate.id) ?? []), candidate]);
+    }
+
+    const missingSlots: string[] = [];
+    const nonInteractiveSlots: string[] = [];
+    const validInteractiveSlots: SurfaceSlot[] = [];
+    for (const targetSlotId of implementedBy) {
+      const matches = siblingById.get(targetSlotId) ?? [];
+      if (matches.length !== 1) {
+        missingSlots.push(targetSlotId);
+        continue;
+      }
+      const targetSlot = matches[0]!;
+      if (
+        targetSlotId === slot.id
+        || !surfaceSlotIsInteractive(routesById, targetSlot, visitedRoot)
+      ) {
+        nonInteractiveSlots.push(targetSlotId);
+        continue;
+      }
+      validInteractiveSlots.push(targetSlot);
+    }
+
+    unit.implementedBy = implementedBy;
+    if (missingSlots.length > 0 || nonInteractiveSlots.length > 0) {
+      const reason = missingSlots.length > 0
+        ? 'implemented-by-unresolved'
+        : 'implemented-by-not-interactive';
+      unit.workflowStatus = 'unbound';
+      unit.workflowReason = reason;
+      diagnostics.push(
+        surfaceDiagnostic(
+          'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+          missingSlots.length > 0
+            ? `Interactive workflow slot "${slot.id}" ("${unit.unitRef}") references missing sibling slot(s): ${missingSlots.join(', ')}.`
+            : `Interactive workflow slot "${slot.id}" ("${unit.unitRef}") references non-interactive sibling slot(s): ${nonInteractiveSlots.join(', ')}.`,
+          site,
+          {
+            unitRef: unit.unitRef,
+            reason,
+            implementedBy,
+            ...(missingSlots.length > 0 ? { missingSlots } : {}),
+            ...(nonInteractiveSlots.length > 0 ? { nonInteractiveSlots } : {}),
+          },
+        ),
+      );
+      return;
+    }
+
+    const coverage = collectSurfaceWorkflowCoverage(routesById, validInteractiveSlots, visitedRoot);
+    const unbound = findUnboundUnitActionRefs(unit, responseActions, coverage);
+    if (unbound.length > 0) {
+      unit.workflowStatus = 'unbound';
+      unit.unboundActionRefs = unbound;
+      unit.workflowReason = 'experience-unit-actions-unbound';
+      diagnostics.push(
+        surfaceDiagnostic(
+          'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+          `Interactive workflow slot "${slot.id}" ("${unit.unitRef}") does not bind unit actionRefs [${unbound.join(', ')}] through implementedBy [${implementedBy.join(', ')}].`,
+          site,
+          {
+            unitRef: unit.unitRef,
+            reason: 'experience-unit-actions-unbound',
+            implementedBy,
+            unboundActionRefs: unbound,
+          },
+        ),
+      );
+      return;
+    }
+
+    unit.workflowStatus = 'bound';
+    return;
+  }
+
+  if (hasRole && rawRole !== 'rationale') {
+    unit.workflowRole = 'rationale';
+    unit.workflowStatus = 'unbound';
+    unit.workflowReason = 'workflow-role-invalid';
+    diagnostics.push(
+      surfaceDiagnostic(
+        'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+        `Experience-unit slot "${slot.id}" declares unrecognized workflow role ${JSON.stringify(rawRole)}.`,
+        site,
+        { unitRef: unit.unitRef, reason: 'workflow-role-invalid', role: rawRole },
+      ),
+    );
+    return;
+  }
+
+  if (hasImplementedBy) {
+    unit.workflowRole = 'rationale';
+    unit.workflowStatus = 'unbound';
+    unit.workflowReason = 'implemented-by-without-interactive-role';
+    diagnostics.push(
+      surfaceDiagnostic(
+        'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+        `Experience-unit slot "${slot.id}" declares implementedBy without role "interactive-workflow".`,
+        site,
+        { unitRef: unit.unitRef, reason: 'implemented-by-without-interactive-role' },
+      ),
+    );
+    return;
+  }
+
+  const coverage = collectSurfaceWorkflowCoverage(routesById, bindingRoute.slots, visitedRoot);
+  const unbound = findUnboundUnitActionRefs(unit, responseActions, coverage);
+  if (unbound.length > 0) {
+    unit.workflowRole = 'rationale';
+    unit.workflowStatus = 'unbound';
+    unit.unboundActionRefs = unbound;
+    unit.workflowReason = 'experience-unit-actions-unbound';
+    diagnostics.push(
+      surfaceDiagnostic(
+        'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
+        `Experience-unit slot "${slot.id}" ("${unit.unitRef}") declares actionRefs [${unbound.join(', ')}] with no interactive slot binding them on route "${bindingRoute.id}".`,
+        site,
+        {
+          unitRef: unit.unitRef,
+          reason: 'experience-unit-actions-unbound',
+          unboundActionRefs: unbound,
+        },
+      ),
+    );
+    return;
+  }
+
+  unit.workflowRole = 'rationale';
+  unit.workflowStatus = 'rationale';
 }
 
 function exhaustive(value: never): never {

@@ -698,13 +698,27 @@ the screen exists. It is review metadata, not customer interface content.
 - **Resolution.** `binding.unitRef` resolves to a `units[].id` in the resolved
   Experience document; `binding.experienceRef` disambiguates when the bundle
   carries more than one Experience.
-- **Customer rendering obligation.** In the normal customer-facing mode, a
-  shell MUST render no element, text, placeholder, or unresolved-state copy for
-  an `experience-unit` slot. This includes the slot wrapper and the slot's own
-  `title`. Resolution diagnostics still reach the host diagnostic channel.
+- **Customer rendering obligation.** For a passive (`role: "rationale"` or
+  omitted without unbound `actionRefs`) or properly bound
+  (`role: "interactive-workflow"` whose `implementedBy` slots and unit
+  `actionRefs` are bound) `experience-unit` slot, a shell in customer-facing
+  mode MUST render no element, text, placeholder, or unresolved-state copy for
+  the slot. This includes the slot wrapper and the slot's own `title`.
+  Resolution diagnostics still reach the host diagnostic channel.
+- **Unbound interactive workflow slots fail closed.** When an `experience-unit`
+  slot declares `role: "interactive-workflow"` without valid sibling
+  interactive `implementedBy` slots, OR when a resolved Experience unit carries
+  resolved `actionRefs[]` that no interactive slot on the route (or no
+  `implementedBy` slot when `role: "interactive-workflow"`) binds, the shell
+  MUST report `EXPERIENCE-UNIT-WORKFLOW-UNBOUND` and MUST NOT silently return
+  `null` in customer mode. Instead, the shell renders the slot as unavailable
+  using the closed localized `slotUnavailableExperienceUnit` string (marking
+  the slot with `data-workflow-status="unbound"`).
 - **Explicit review mode.** An authoring or debug host MAY opt in to rendering
   the resolved unit's `title` and Need references or descriptions for review.
-  That mode MUST be explicit and MUST NOT be the customer default. It **MUST
+  That mode MUST be explicit and MUST NOT be the customer default. When the
+  unit is also an unbound interactive workflow, review mode renders the
+  unavailable alert alongside the review metadata. It **MUST
   NOT** derive fields, controls, widgets, ordering, or page structure from
   `itemRefs`, `conceptRefs`, or `actionRefs`.
   [experience-spec](../experience/experience-spec.md) §1.4.1 prohibition
@@ -1749,6 +1763,7 @@ app-construction diagnostics delivers the minority of them.
 | `SLOT-BINDING-INCOMPLETE` | `error` | A slot binding lacks a field its `slotType` requires. |
 | `DEFINITION-FORM-DATA-UNAVAILABLE` | `error` | A `definition-form` initial-data binding cannot resolve, authorize, load, validate, or map its exact Data Source (§3.1). |
 | `EXPERIENCE-UNIT-UNRESOLVED` | `error` | An `experience-unit` binding names no unit in the resolved Experience. |
+| `EXPERIENCE-UNIT-WORKFLOW-UNBOUND` | `error` | An `experience-unit` slot declares an interactive workflow (`role: "interactive-workflow"`) or binds a unit with resolved `actionRefs[]`, but no valid sibling interactive slot on the route binds that workflow (§3.2). |
 | `WIDGET-UNDECLARED` | `error` | A `module-widget` binding names a widget no Registry in the bundle declares. |
 | `WIDGET-UNIMPLEMENTED` | `error` | The Registry declares the widget; nothing the host registered implements it. |
 | `WIDGET-DELIVERY-CONTRACT-MISMATCH` | `error` | A registered widget implementation does not declare the exact delivery contract id, Registry entry version, and rendered-config inventory required by the resolved Registry entry. The shell refuses to render it. |
@@ -1781,6 +1796,22 @@ unavailable until the host policy or authored source changes.
 
 Stated for the codes whose boundaries are contested. The remainder fire exactly
 as their table row reads.
+
+**`EXPERIENCE-UNIT-WORKFLOW-UNBOUND`** — interactive workflow slot has no
+rendering sibling. Severity `error`. Surface Shell Core class.
+
+- *Fires when:* an `experience-unit` slot declares `role: "interactive-workflow"`
+  without valid sibling interactive `implementedBy` slots (missing, unresolved,
+  self-referential, or non-interactive), OR a resolved Experience unit carries
+  resolved `actionRefs[]` that no interactive slot on that route (or no
+  `implementedBy` slot when `role: "interactive-workflow"`) binds directly or
+  transitively through `embed-route`. The shell renders the unavailable slot
+  state instead of silently returning `null`.
+- *Does not fire when:* the `experience-unit` slot is passive rationale (`role`
+  omitted or `"rationale"`) with no unbound resolved `actionRefs[]`; the slot
+  declares `role: "interactive-workflow"` with valid interactive `implementedBy`
+  slots binding every resolved `actionRefs[]` on the unit; or the unit itself
+  fails to resolve (`EXPERIENCE-UNIT-UNRESOLVED` owns that defect).
 
 **`ROUTE-HANDLE-AMBIGUOUS`** — duplicate composed identity. Severity `error`.
 Surface Shell Core class.

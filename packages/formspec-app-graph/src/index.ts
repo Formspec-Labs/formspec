@@ -139,6 +139,7 @@ export {
   validateSurfaceDefinitionSlots,
 } from './surface-definition-slots.js';
 export {
+  SURFACE_EXPERIENCE_UNIT_CODES,
   validateSurfaceExperienceUnits,
 } from './surface-experience-units.js';
 export {

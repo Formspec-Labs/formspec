@@ -330,6 +330,63 @@ Cross-document slot bindings, such as `definition-form.binding.definitionRef`
 and `experience-unit.binding.unitRef`, are resolved by the app/bundle graph and
 are outside this Surface-local rule.
 
+### Experience-unit boundary and interactive workflow slots (v0.4)
+
+An `experience-unit` slot links a route to Experience task intent and review
+rationale. It MUST NOT synthesize controls, widgets, forms, or layout from
+Experience `itemRefs`, `conceptRefs`, or `actionRefs`
+([Experience §1.4.1](../experience/experience-spec.md#141-conformance-prohibitions)).
+
+Surface 0.4 adds optional `role` and `implementedBy` fields on
+`experience-unit.binding` so authors cannot leave an intended interactive
+workflow as a silent null-rendered placeholder:
+
+- `role`: OPTIONAL closed enum `"rationale" | "interactive-workflow"`.
+  - `"rationale"` (or omitted when the referenced Experience unit carries no
+    unbound `actionRefs`) marks the slot as passive authoring/review metadata.
+    Customer renderers emit no DOM for it.
+  - `"interactive-workflow"` marks the slot as anchoring an interactive
+    workflow that MUST be rendered by one or more explicit sibling interactive
+    slots on the same route.
+- `implementedBy`: REQUIRED when `role` is `"interactive-workflow"` and
+  FORBIDDEN otherwise. A non-empty, unique array of sibling `slots[].id` values
+  on the same route. Every referenced slot MUST resolve to an interactive slot
+  type (`module-widget`, `definition-form`, `draft-start`, `screener`,
+  `form-status`, or an `embed-route` whose embedded route transitively contains
+  at least one interactive slot) and MUST NOT name itself, another
+  `experience-unit`, or `static-content`.
+
+Surface 0.2 and 0.3 MUST refuse `role` and `implementedBy` on `experience-unit`
+bindings.
+
+App-graph validation MUST fail closed with
+`APP-GRAPH-SURFACE-EXPERIENCE-UNIT-WORKFLOW-UNBOUND` when:
+
+1. An `experience-unit` slot declares `role: "interactive-workflow"` and
+   `implementedBy` is missing, empty, references a missing slot, or references
+   a non-interactive slot (including an `embed-route` that resolves to no
+   interactive slot).
+2. An `experience-unit` slot (whether `role` is `"interactive-workflow"` or
+   omitted) resolves to an Experience unit declaring `actionRefs[]` whose
+   resolved Response Action id is not bound on that route. An action id counts
+   as bound on the route when:
+   - a `module-widget` slot (directly or transitively via `embed-route`) maps
+     one of its `actionBindings[*].actionRef` entries to that exact action id;
+     or
+   - the action is response-scoped and a `definition-form` slot (directly or
+     transitively via `embed-route`) mounts the action's exact
+     `targetDefinition.url`.
+   When `role` is `"interactive-workflow"`, every resolved `actionRef.id` on
+   the unit MUST be bound by at least one slot named in `implementedBy`
+   (directly or transitively via a referenced `embed-route`).
+
+Authoring facades MUST refuse removing a route slot or changing its `slotType`
+away from an interactive slot type while a surviving `experience-unit` slot's
+`implementedBy` still references it. At runtime, if an unbound interactive
+`experience-unit` slot reaches route planning, the Surface Shell MUST report
+`EXPERIENCE-UNIT-WORKFLOW-UNBOUND` and render an explicit unavailable state
+instead of silently returning `null` ([Surface Shell §3.2](surface-shell-spec.md#32-experience-unit)).
+
 ### Form-status binding
 
 Surface 0.4 adds `form-status`. An optional `binding.placement: "band"` places
@@ -625,6 +682,27 @@ widget contract whose confirmation fields it knows. Processors MUST NOT use
 implicit browser dialogs or product-specific host logic as a substitute for
 this structured state.
 
+### Standard domain-neutral workflow widget contracts
+
+To replace unbound `experience-unit` workflow placeholders without introducing
+program-specific React components, the starter module-widget contract table
+defines four domain-neutral multi-actor workflow delivery contracts (all
+consuming qualified Data Sources inputs, static `binding.config`, and
+`actionBindings` routed exclusively through `emitAction`):
+
+| Delivery contract | Standard widget names | Required data inputs | Standard action outputs | Fail-closed safety contract |
+|---|---|---|---|---|
+| `@formspec-org/surface-react/ReviewQueue@0.1` | `ReviewQueue`, `x-review-queue` | `items` | `inspect`, `approve`, `return`, `reopen` | Renders only host-delivered rows; enforces per-action status allowlists, required rationale/comment text before emitting when configured, and structured two-step confirmation when declared. |
+| `@formspec-org/surface-react/DesignationConfirmation@0.1` | `DesignationConfirmation`, `x-designation-confirmation` | `designation`, `actor` | `confirm`, `decline` | Displays the authored preimage statement and summary facts; refuses tenant chrome on non-`intake` routes; requires an explicit, initially unchecked attestation acknowledgement before `confirm` can emit; enforces required decline rationale when configured. |
+| `@formspec-org/surface-react/EntityClosureGuard@0.1` | `EntityClosureGuard`, `x-entity-closure-guard` | `entity` | `close`, `remove` | Fails closed on missing or invalid `referenceCount`; withholds destructive `remove` whenever `referenceCount > 0` and explains active references; requires a valid ISO calendar `closedOn` date (`YYYY-MM-DD`) and structured two-step confirmation for safe `close`; requires structured two-step confirmation for `remove` only when `referenceCount === 0`. |
+| `@formspec-org/surface-react/AuthorizedExport@0.1` | `AuthorizedExport`, `x-authorized-export` | `exportScope` | `export` | Fails closed and withholds export controls whenever `exportScope.authorized !== true`; intersects authored `formats` with host-delivered `availableFormats`; binds host-delivered `subjectId` without user override; refuses unsafe artifact download schemes (admitting only `https:` or `blob:` URLs). |
+
+Hosts advertise shipped workflow widget contracts through `HostWidgetContracts`
+(matching `deliveryContractId`, `registryEntryVersion`, and
+`renderedConfigNodes`). Every rendered configuration node in each workflow
+widget carries its own `x-generation` Need anchor under strict trace
+validation.
+
 ### Transition trigger semantics
 
 Per `schemas/surface.schema.json:$defs.Transition.trigger`, a transition's
@@ -691,7 +769,7 @@ closes the v0.2 slot-type list at five values:
 | slotType | Binding shape | Renders |
 |---|---|---|
 | `definition-form` | `{ definitionRef: string, presentation?: string, initialData?: DefinitionFormInitialDataBinding, subjectKeys?: Record<string, string> }` | The bound Definition form. |
-| `experience-unit` | `{ experienceRef?: string, unitRef: string }` | Review-only Experience reasoning. Customer renderers emit no slot DOM or copy; explicit authoring/debug mode may show the resolved title and Needs. |
+| `experience-unit` | `{ experienceRef?: string, unitRef: string, role?: 'rationale'\|'interactive-workflow', implementedBy?: string[] }` (`role` and `implementedBy` require v0.4) | Review-only Experience reasoning when passive (`rationale`) or bound (`implementedBy` resolved). Unbound interactive workflow slots fail closed at validation and runtime instead of silently rendering `null`. |
 | `module-widget`   | `{ moduleId: string, widgetName: string, config?: object, dataBindings?: Record<inputName, {catalogRef, sourceRef, producer?}>, actionBindings?: Record<outputName, {actionRef}> }` | A widget supplied by a declared module. |
 | `static-content`  | `{ kind: heading\|text\|image\|divider, content: string, alt?: string, level?: 1..6 }`, with `alt` required exactly for `image` | Inline literal content or an authored image reference. |
 | `embed-route`     | `{ routeRef: string, mode?: string, params?: RouteParamMap }` | Another route from this Surface (modal/panel/dialog). |
@@ -800,13 +878,14 @@ Definition/App targets MUST NOT be redirected to a Screener. Locale 2.1 may targ
 the selected Screener. No task, draft, provider, signing or agency verification
 authority follows from a successful Screener destination.
 
-### 5.3 Form-status slots (v0.4)
+### 5.3 Form-status and interactive workflow slots (v0.4)
 
 The canonical schema URI is `https://formspec.org/schemas/surface/0.4`.
 The 0.3 schema remains at its published URI.
 Surface 0.4 retains the native Screener slot and adds form-status slots,
-draft-start slots, and draft review bindings as defined in §4. Surface 0.2
-and 0.3 MUST refuse all three additions.
+draft-start slots, draft review bindings, and explicit `experience-unit`
+interactive workflow bindings (`role`, `implementedBy`) as defined in §4.
+Surface 0.2 and 0.3 MUST refuse all four additions.
 Outcome Verification retains the revisions pinned in this document.
 
 ## 6. The `surface:<route-id>` URI scheme
@@ -878,6 +957,7 @@ A Surface document is conformance-coherent when:
    Response Actions retry/replay semantics, obsolete-completion refusal, and
    at-most-once transition navigation.
 9. Form-status entries resolve under §4 and satisfy the strict Need trace profile when active.
+10. Every `experience-unit` slot declaring `role: "interactive-workflow"` resolves `implementedBy` to sibling interactive route slots, and every resolved `actionRefs[].id` on a mounted Experience unit is bound on that route rather than silently rendering `null`.
 
 A non-form app (a bundle with `definitions: []` and a `surfaces: [...]`
 declaring routes with `experience-unit` / `module-widget` /

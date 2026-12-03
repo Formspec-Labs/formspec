@@ -524,17 +524,20 @@ export function rendersOwnHeading(plan: SlotPlan<SurfaceWidget>): boolean {
  */
 export function SurfaceSlotFrame(props: SurfaceSlotProps) {
   const { plan, showExperienceNeeds = false } = props;
-  if (plan.slotType === 'experience-unit' && !showExperienceNeeds) {
+  const isUnboundWorkflow =
+    plan.slotType === 'experience-unit' && plan.unit.workflowStatus === 'unbound';
+  if (plan.slotType === 'experience-unit' && !showExperienceNeeds && !isUnboundWorkflow) {
     return null;
   }
   const showsAuthoredTitle =
     plan.title !== undefined &&
-    (plan.slotType !== 'experience-unit' || showExperienceNeeds);
+    (plan.slotType !== 'experience-unit' || showExperienceNeeds || isUnboundWorkflow);
   return (
     <section
       className="fs-surface-slot"
       data-slot={plan.slotId}
       data-slot-type={plan.slotType}
+      {...(isUnboundWorkflow ? { 'data-workflow-status': 'unbound' } : {})}
       {...needTraceAttributes(plan.needAnchors)}
       {...(showsAuthoredTitle ? { 'aria-label': plan.title } : {})}
     >
@@ -768,12 +771,28 @@ export function SurfaceSlot({
       if (unit.status === 'unresolved') {
         return <UnavailableSlot>{strings('slotUnavailableExperienceUnit')}</UnavailableSlot>;
       }
+      if (unit.workflowStatus === 'unbound' && !showExperienceNeeds) {
+        return (
+          <div
+            className="fs-surface-unit fs-surface-unit--unbound-workflow"
+            data-experience-unit={unit.unitRef}
+            data-workflow-status="unbound"
+            {...needIdTraceAttributes(unit.needs.map((need) => need.id))}
+          >
+            <UnavailableSlot>{strings('slotUnavailableExperienceUnit')}</UnavailableSlot>
+          </div>
+        );
+      }
       return (
         <div
           className="fs-surface-unit"
           data-experience-unit={unit.unitRef}
+          {...(unit.workflowStatus === 'unbound' ? { 'data-workflow-status': 'unbound' } : {})}
           {...needIdTraceAttributes(unit.needs.map((need) => need.id))}
         >
+          {unit.workflowStatus === 'unbound' && (
+            <UnavailableSlot>{strings('slotUnavailableExperienceUnit')}</UnavailableSlot>
+          )}
           {showExperienceNeeds && unit.title && (
             <Heading level={plan.headingBaseLevel} className="fs-surface-unit__title">
               {unit.title}
