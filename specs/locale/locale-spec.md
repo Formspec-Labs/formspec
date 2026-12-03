@@ -868,6 +868,8 @@ MUST contain these exact suffixes one-for-one:
 | `formStatusFiled` | none |
 | `formStatusReturned` | none |
 | `formStatusAccepted` | none |
+| `formStatusAcceptedWithComments` | none |
+| `formStatusBestAndFinal` | none |
 | `formStatusClosedWithoutAcceptance` | none |
 | `formStatusReopened` | none |
 | `formStatusReceiptReference` | `reference` |

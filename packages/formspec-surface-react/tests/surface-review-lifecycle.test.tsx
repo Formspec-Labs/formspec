@@ -342,6 +342,109 @@ describe('Filed, Returned, and Prerequisite-Blocked lifecycles (P0-1, P0-3, P1-3
     expect(backBtn?.textContent).toBe('Back to form');
   });
 
+  it('renders Accepted with comments with authorized notes and locks Best and final from revision', async () => {
+    const definitions = new Map<string, FormDefinition>([
+      [keyedDef.url, keyedDef],
+      [mintedDef.url, mintedDef],
+      [prerequisiteDef.url, prerequisiteDef],
+      [blockedDef.url, blockedDef],
+    ]);
+    const awardSubject = {
+      id: responseSubjectId(keyedDef.subject!.type, { year: 2026 }),
+      type: keyedDef.subject!.type,
+      keys: { year: 2026 },
+    };
+    const filedAwardJson = JSON.stringify({
+      $formspecResponse: '1.0',
+      id: 'urn:example:2026:award-dispositions',
+      definitionUrl: keyedDef.url,
+      definitionVersion: keyedDef.version,
+      status: 'completed',
+      authored: '2026-04-01T12:00:00Z',
+      subject: awardSubject,
+      data: { title: 'Clean Energy Grant', amount: { amount: '50000.00', currency: 'USD' } },
+    });
+    const tools = await previewResponseRecordTools();
+    const awcRec = prepareResponseFiling('edition-awc', definitions, filedAwardJson, 'fixture', tools);
+    const bafRec = prepareResponseFiling('edition-baf', definitions, filedAwardJson, 'fixture', tools);
+
+    // 1. `accepted-with-comments`: shows badge, comments, and allows revision.
+    const awcStore = createMemoryFilingStore({
+      scope: 'edition-awc',
+      definitions,
+      fixtures: {
+        filings: [{ responseJson: filedAwardJson }],
+        decisions: [{
+          responseId: awcRec.responseId,
+          responseHash: awcRec.responseHash,
+          decision: {
+            status: 'decided',
+            disposition: 'https://example.test/outcomes/accepted-with-comments',
+            review: 'accepted-with-comments',
+            comments: ['Accepted for current cycle; document reconciliation note next year.'],
+          },
+        }],
+      },
+    });
+    navigateBrowser('/award/2026');
+    const awcDom = render(
+      <BrowserSurfaceApp
+        bundle={lifecycleBundle()}
+        adapters={{
+          routeParams: { year: '2026' },
+          draftStorage: { scope: 'edition-awc', port: awcStore.drafts },
+          responses: awcStore.responses,
+          widgetModules: [starterWidgetModule(REVIEW_MODULE)],
+          onFireTransition: async () => ({ advanced: true }),
+        }}
+      />,
+    );
+    await vi.waitFor(() => expect(awcDom.querySelector('.fs-surface-filed-summary')).not.toBeNull());
+    const awcSummary = awcDom.querySelector('.fs-surface-filed-summary')!;
+    expect(awcSummary.getAttribute('data-filing-status')).toBe('accepted-with-comments');
+    expect(awcSummary.textContent).toContain('Accepted with comments');
+    expect(awcSummary.textContent).toContain('Accepted for current cycle; document reconciliation note next year.');
+    expect(awcSummary.querySelector('button')?.textContent).toBe('Revise filing');
+
+    // 2. `best-and-final`: shows badge and locks out revision (`canRevise: false`, no Revise button).
+    const bafStore = createMemoryFilingStore({
+      scope: 'edition-baf',
+      definitions,
+      fixtures: {
+        filings: [{ responseJson: filedAwardJson }],
+        decisions: [{
+          responseId: bafRec.responseId,
+          responseHash: bafRec.responseHash,
+          decision: {
+            status: 'decided',
+            disposition: 'https://example.test/outcomes/best-and-final',
+            review: 'best-and-final',
+            comments: ['Locked as Best and Final after Round 3 review.'],
+          },
+        }],
+      },
+    });
+    navigateBrowser('/award/2026');
+    const bafDom = render(
+      <BrowserSurfaceApp
+        bundle={lifecycleBundle()}
+        adapters={{
+          routeParams: { year: '2026' },
+          draftStorage: { scope: 'edition-baf', port: bafStore.drafts },
+          responses: bafStore.responses,
+          widgetModules: [starterWidgetModule(REVIEW_MODULE)],
+          onFireTransition: async () => ({ advanced: true }),
+        }}
+      />,
+    );
+    await vi.waitFor(() => expect(bafDom.querySelector('.fs-surface-filed-summary')).not.toBeNull());
+    const bafSummary = bafDom.querySelector('.fs-surface-filed-summary')!;
+    expect(bafSummary.getAttribute('data-filing-status')).toBe('best-and-final');
+    expect(bafSummary.textContent).toContain('Best and final');
+    expect(bafSummary.textContent).toContain('Locked as Best and Final after Round 3 review.');
+    expect(bafSummary.querySelector('button')).toBeNull();
+  });
+
   it('presents a Filed keyed form cleanly and pre-hydrates answers when clicking Revise filing', async () => {
     const definitions = new Map<string, FormDefinition>([
       [keyedDef.url, keyedDef],

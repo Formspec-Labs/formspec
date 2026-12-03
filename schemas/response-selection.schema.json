@@ -241,6 +241,8 @@
           "enum": [
             "returned",
             "accepted",
+            "accepted-with-comments",
+            "best-and-final",
             "closed-without-acceptance",
             "reopened"
           ]

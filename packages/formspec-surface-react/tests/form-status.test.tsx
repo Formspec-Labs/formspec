@@ -463,10 +463,12 @@ it('requires confirmed matched subject on range rows, verifies decoded URL param
   expect(bareSubjectDom.textContent).not.toContain('urn:leak');
   expect(bareSubjectDom.textContent).not.toContain('Leaked comment');
 
-  // All 5 completed filing statuses render with active links when matched.
+  // All 7 completed filing statuses render with active links when matched.
   const statusLabels = {
     filed: 'Filed',
     accepted: 'Accepted',
+    'accepted-with-comments': 'Accepted with comments',
+    'best-and-final': 'Best and final',
     returned: 'Returned',
     reopened: 'Reopened',
     'closed-without-acceptance': 'Closed without acceptance',

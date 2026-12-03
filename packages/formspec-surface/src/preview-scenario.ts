@@ -413,6 +413,7 @@ function validDecision(value: unknown): boolean {
   return value.status === 'decided' && hasOnly(value, ['status', 'disposition', 'review', 'comments']) &&
     typeof value.disposition === 'string' && URI.test(value.disposition) &&
     (value.review === 'returned' || value.review === 'accepted' ||
+      value.review === 'accepted-with-comments' || value.review === 'best-and-final' ||
       value.review === 'closed-without-acceptance' || value.review === 'reopened') &&
     Array.isArray(value.comments) && value.comments.every(comment => typeof comment === 'string');
 }

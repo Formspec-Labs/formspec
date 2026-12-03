@@ -992,6 +992,10 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 
 .fs-surface-filed-summary[data-filing-status="accepted"],
 .fs-surface-filing-banner[data-filing-status="accepted"],
+.fs-surface-filed-summary[data-filing-status="accepted-with-comments"],
+.fs-surface-filing-banner[data-filing-status="accepted-with-comments"],
+.fs-surface-filed-summary[data-filing-status="best-and-final"],
+.fs-surface-filing-banner[data-filing-status="best-and-final"],
 .fs-surface-action-banner--submitted {
   border-color: color-mix(in srgb, var(--fs-surface-success) 45%, var(--fs-surface-line));
   border-inline-start-color: var(--fs-surface-success);
@@ -2349,13 +2353,17 @@ th[data-cell-kind="status"] {
   background: var(--fs-surface-warning);
 }
 
-.fs-surface-filing__badge[data-filing-status="accepted"] {
+.fs-surface-filing__badge[data-filing-status="accepted"],
+.fs-surface-filing__badge[data-filing-status="accepted-with-comments"],
+.fs-surface-filing__badge[data-filing-status="best-and-final"] {
   border-color: var(--fs-surface-success);
   background: color-mix(in srgb, var(--fs-surface-success) 12%, var(--fs-surface-panel));
   color: var(--fs-surface-ink);
 }
 
-.fs-surface-filing__badge[data-filing-status="accepted"]::before {
+.fs-surface-filing__badge[data-filing-status="accepted"]::before,
+.fs-surface-filing__badge[data-filing-status="accepted-with-comments"]::before,
+.fs-surface-filing__badge[data-filing-status="best-and-final"]::before {
   background: var(--fs-surface-success);
 }
 

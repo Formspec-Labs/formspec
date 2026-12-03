@@ -20,6 +20,10 @@ function filingBannerLead(status: FiledObservation['status']): string {
       return 'This filing was reopened for updates. Review any notes below before resubmitting.';
     case 'accepted':
       return 'This filing has been accepted.';
+    case 'accepted-with-comments':
+      return 'This filing has been accepted with comments. Review the notes below.';
+    case 'best-and-final':
+      return 'This filing is marked best and final and is locked from further revision.';
     case 'closed-without-acceptance':
       return 'This filing was closed without acceptance.';
     case 'filed':
@@ -313,7 +317,7 @@ export function DraftDefinitionForm({
               {filingStatusLabel(filing.status, strings)}
             </span>
             <p className="fs-surface-filing-banner__lead">
-              {allowReviseFiled && (filing.status === 'filed' || filing.status === 'accepted')
+              {allowReviseFiled && (filing.status === 'filed' || filing.status === 'accepted' || filing.status === 'accepted-with-comments')
                 ? 'Revising a submitted filing. Your previously filed answers are loaded below.'
                 : filingBannerLead(filing.status)}
             </p>

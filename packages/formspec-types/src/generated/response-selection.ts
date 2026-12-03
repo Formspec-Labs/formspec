@@ -219,7 +219,13 @@ export interface UnavailableResponseSelection {
 export interface DecidedDisposition {
   status: 'decided';
   disposition: string;
-  review: 'returned' | 'accepted' | 'closed-without-acceptance' | 'reopened';
+  review:
+    | 'returned'
+    | 'accepted'
+    | 'accepted-with-comments'
+    | 'best-and-final'
+    | 'closed-without-acceptance'
+    | 'reopened';
   comments: DispositionComments;
 }
 /**

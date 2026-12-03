@@ -162,6 +162,8 @@ export type SurfaceShellStringKey =
   | '$module.x-formspec-surface.shell.formStatusFiled'
   | '$module.x-formspec-surface.shell.formStatusReturned'
   | '$module.x-formspec-surface.shell.formStatusAccepted'
+  | '$module.x-formspec-surface.shell.formStatusAcceptedWithComments'
+  | '$module.x-formspec-surface.shell.formStatusBestAndFinal'
   | '$module.x-formspec-surface.shell.formStatusClosedWithoutAcceptance'
   | '$module.x-formspec-surface.shell.formStatusReopened'
   | '$module.x-formspec-surface.shell.formStatusReceiptReference'
