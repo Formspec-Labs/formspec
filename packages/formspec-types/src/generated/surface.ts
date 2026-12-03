@@ -14,7 +14,7 @@ export type SurfaceDocument = {
   [k: string]: unknown;
 } & {
   /**
-   * Surface specification version. Screener slots require 0.3 or later. Form-status slots, draft-start slots and draft-review bindings require 0.4.
+   * Surface specification version. Screener slots require 0.3 or later. Form-status slots, draft-start slots, draft-review bindings, and experience-unit interactive workflow bindings (role/implementedBy) require 0.4.
    */
   $formspecSurface: '0.2' | '0.3' | '0.4';
   /**
@@ -81,6 +81,39 @@ export type Slot = {
    * Typed binding payload. Shape determined by slotType per the allOf gates.
    */
   binding: {};
+  /**
+   * This interface was referenced by `undefined`'s JSON-Schema definition
+   * via the `patternProperty` "^x-".
+   */
+  [k: `x-${string}`]: unknown;
+};
+/**
+ * Binding payload for an experience-unit slot. Surface 0.4 adds optional role and implementedBy so interactive workflow units explicitly declare the sibling interactive route slots that render them.
+ *
+ * This interface was referenced by `undefined`'s JSON-Schema
+ * via the `definition` "ExperienceUnitBinding".
+ */
+export type ExperienceUnitBinding = {
+  [k: string]: unknown;
+} & {
+  /**
+   * OPTIONAL reference to a specific Experience document (by URL or in-bundle id). Disambiguates when the bundle has multiple Experiences.
+   */
+  experienceRef?: string;
+  /**
+   * ID of the Experience unit this slot binds. MUST resolve to a units[].id in the resolved Experience document.
+   */
+  unitRef: string;
+  /**
+   * Surface 0.4 only. Declares whether this experience-unit slot is passive authoring/review rationale ('rationale', default when omitted) or anchors an interactive workflow ('interactive-workflow') rendered by sibling interactive slots named in implementedBy.
+   */
+  role?: 'rationale' | 'interactive-workflow';
+  /**
+   * Surface 0.4 only. Required when role is 'interactive-workflow' and forbidden otherwise. Sibling slot IDs on the same route (module-widget, definition-form, draft-start, screener, form-status, or embed-route containing an interactive slot) that implement this Experience unit's interactive workflow.
+   *
+   * @minItems 1
+   */
+  implementedBy?: [string, ...string[]];
   /**
    * This interface was referenced by `undefined`'s JSON-Schema definition
    * via the `patternProperty` "^x-".

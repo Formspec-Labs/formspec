@@ -38,6 +38,9 @@ export interface ExperienceNeedSummary {
   description?: string;
 }
 
+export type ExperienceUnitWorkflowRole = 'rationale' | 'interactive-workflow';
+export type ExperienceUnitWorkflowStatus = 'rationale' | 'bound' | 'unbound';
+
 export interface ExperienceUnitPlan {
   unitRef: string;
   status: 'resolved' | 'unresolved';
@@ -50,6 +53,16 @@ export interface ExperienceUnitPlan {
    */
   needs: readonly ExperienceNeedSummary[];
   unit?: ExperienceUnit;
+  /** Authored slot role; defaults to 'rationale'. */
+  workflowRole: ExperienceUnitWorkflowRole;
+  /** Whether an interactive workflow is bound to sibling interactive slots or fails closed. */
+  workflowStatus: ExperienceUnitWorkflowStatus;
+  /** Sibling interactive slot IDs named by binding.implementedBy when role is 'interactive-workflow'. */
+  implementedBy?: readonly string[];
+  /** Resolved unit actionRefs not bound by any interactive slot on the route. */
+  unboundActionRefs?: readonly string[];
+  /** Machine-readable refusal reason when workflowStatus is 'unbound'. */
+  workflowReason?: string;
 }
 
 export interface ExperienceUnitPlanInput {
@@ -70,7 +83,13 @@ export function planExperienceUnit(input: ExperienceUnitPlanInput): ExperienceUn
       (handle) => handle.experienceRef === input.experienceRef,
     );
     if (sourceMatches.length !== 1) {
-      return { unitRef: input.unitRef, status: 'unresolved', needs: [] };
+      return {
+        unitRef: input.unitRef,
+        status: 'unresolved',
+        needs: [],
+        workflowRole: 'rationale',
+        workflowStatus: 'rationale',
+      };
     }
     const matched = sourceMatches[0];
     candidates = matched === undefined ? [] : [matched.document];
@@ -91,11 +110,19 @@ export function planExperienceUnit(input: ExperienceUnitPlanInput): ExperienceUn
       status: 'resolved',
       needs,
       unit,
+      workflowRole: 'rationale',
+      workflowStatus: 'rationale',
     };
     if (typeof unit.title === 'string') plan.title = unit.title;
     if (typeof unit.kind === 'string') plan.kind = unit.kind;
     return plan;
   }
 
-  return { unitRef: input.unitRef, status: 'unresolved', needs: [] };
+  return {
+    unitRef: input.unitRef,
+    status: 'unresolved',
+    needs: [],
+    workflowRole: 'rationale',
+    workflowStatus: 'rationale',
+  };
 }

@@ -2621,6 +2621,137 @@ th[data-cell-kind="status"] {
   }
 }
 
+/* ── Standard workflow widgets ──────────────────────────────────────────── */
+
+.fs-workflow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-lg, 1.25rem);
+  border: 1px solid var(--fs-surface-line);
+  border-radius: var(--formspec-radius-md, 4px);
+  background: var(--fs-surface-panel);
+  color: var(--fs-surface-ink);
+}
+
+.fs-workflow__heading {
+  margin: 0;
+  font-family: var(--fs-surface-font-heading);
+  color: var(--fs-surface-ink);
+}
+
+.fs-workflow__description,
+.fs-workflow__subject {
+  margin: 0;
+  color: var(--fs-surface-ink);
+}
+
+.fs-workflow__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  margin: 0;
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  border: 1px solid var(--fs-surface-line);
+  border-radius: var(--formspec-radius-sm, 2px);
+  background: var(--fs-surface-panel-quiet);
+}
+
+.fs-workflow__fact dt {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--fs-surface-ink-quiet);
+}
+
+.fs-workflow__fact dd {
+  margin: 0.15rem 0 0;
+  color: var(--fs-surface-ink);
+  overflow-wrap: anywhere;
+}
+
+.fs-workflow__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fs-workflow__field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--fs-surface-ink);
+}
+
+.fs-workflow__field input,
+.fs-workflow__field select,
+.fs-workflow__field textarea {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--fs-surface-line-strong);
+  border-radius: var(--formspec-radius-sm, 2px);
+  background: var(--fs-surface-panel);
+  color: var(--fs-surface-ink);
+  font: inherit;
+}
+
+.fs-workflow__checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.fs-workflow__actions,
+.fs-workflow__dialog-actions,
+.fs-workflow-review-queue__filters,
+.fs-workflow-review-queue__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--formspec-spacing-sm, 0.5rem);
+}
+
+.fs-workflow__dialog,
+.fs-workflow__guard-notice,
+.fs-workflow-export__artifact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--formspec-spacing-sm, 0.5rem);
+  padding: var(--formspec-spacing-md, 0.75rem);
+  border: 1px solid var(--fs-surface-line-strong);
+  border-radius: var(--formspec-radius-sm, 2px);
+  background: var(--fs-surface-panel-quiet);
+  color: var(--fs-surface-ink);
+}
+
+.fs-workflow__dialog-heading {
+  margin: 0;
+}
+
+.fs-workflow__feedback,
+.fs-workflow-export__denied {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fs-workflow__feedback--error,
+.fs-workflow-export__denied {
+  color: var(--fs-surface-danger);
+}
+
+.fs-workflow__feedback--success {
+  color: var(--fs-surface-success);
+}
+
+.fs-workflow__digest {
+  margin: 0;
+  font-family: var(--fs-surface-font-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.fs-workflow__timestamp {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--fs-surface-ink-quiet);
+}
+
 @media print {
   .fs-surface-app,
   .fs-surface-route {
@@ -2652,6 +2783,10 @@ th[data-cell-kind="status"] {
   .fs-surface-ceremony__actions,
   .fs-surface-queue__action,
   .fs-surface-widget-state__actions,
+  .fs-workflow__actions,
+  .fs-workflow__dialog,
+  .fs-workflow-review-queue__filters,
+  .fs-workflow-review-queue__actions,
   .fs-surface-filing__section-nav details {
     display: none !important;
   }

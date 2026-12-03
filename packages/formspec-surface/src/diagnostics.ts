@@ -71,6 +71,8 @@ export const SURFACE_DIAGNOSTIC_CODES = [
   'DEFINITION-FORM-DATA-UNAVAILABLE',
   /** An `experience-unit` binding names no unit in the resolved Experience. */
   'EXPERIENCE-UNIT-UNRESOLVED',
+  /** An `experience-unit` interactive workflow has no valid sibling interactive slot binding. */
+  'EXPERIENCE-UNIT-WORKFLOW-UNBOUND',
   /** A `module-widget` binding names a widget no Registry in the bundle declares. */
   'WIDGET-UNDECLARED',
   /** The Registry declares the widget; nothing the host registered implements it. */
@@ -142,6 +144,7 @@ export const SURFACE_DIAGNOSTIC_SEVERITY = {
   'SLOT-BINDING-INCOMPLETE': 'error',
   'DEFINITION-FORM-DATA-UNAVAILABLE': 'error',
   'EXPERIENCE-UNIT-UNRESOLVED': 'error',
+  'EXPERIENCE-UNIT-WORKFLOW-UNBOUND': 'error',
   'WIDGET-UNDECLARED': 'error',
   'WIDGET-UNIMPLEMENTED': 'error',
   'WIDGET-DELIVERY-CONTRACT-MISMATCH': 'error',

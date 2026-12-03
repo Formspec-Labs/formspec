@@ -72,7 +72,7 @@ describe('public widget metadata', () => {
     expect(schema.properties.presentation).toBe(metadata.ACCEPTED_RESPONSE_REVIEW_PRESENTATION_SCHEMA);
   });
   it('preserves the exact objects exported by both existing public APIs', () => {
-    const oldNames = Object.keys(widgets).filter(name => /^(ACCEPTED_(?:TASK_)?RESPONSE_REVIEW_|RESPONSE_REVIEW_|SIGNING_CEREMONY_|STRUCTURED_.*_CONFIG_SCHEMA$|resolveAcceptedResponseReviewFieldSelection$|(?:STRUCTURED_PANEL|QUEUE_TABLE|RECEIPT_PANEL|CEREMONY_FRAME)_(?:DELIVERY_CONTRACT_ID|RENDERED_CONFIG_NODES)$|MODULE_WIDGET_STATE_RENDERED_CONFIG_NODES$|STRUCTURED_PANEL_REGISTRY_ENTRY_VERSIONS$|starterWidgetContracts$)/.test(name));
+    const oldNames = Object.keys(widgets).filter(name => /^(ACCEPTED_(?:TASK_)?RESPONSE_REVIEW_|RESPONSE_REVIEW_|SIGNING_CEREMONY_|STRUCTURED_.*_CONFIG_SCHEMA$|resolveAcceptedResponseReviewFieldSelection$|(?:STRUCTURED_PANEL|QUEUE_TABLE|RECEIPT_PANEL|CEREMONY_FRAME)_(?:DELIVERY_CONTRACT_ID|RENDERED_CONFIG_NODES)$|(?:REVIEW_QUEUE|DESIGNATION_CONFIRMATION|ENTITY_CLOSURE_GUARD|AUTHORIZED_EXPORT)_(?:DELIVERY_CONTRACT_ID|RENDERED_CONFIG_NODES|CONFIG_SCHEMA|WIDGET_SHAPE)$|WORKFLOW_WIDGET_SHAPES$|MODULE_WIDGET_STATE_RENDERED_CONFIG_NODES$|STRUCTURED_PANEL_REGISTRY_ENTRY_VERSIONS$|starterWidgetContracts$)/.test(name));
     expect(Object.keys(metadata).sort()).toEqual(oldNames.sort());
     for (const [name, value] of Object.entries(metadata)) {
       expect((root as Record<string, unknown>)[name]).toBe(value);
@@ -133,21 +133,37 @@ describe('public widget metadata', () => {
       '../src/widgets/starter-contract-metadata.ts',
       '../src/generated/signing-content-source-schema.ts',
       '../src/widgets/structured-panel-metadata.ts',
+      '../src/widgets/workflow-widgets-metadata.ts',
     ].map(path => testFile(path).href).sort());
   });
 
-  it('keeps both metadata shapes accepted by the canonical complete Registry', () => {
+  it('keeps both metadata shapes and workflow widget shapes accepted by the canonical complete Registry', () => {
     const ajv = new Ajv({ strict: false }); addFormats(ajv); ajv.addSchema(common); ajv.addSchema(registry);
+    const workflowEntries = metadata.WORKFLOW_WIDGET_SHAPES.map(shape => ({
+      name: `x-${shape.widgetName.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}`,
+      category: 'widget',
+      version: '0.1.0',
+      status: 'stable',
+      description: 'Maintained domain-neutral workflow widget metadata.',
+      compatibility: { formspecVersion: '>=1.0.0 <2.0.0' },
+      widgetShape: shape,
+    }));
     const document = { $formspecRegistry: '1.1', publisher: { name: 'Metadata test' },
       published: '2026-10-07T12:00:00Z', entries: [
         { name: 'x-metadata', category: 'module', version: '0.1.0', status: 'stable',
           description: 'Maintained metadata module.', compatibility: { formspecVersion: '>=1.0.0 <2.0.0' },
-          contributes: ['x-response-review', 'x-signing-ceremony', 'x-accepted-response-review'] },
+          contributes: [
+            'x-response-review',
+            'x-signing-ceremony',
+            'x-accepted-response-review',
+            ...workflowEntries.map(entry => entry.name),
+          ] },
         ...[metadata.RESPONSE_REVIEW_WIDGET_SHAPE, metadata.SIGNING_CEREMONY_WIDGET_SHAPE, metadata.ACCEPTED_RESPONSE_REVIEW_WIDGET_SHAPE].map(shape => ({
           name: shape.widgetName === 'ResponseReview' ? 'x-response-review' : shape.widgetName === 'AcceptedResponseReview' ? 'x-accepted-response-review' : 'x-signing-ceremony',
           category: 'widget', version: '0.1.0', status: 'stable', description: 'Maintained widget metadata.',
           compatibility: { formspecVersion: '>=1.0.0 <2.0.0' }, widgetShape: shape,
         })),
+        ...workflowEntries,
       ] };
     const validate = ajv.getSchema(registry.$id)!;
     expect(validate(document), JSON.stringify(validate.errors)).toBe(true);

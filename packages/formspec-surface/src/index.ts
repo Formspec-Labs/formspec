@@ -128,6 +128,8 @@ export {
   type ExperienceUnit,
   type ExperienceUnitPlan,
   type ExperienceUnitPlanInput,
+  type ExperienceUnitWorkflowRole,
+  type ExperienceUnitWorkflowStatus,
 } from './experience-unit.js';
 
 export {

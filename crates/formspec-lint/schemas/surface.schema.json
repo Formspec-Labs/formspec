@@ -13,7 +13,7 @@
     "$formspecSurface": {
       "type": "string",
       "enum": ["0.2", "0.3", "0.4"],
-      "description": "Surface specification version. Screener slots require 0.3 or later. Form-status slots, draft-start slots and draft-review bindings require 0.4.",
+      "description": "Surface specification version. Screener slots require 0.3 or later. Form-status slots, draft-start slots, draft-review bindings, and experience-unit interactive workflow bindings (role/implementedBy) require 0.4.",
       "examples": ["0.2"],
       "x-lm": {
         "critical": true,
@@ -66,7 +66,7 @@
   },
   "allOf": [
     {"if": {"properties": {"$formspecSurface": {"const": "0.2"}}, "required": ["$formspecSurface"]}, "then": {"properties": {"routes": {"items": {"properties": {"slots": {"items": {"properties": {"slotType": {"not": {"const": "screener"}}}}}}}}}}},
-    {"if": {"properties": {"$formspecSurface": {"enum": ["0.2", "0.3"]}}, "required": ["$formspecSurface"]}, "then": {"properties": {"routes": {"items": {"properties": {"slots": {"items": {"properties": {"slotType": {"not": {"enum": ["form-status", "draft-start"]}}, "binding": {"not": {"required": ["draftReview"]}}}}}}}}}}}
+    {"if": {"properties": {"$formspecSurface": {"enum": ["0.2", "0.3"]}}, "required": ["$formspecSurface"]}, "then": {"properties": {"routes": {"items": {"properties": {"slots": {"items": {"properties": {"slotType": {"not": {"enum": ["form-status", "draft-start"]}}, "binding": {"not": {"anyOf": [{"required": ["draftReview"]}, {"required": ["role"]}, {"required": ["implementedBy"]}]}}}}}}}}}}}
   ],
   "$defs": {
     "Route": {
@@ -271,22 +271,7 @@
           },
           "then": {
             "properties": {
-              "binding": {
-                "type": "object",
-                "required": ["unitRef"],
-                "additionalProperties": false,
-                "patternProperties": { "^x-": {} },
-                "properties": {
-                  "experienceRef": {
-                    "type": "string",
-                    "description": "OPTIONAL reference to a specific Experience document (by URL or in-bundle id). Disambiguates when the bundle has multiple Experiences."
-                  },
-                  "unitRef": {
-                    "type": "string",
-                    "description": "ID of the Experience unit this slot binds. MUST resolve to a units[].id in the resolved Experience document."
-                  }
-                }
-              }
+              "binding": { "$ref": "#/$defs/ExperienceUnitBinding" }
             }
           }
         },
@@ -469,6 +454,52 @@
           },
           "then": {
             "properties": { "binding": { "$ref": "#/$defs/FormStatusBinding" } }
+          }
+        }
+      ]
+    },
+    "ExperienceUnitBinding": {
+      "type": "object",
+      "required": ["unitRef"],
+      "additionalProperties": false,
+      "patternProperties": { "^x-": {} },
+      "description": "Binding payload for an experience-unit slot. Surface 0.4 adds optional role and implementedBy so interactive workflow units explicitly declare the sibling interactive route slots that render them.",
+      "properties": {
+        "experienceRef": {
+          "type": "string",
+          "description": "OPTIONAL reference to a specific Experience document (by URL or in-bundle id). Disambiguates when the bundle has multiple Experiences."
+        },
+        "unitRef": {
+          "type": "string",
+          "description": "ID of the Experience unit this slot binds. MUST resolve to a units[].id in the resolved Experience document."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["rationale", "interactive-workflow"],
+          "description": "Surface 0.4 only. Declares whether this experience-unit slot is passive authoring/review rationale ('rationale', default when omitted) or anchors an interactive workflow ('interactive-workflow') rendered by sibling interactive slots named in implementedBy."
+        },
+        "implementedBy": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "description": "Surface 0.4 only. Required when role is 'interactive-workflow' and forbidden otherwise. Sibling slot IDs on the same route (module-widget, definition-form, draft-start, screener, form-status, or embed-route containing an interactive slot) that implement this Experience unit's interactive workflow."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "role": { "const": "interactive-workflow" } },
+            "required": ["role"]
+          },
+          "then": {
+            "required": ["implementedBy"]
+          },
+          "else": {
+            "not": { "required": ["implementedBy"] }
           }
         }
       ]

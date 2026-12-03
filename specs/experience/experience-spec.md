@@ -336,7 +336,7 @@ References a Response Action identifier.
 | `role` | string (`primary`, `secondary`, `escape`) | OPTIONAL | The action's role in this unit. Default: `primary`. |
 | `description` | string | OPTIONAL | Optional clarifying note. |
 
-Every `ActionRef.id` resolves against the loaded Response Actions document's `actions[*].id` set. Processors MUST load a Response Actions document when the Experience document contains any `ActionRef`. An unresolved `ActionRef.id` MUST be treated as an Experience document error; processors MUST emit a finding and render any corresponding action trigger inert. There is no free-string fallback.
+Every `ActionRef.id` resolves against the loaded Response Actions document's `actions[*].id` set. Processors MUST load a Response Actions document when the Experience document contains any `ActionRef`. An unresolved `ActionRef.id` MUST be treated as an Experience document error; processors MUST emit a finding and render any corresponding action trigger inert. There is no free-string fallback. Because Experience units never synthesize controls (§1.4.1 prohibition 2), mounting a unit with resolved `actionRefs` on a Surface route without a sibling interactive slot (`module-widget` action binding or matching `definition-form`, directly or via `embed-route`) fails closed as `APP-GRAPH-SURFACE-EXPERIENCE-UNIT-WORKFLOW-UNBOUND` in app-graph validation and `EXPERIENCE-UNIT-WORKFLOW-UNBOUND` in the Surface Shell.
 
 ### 6.4 Need completion declarations
 
