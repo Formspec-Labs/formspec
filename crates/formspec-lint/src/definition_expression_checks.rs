@@ -5,6 +5,7 @@ use crate::expression_semantics::ExpressionSemantics;
 use crate::expressions::CompiledExpression;
 use crate::repeat_references::check_expression;
 use crate::tree::ItemTreeIndex;
+use crate::unguarded_inequality::check_unguarded_inequality;
 use formspec_core::definition_expressions::{
     AdditionalExpressionSite, visit_additional_expressions,
 };
@@ -53,6 +54,7 @@ pub(crate) fn check_definition(
             &expression.parsed,
             diagnostics,
         );
+        check_unguarded_inequality(expression, diagnostics);
     }
 
     visit_additional_expressions(document, |source, path, site| {

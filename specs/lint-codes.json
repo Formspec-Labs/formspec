@@ -379,6 +379,18 @@
       "state": "tested"
     },
     {
+      "code": "W406",
+      "pass": 4,
+      "severity": "warning",
+      "title": "Unguarded inequality against literal in activation or required expression",
+      "specRef": "specs/core/spec.md#38-null-propagation",
+      "suggestedFix": "guard the field with `present($field)` (e.g. `present($field) and $field != 'value'`) so blank/null values do not activate the rule prematurely",
+      "fixtures": [
+        "tests/fixtures/lint/W406-unguarded-inequality.json"
+      ],
+      "state": "tested"
+    },
+    {
       "code": "E406",
       "pass": 4,
       "severity": "error",

@@ -1,0 +1,31 @@
+{
+  "$formspec": "1.0",
+  "url": "urn:example:forms:unguarded-inequality",
+  "version": "1.0.0",
+  "status": "draft",
+  "title": "Unguarded inequality in Shape activeWhen",
+  "items": [
+    {
+      "key": "status",
+      "type": "field",
+      "label": "Review status",
+      "dataType": "string"
+    },
+    {
+      "key": "details",
+      "type": "field",
+      "label": "Review details",
+      "dataType": "string"
+    }
+  ],
+  "shapes": [
+    {
+      "id": "DETAILS_REQUIRED_WHEN_REVIEWED",
+      "target": "details",
+      "severity": "error",
+      "activeWhen": "$status != 'no_review'",
+      "constraint": "present($details)",
+      "message": "Provide review details when a review is planned."
+    }
+  ]
+}

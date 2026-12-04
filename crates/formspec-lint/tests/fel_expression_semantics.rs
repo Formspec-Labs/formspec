@@ -539,3 +539,110 @@ fn registry_callables_emit_e408_e601_and_e602_in_fel_expressions() {
     assert!(e601[0].suggested_fix.is_some());
     assert!(e601[0].spec_ref.is_some());
 }
+
+#[test]
+fn w406_flags_unguarded_inequality_in_active_when_and_required_only() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/lint/W406-unguarded-inequality.json"
+    ))
+    .unwrap();
+    for mode in [LintMode::Runtime, LintMode::Authoring, LintMode::Strict] {
+        let result = lint_with_options(
+            &fixture,
+            &LintOptions {
+                mode,
+                ..LintOptions::default()
+            },
+        );
+        assert!(result.valid, "{mode:?}: {:?}", result.diagnostics);
+        let findings: Vec<_> = result
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "W406")
+            .collect();
+        assert_eq!(findings.len(), 1, "{mode:?}: {:?}", result.diagnostics);
+        assert_eq!(findings[0].path, "$.shapes[0].activeWhen");
+        assert!(findings[0].spec_ref.is_some());
+        assert!(findings[0].suggested_fix.is_some());
+    }
+
+    let make_doc = |active_when: &str, required: &str, relevant: &str| {
+        json!({
+            "$formspec": "1.0",
+            "url": "urn:test:w406-cases",
+            "version": "1.0.0",
+            "status": "draft",
+            "title": "W406 cases",
+            "items": [
+                { "key": "status", "type": "field", "dataType": "string", "label": "Status" },
+                { "key": "choices", "type": "field", "dataType": "multiChoice", "label": "Choices" },
+                { "key": "details", "type": "field", "dataType": "string", "label": "Details" }
+            ],
+            "binds": [
+                {
+                    "path": "details",
+                    "required": required,
+                    "relevant": relevant
+                }
+            ],
+            "shapes": [
+                {
+                    "id": "DETAILS_CHECK",
+                    "target": "details",
+                    "severity": "error",
+                    "activeWhen": active_when,
+                    "constraint": "present($details)",
+                    "message": "Provide details."
+                }
+            ]
+        })
+    };
+
+    // Unguarded in both activeWhen and required; relevant is intentionally allowed.
+    let unguarded = make_doc(
+        "'no_review' != $status",
+        "$status != 'no_review'",
+        "$status != 'no_review'",
+    );
+    let paths: Vec<_> = lint(&unguarded)
+        .diagnostics
+        .into_iter()
+        .filter(|d| d.code == "W406")
+        .map(|d| d.path)
+        .collect();
+    assert_eq!(
+        paths,
+        vec![
+            "$.binds[0].required".to_owned(),
+            "$.shapes[0].activeWhen".to_owned()
+        ]
+    );
+
+    // Guarded and safe expressions must not emit W406.
+    for safe in [
+        "present($status) and $status != 'no_review'",
+        "$status != 'no_review' and present($status)",
+        "not(empty($status)) and $status != 'no_review'",
+        "!isNull($status) and $status != 'no_review'",
+        "$status != null and $status != 'no_review'",
+        "$status != '' and $status != 'no_review'",
+        "if present($status) then $status != 'no_review' else false",
+        "coalesce($status, '') != 'no_review'",
+        "($status ?? '') != 'no_review'",
+        "$status != null",
+        "$status != ''",
+        "not($status != 'no_review')",
+        "countWhere($choices, $ != 'all_by_state') >= 1",
+    ] {
+        let doc = make_doc(safe, safe, "$status != 'no_review'");
+        let findings: Vec<_> = lint(&doc)
+            .diagnostics
+            .into_iter()
+            .filter(|d| d.code == "W406")
+            .collect();
+        assert!(
+            findings.is_empty(),
+            "expected no W406 for `{safe}`, got: {findings:?}"
+        );
+    }
+}

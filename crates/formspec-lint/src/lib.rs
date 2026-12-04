@@ -72,6 +72,7 @@ mod definition_expression_checks;
 mod expression_semantics;
 mod repeat_references;
 mod response_instances;
+mod unguarded_inequality;
 pub mod tree;
 
 use serde_json::Value;

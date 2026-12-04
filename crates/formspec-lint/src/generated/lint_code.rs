@@ -71,6 +71,8 @@ pub enum LintCode {
     E405,
     /// Registry code `W405`.
     W405,
+    /// Registry code `W406`.
+    W406,
     /// Registry code `E406`.
     E406,
     /// Registry code `E407`.
@@ -404,6 +406,7 @@ impl LintCode {
             LintCode::E404 => "E404",
             LintCode::E405 => "E405",
             LintCode::W405 => "W405",
+            LintCode::W406 => "W406",
             LintCode::E406 => "E406",
             LintCode::E407 => "E407",
             LintCode::E408 => "E408",
@@ -589,6 +592,7 @@ impl LintCode {
             LintCode::E404 => 4,
             LintCode::E405 => 4,
             LintCode::W405 => 4,
+            LintCode::W406 => 4,
             LintCode::E406 => 4,
             LintCode::E407 => 4,
             LintCode::E408 => 4,
@@ -774,6 +778,7 @@ impl LintCode {
             "E404" => Some(LintCode::E404),
             "E405" => Some(LintCode::E405),
             "W405" => Some(LintCode::W405),
+            "W406" => Some(LintCode::W406),
             "E406" => Some(LintCode::E406),
             "E407" => Some(LintCode::E407),
             "E408" => Some(LintCode::E408),
@@ -959,6 +964,7 @@ impl LintCode {
         LintCode::E404,
         LintCode::E405,
         LintCode::W405,
+        LintCode::W406,
         LintCode::E406,
         LintCode::E407,
         LintCode::E408,
@@ -1166,6 +1172,6 @@ mod tests {
 
     #[test]
     fn registry_variant_count_matches_json() {
-        assert_eq!(LintCode::ALL.len(), 179);
+        assert_eq!(LintCode::ALL.len(), 180);
     }
 }
