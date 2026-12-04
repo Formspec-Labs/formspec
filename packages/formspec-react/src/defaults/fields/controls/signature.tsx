@@ -3,6 +3,7 @@
 import React, { useRef, useEffect } from 'react';
 import { useChromeText } from '../../../use-chrome-text';
 import type { FieldComponentProps } from '../../../component-map';
+import { shouldShowFieldError } from '../../../use-field-error';
 
 export function SignatureControl({
     field,
@@ -16,7 +17,7 @@ export function SignatureControl({
     isReadonly?: boolean;
 }) {
     const chrome = useChromeText();
-    const showError = !!(field.error && (field.touched || field.errors.some((e) => e.severity === 'error' && e.constraintKind === 'shape')));
+    const showError = shouldShowFieldError(field);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const isDrawingRef = useRef(false);
     const height = (node.props?.height as number) || 200;

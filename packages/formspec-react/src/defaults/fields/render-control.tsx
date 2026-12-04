@@ -15,6 +15,7 @@ import { SignatureControl } from './controls/signature';
 import { FileUploadControl } from './controls/file-upload';
 import { CharacterCount, characterCountInfoId } from './controls/character-count';
 import { needTraceAttrs } from '../../projection-metadata.js';
+import { shouldShowFieldError } from '../../use-field-error';
 
 /** Display-only text before/after an input (definition item `prefix`/`suffix`, core §4.2.3). */
 export type InputAdornments = { prefix?: string; suffix?: string };
@@ -55,8 +56,7 @@ export function renderControl(
 ) {
     const { dataType, id, path, value } = field;
     const isReadonly = field.readonly || isProtected;
-    const hasShapeError = field.errors.some((e) => e.severity === 'error' && e.constraintKind === 'shape');
-    const showError = !!(field.error && (field.touched || hasShapeError));
+    const showError = shouldShowFieldError(field);
     const autoComplete = (node.props?.autoComplete as string) || undefined;
     const common = {
         id,

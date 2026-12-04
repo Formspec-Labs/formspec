@@ -1184,14 +1184,14 @@
   color: var(--formspec-default-text);
 }
 
-/* Initial findings keep their messages and severity, with neutral emphasis until interaction. */
-.formspec-workspace[data-findings-initial="true"] .formspec-workspace__section-badge--fix {
+/* Untouched findings and badges keep their messages and counts with neutral emphasis until interacted with or submitted. */
+.formspec-workspace__section-badge--fix[data-untouched="true"] {
   color: var(--formspec-default-text-strong);
   border-color: var(--formspec-default-border-strong);
   background: var(--formspec-default-surface-muted);
 }
 
-.formspec-workspace[data-findings-initial="true"] li[data-severity="error"] {
+.formspec-workspace__findings li[data-severity="error"][data-finding-untouched="true"] {
   border-inline-start-color: var(--formspec-default-border-strong);
 }
 

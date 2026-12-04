@@ -1,6 +1,7 @@
 /** @filedesc Read a draft's Submit-profile evaluation with its explanation state and summarize it for trackers. */
 import type { IFormEngine } from '@formspec-org/engine';
 import {
+  collectPresenceShapeIds,
   summarizeFormProgress,
   type ExplanationStateLike,
   type FormProgressSummary,
@@ -12,6 +13,10 @@ import type { EvaluatedFormState } from '@formspec-org/types';
 export interface SubmitEvaluation {
   evaluated: EvaluatedFormState;
   explanations: ExplanationStateLike;
+  /** IDs of explicit Submit-timing shapes so trackers and Workspace Findings stay in parity. */
+  submitShapeIds?: ReadonlySet<string>;
+  /** IDs of continuous presence-check shapes deferred on blank untouched leaf fields. */
+  presenceShapeIds?: ReadonlySet<string>;
 }
 
 /**
@@ -20,20 +25,43 @@ export interface SubmitEvaluation {
  * Falls back to separate reads only for minimal test doubles without `getSubmitEvaluation`.
  */
 export function readSubmitEvaluation(
-  engine: Pick<IFormEngine, 'getEvaluatedFormState' | 'getExplanationState' | 'getSubmitEvaluation'>,
+  engine: Pick<IFormEngine, 'getEvaluatedFormState' | 'getExplanationState' | 'getSubmitEvaluation'> & {
+    getDefinition?: () => { shapes?: ReadonlyArray<{ id?: string; severity?: string; timing?: string; constraint?: string }> } | undefined;
+  },
 ): SubmitEvaluation {
+  const definition = engine.getDefinition?.();
+  const submitShapeIds = new Set(
+    (definition?.shapes ?? [])
+      .filter((shape): shape is { id: string; timing?: string } =>
+        (shape.timing ?? 'continuous') === 'submit' && typeof shape.id === 'string')
+      .map(shape => shape.id),
+  );
+  const presenceShapeIds = collectPresenceShapeIds(definition);
   if (typeof engine.getSubmitEvaluation === 'function') {
-    return engine.getSubmitEvaluation();
+    return { ...engine.getSubmitEvaluation(), submitShapeIds, presenceShapeIds };
   }
   return {
     evaluated: engine.getEvaluatedFormState({ profile: 'on-submit' }),
     explanations: engine.getExplanationState(),
+    submitShapeIds,
+    presenceShapeIds,
   };
 }
 
 export function summarizeDraftProgress(
   sections: readonly PageSequenceEntry[],
-  { evaluated, explanations }: SubmitEvaluation,
+  { evaluated, explanations, submitShapeIds, presenceShapeIds }: SubmitEvaluation,
 ): FormProgressSummary {
-  return summarizeFormProgress(sections, evaluated, explanations);
+  return summarizeFormProgress(
+    sections,
+    evaluated,
+    explanations,
+    submitShapeIds || presenceShapeIds
+      ? {
+          surfacedRequiredPaths: new Set(),
+          ...(submitShapeIds ? { alwaysSurfaceShapeIds: submitShapeIds } : {}),
+          ...(presenceShapeIds ? { presenceShapeIds } : {}),
+        }
+      : undefined,
+  );
 }

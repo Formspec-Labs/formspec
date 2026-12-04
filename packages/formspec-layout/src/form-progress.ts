@@ -51,6 +51,39 @@ export interface SummarizeFormProgressOptions {
      * and are tagged `untouchedRequired: true` instead of incrementing `toFix`.
      */
     surfacedRequiredPaths?: ReadonlySet<string> | 'all';
+    /**
+     * Shape IDs that should always surface immediately even on an untouched blank target
+     * (e.g. explicit `timing: 'submit'` parity gates merged into live progress).
+     */
+    alwaysSurfaceShapeIds?: ReadonlySet<string>;
+    /**
+     * Shape IDs whose constraint is a pure presence/requiredness check (e.g. `present($field)`).
+     * When such a shape fails on a blank, editable, untouched leaf field, it is deferred like a
+     * native `required` bind (`untouchedRequired: true`) until that field is touched or submitted.
+     */
+    presenceShapeIds?: ReadonlySet<string>;
+}
+
+const PURE_PRESENCE_CONSTRAINT = /^\s*(?:present\s*\(\s*\$[A-Za-z0-9_.\[\]*]*\s*\)|not\s*\(\s*empty\s*\(\s*\$[A-Za-z0-9_.\[\]*]*\s*\)\s*\))\s*$/;
+
+/**
+ * Collect IDs of continuous error-severity shapes whose constraint is a pure presence check
+ * (`present($field)` or `not(empty($field))`), so untouched blank leaf fields defer them in
+ * Workspace Findings the same way as native `required` binds.
+ */
+export function collectPresenceShapeIds(
+    definition: { shapes?: ReadonlyArray<{ id?: string; severity?: string; timing?: string; constraint?: string }> } | undefined,
+): Set<string> {
+    const ids = new Set<string>();
+    for (const shape of definition?.shapes ?? []) {
+        if (typeof shape.id !== 'string' || !shape.id) continue;
+        if ((shape.timing ?? 'continuous') !== 'continuous') continue;
+        if (shape.severity !== undefined && shape.severity !== 'error') continue;
+        if (typeof shape.constraint === 'string' && PURE_PRESENCE_CONSTRAINT.test(shape.constraint)) {
+            ids.add(shape.id);
+        }
+    }
+    return ids;
 }
 
 /** The engine's explanation state (`IFormEngine.getExplanationState()`): every Submit warning that asks for an answer. */
@@ -138,6 +171,36 @@ interface WarningAnswers {
 }
 
 const instanceKey = (shapeId: string, path: string) => JSON.stringify([shapeId, path]);
+
+function targetCoversField(target: string, fieldPath: string): boolean {
+    if (target === '#') return true;
+    if (target.includes('[*]')) {
+        const normalized = fieldPath.replace(/\[\d+\]/g, '[*]');
+        return normalized === target || normalized.startsWith(`${target}.`) || normalized.startsWith(`${target}[`);
+    }
+    if (fieldPath === target || fieldPath.startsWith(`${target}.`) || fieldPath.startsWith(`${target}[`)) {
+        return true;
+    }
+    const stripped = fieldPath.replace(/\[\d+\]/g, '');
+    if (stripped !== fieldPath) {
+        return stripped === target || stripped.startsWith(`${target}.`) || stripped.startsWith(`${target}[`);
+    }
+    return false;
+}
+
+function targetHasActivity(
+    target: string,
+    relevant: ReadonlyMap<string, EvaluatedFormState['fields'][number]>,
+    surfacedRequired: ReadonlySet<string> | 'all' | undefined,
+): boolean {
+    if (surfacedRequired === 'all') return true;
+    if (surfacedRequired?.has(target)) return true;
+    for (const [fieldPath, fieldState] of relevant) {
+        if (!targetCoversField(target, fieldPath)) continue;
+        if ((!fieldState.readonly && !fieldState.empty) || surfacedRequired?.has(fieldPath)) return true;
+    }
+    return false;
+}
 
 /** The answer a Core §5.3.1 explanation error asks for; the Submit report carries it beside the warning. */
 function explanationErrorFollowUp(result: ValidationResult): FollowUpBody | undefined {
@@ -267,6 +330,8 @@ export function summarizeFormProgress(
     });
 
     const surfacedRequired = options?.surfacedRequiredPaths;
+    const alwaysSurfaceShapeIds = options?.alwaysSurfaceShapeIds;
+    const presenceShapeIds = options?.presenceShapeIds;
     const results = state.report?.results ?? [];
     const { owed, owedAnswers, currentAnswers } = readWarningAnswers(results, explanationState);
     const relevant = new Map(state.fields.filter(field => field.relevant).map(field => [field.path, field]));
@@ -288,9 +353,24 @@ export function summarizeFormProgress(
         const isMissingRequired = severity === 'error'
             && result.constraintKind === 'required'
             && Boolean(field?.required && field.empty);
-        const isUntouchedRequired = isMissingRequired && !(
+        const isBlankUntouchedShape = severity === 'error'
+            && result.constraintKind === 'shape'
+            && field === undefined
+            && surfacedRequired !== 'all'
+            && !(result.shapeId !== undefined && alwaysSurfaceShapeIds?.has(result.shapeId))
+            && !targetHasActivity(path, relevant, surfacedRequired);
+        const isUntouchedPresenceShape = severity === 'error'
+            && result.constraintKind === 'shape'
+            && field !== undefined
+            && field.empty
+            && !field.readonly
+            && result.shapeId !== undefined
+            && Boolean(presenceShapeIds?.has(result.shapeId))
+            && !(alwaysSurfaceShapeIds?.has(result.shapeId))
+            && !(surfacedRequired === 'all' || surfacedRequired?.has(path));
+        const isUntouchedRequired = (isMissingRequired && !(
             surfacedRequired === 'all' || surfacedRequired?.has(path)
-        );
+        )) || isBlankUntouchedShape || isUntouchedPresenceShape;
         findings.push({
             identity,
             sectionId: section === undefined ? undefined : sections[section].id,

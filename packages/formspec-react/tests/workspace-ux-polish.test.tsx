@@ -1097,4 +1097,121 @@ describe('Findings badge reconciliation, required disclosure, contextual labels,
             container.remove();
         }
     });
+
+    it('keeps blank-workspace completeness shapes out of Findings and inline errors, and isolates red emphasis per touched finding/section', () => {
+        const def: FormDefinition = {
+            $formspec: '1.0',
+            url: 'urn:test:blank-workspace-findings-gating',
+            version: '1.0.0',
+            title: 'Multi-Section Completeness',
+            formPresentation: { pageMode: 'workspace' },
+            items: [
+                {
+                    key: 'secCover',
+                    type: 'group',
+                    label: 'Section 1: Cover',
+                    children: [
+                        { key: 'orgName', type: 'field', dataType: 'string', label: 'Organization Name' },
+                    ],
+                },
+                {
+                    key: 'secDocs',
+                    type: 'group',
+                    label: 'Section 2: Documentation',
+                    children: [
+                        {
+                            key: 'evidence',
+                            type: 'group',
+                            label: '2.1. Supporting Documentation',
+                            children: [
+                                { key: 'attachment', type: 'field', dataType: 'string', label: 'Attachment' },
+                                { key: 'link', type: 'field', dataType: 'string', label: 'URL' },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    key: 'secBudget',
+                    type: 'group',
+                    label: 'Section 3: Budget',
+                    children: [
+                        { key: 'allocated', type: 'field', dataType: 'integer', label: 'Allocated' },
+                        { key: 'spent', type: 'field', dataType: 'integer', label: 'Spent' },
+                    ],
+                },
+            ],
+            binds: [
+                { path: 'secCover.orgName', required: 'true' },
+            ],
+            shapes: [
+                {
+                    id: 'evidenceRequired',
+                    target: 'secDocs.evidence',
+                    severity: 'error',
+                    code: 'EVIDENCE_REQUIRED',
+                    constraint: 'present($secDocs.evidence.attachment) or present($secDocs.evidence.link)',
+                    message: 'Provide an attachment or link.',
+                },
+                {
+                    id: 'spentCap',
+                    target: 'secBudget.spent',
+                    severity: 'error',
+                    code: 'SPENT_CAP',
+                    constraint: 'not(present($secBudget.spent)) or $secBudget.spent <= $secBudget.allocated',
+                    message: 'Spent cannot exceed allocated.',
+                },
+            ],
+        };
+
+        // 1. Blank untouched workspace: 0 active findings, no red badges, no inline group error banners.
+        const blankEngine = createFormEngine(def);
+        const blankHost = actRender(<FormspecForm engine={blankEngine} />);
+        const findingsAside = blankHost.querySelector<HTMLElement>('.formspec-workspace__findings')!;
+        expect(findingsAside.querySelector('.formspec-workspace__section-badge--fix')).toBeNull();
+        expect(blankHost.querySelectorAll('.formspec-workspace__findings > ul > li')).toHaveLength(0);
+        // Navigate to Section 2: blank untouched group must not render inline red error banner.
+        act(() => {
+            blankHost.querySelector<HTMLButtonElement>('button[data-formspec-section="secDocs"]')!.click();
+        });
+        expect(blankHost.querySelector('.formspec-group-errors')).toBeNull();
+        expect(blankHost.querySelector('[data-group-path="secDocs.evidence"]')?.getAttribute('data-invalid')).toBeNull();
+
+        // Blurring a child field inside Section 2 surfaces ONLY Section 2's group shape error.
+        const linkInput = blankHost.querySelector<HTMLInputElement>('[data-name="secDocs.evidence.link"] input')!;
+        act(() => { linkInput.focus(); linkInput.blur(); });
+        expect(blankHost.querySelector('.formspec-group-errors')?.textContent).toContain('Provide an attachment or link.');
+        expect(findingsAside.querySelector('.formspec-workspace__section-badge--fix')?.textContent?.trim()).toBe('1 to fix');
+        expect(findingsAside.querySelector('.formspec-workspace__section-badge--fix')?.getAttribute('data-untouched')).toBeNull();
+
+        // 2. Prefilled error in Section 3 stays neutral when touching Section 1; only Section 1 turns red!
+        const partialEngine = createFormEngine(def);
+        act(() => {
+            partialEngine.setValue('secBudget.allocated', 50);
+            partialEngine.setValue('secBudget.spent', 90);
+        });
+        const partialHost = actRender(<FormspecForm engine={partialEngine} />);
+        const budgetNav = partialHost.querySelector('button[data-formspec-section="secBudget"]')!.parentElement!;
+        const coverNav = partialHost.querySelector('button[data-formspec-section="secCover"]')!.parentElement!;
+        // Before touching anything: Section 3's prefilled error badge & card are marked untouched (neutral).
+        expect(budgetNav.querySelector('.formspec-workspace__section-badge--fix')?.getAttribute('data-untouched')).toBe('true');
+        expect(partialHost.querySelector('.formspec-workspace__findings > ul > li[data-severity="error"]')?.getAttribute('data-finding-untouched')).toBe('true');
+
+        // Blur blank required field in Section 1 -> Section 1 turns red, Section 3 stays untouched/neutral!
+        const orgInput = partialHost.querySelector<HTMLInputElement>('[data-name="secCover.orgName"] input')!;
+        act(() => { orgInput.focus(); orgInput.blur(); });
+        expect(coverNav.querySelector('.formspec-workspace__section-badge--fix')?.getAttribute('data-untouched')).toBeNull();
+        expect(budgetNav.querySelector('.formspec-workspace__section-badge--fix')?.getAttribute('data-untouched')).toBe('true');
+        const cards = Array.from(partialHost.querySelectorAll<HTMLLIElement>('.formspec-workspace__findings > ul > li[data-severity="error"]'));
+        const coverCard = cards.find(li => li.textContent?.includes('Organization Name'))!;
+        const budgetCard = cards.find(li => li.textContent?.includes('Spent cannot exceed allocated.'))!;
+        expect(coverCard.getAttribute('data-finding-untouched')).toBeNull();
+        expect(budgetCard.getAttribute('data-finding-untouched')).toBe('true');
+
+        // Submit surfaces everything and removes untouched attenuation everywhere.
+        const root = partialHost.querySelector<WalkBridgeElement>('[data-formspec-render-root]')!;
+        act(() => { root.submit?.({ emitEvent: false }); });
+        expect(budgetNav.querySelector('.formspec-workspace__section-badge--fix')?.getAttribute('data-untouched')).toBeNull();
+        expect(partialHost.querySelectorAll('.formspec-workspace__findings > ul > li[data-finding-untouched="true"]')).toHaveLength(0);
+        expect(partialHost.querySelectorAll('.formspec-workspace__findings > ul > li[data-severity="error"]')).toHaveLength(3);
+    });
 });

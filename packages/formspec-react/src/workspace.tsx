@@ -4,7 +4,7 @@
 import React, { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { computed } from '@preact/signals-core';
 import {
-    mergeSubmitTimingFindings, placementCovers, placementKey, readFormProgressFindingRows, readFormProgressFollowUpRows,
+    collectPresenceShapeIds, mergeSubmitTimingFindings, placementCovers, placementKey, readFormProgressFindingRows, readFormProgressFollowUpRows,
     stripSeverityPrefix, summarizeFormProgress, warningAcknowledgementLegend, type LayoutNode, type ProgressFollowUp,
 } from '@formspec-org/layout';
 import type { IFormEngine } from '@formspec-org/engine';
@@ -211,6 +211,10 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                 (shape.timing ?? 'continuous') === 'submit' && typeof shape.id === 'string')
             .map(shape => shape.id),
     ), [engine]);
+    const presenceShapeIds = useMemo(
+        () => collectPresenceShapeIds(engine.getDefinition?.()),
+        [engine],
+    );
     const snapshot = useMemo(
         () => mergeSubmitTimingFindings(
             liveSnapshot,
@@ -233,8 +237,12 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
         return set;
     }, [submitted, touchedTick, relevant, isTouched]);
     const progress = useMemo(
-        () => summarizeFormProgress(pages, snapshot, explanationState, { surfacedRequiredPaths }),
-        [pages, snapshot, explanationState, surfacedRequiredPaths],
+        () => summarizeFormProgress(pages, snapshot, explanationState, {
+            surfacedRequiredPaths,
+            alwaysSurfaceShapeIds: submitShapeIds,
+            presenceShapeIds,
+        }),
+        [pages, snapshot, explanationState, surfacedRequiredPaths, submitShapeIds, presenceShapeIds],
     );
     const placements = useMemo(() => indexPlacements(pages), [pages]);
     const resolvePage = useCallback((path: string) => {
@@ -591,6 +599,37 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
     const untouchedRequiredCount = untouchedRequiredItems.length;
     const activeIssueCount = unresolvedFix + unresolvedCheck;
 
+    const isFindingPathTouched = (targetPath: string): boolean => {
+        if (submitted !== null || surfacedRequiredPaths === 'all') return true;
+        if (!targetPath) return false;
+        if (surfacedRequiredPaths.has(targetPath)) return true;
+        for (const touchedPath of surfacedRequiredPaths) {
+            if (targetPath === '#') return true;
+            if (targetPath.includes('[*]')) {
+                const normalized = touchedPath.replace(/\[\d+\]/g, '[*]');
+                if (normalized === targetPath || normalized.startsWith(`${targetPath}.`) || normalized.startsWith(`${targetPath}[`)) {
+                    return true;
+                }
+            } else if (
+                touchedPath === targetPath
+                || touchedPath.startsWith(`${targetPath}.`)
+                || touchedPath.startsWith(`${targetPath}[`)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const touchedErrorSections = new Set<string>();
+    let formHasTouchedError = submitted !== null;
+    for (const row of activeFindings) {
+        if (row.severity !== 'error' || row.explained) continue;
+        if (isFindingPathTouched(row.resultPath)) {
+            formHasTouchedError = true;
+            if (row.sectionId) touchedErrorSections.add(row.sectionId);
+        }
+    }
+
     const filledSummary = progress.form.total === 0
         ? 'Progress will appear when there are questions to answer.'
         : chrome('workspace.filled', { filled: progress.form.filled, total: progress.form.total });
@@ -638,13 +677,15 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
             <div
                 className="formspec-workspace"
                 data-single-section={hasMultipleSections ? undefined : 'true'}
-                data-findings-initial={submitted === null && touchedTick === 0 ? 'true' : undefined}
                 ref={containerRef}
             >
                 <div className="formspec-workspace__mobile-findings-bar" data-workspace-mobile-bar="findings">
                     <span className="formspec-workspace__mobile-findings-counts">
                         {unresolvedFix > 0 && (
-                            <span className="formspec-workspace__section-badge formspec-workspace__section-badge--fix">
+                            <span
+                                className="formspec-workspace__section-badge formspec-workspace__section-badge--fix"
+                                data-untouched={!formHasTouchedError ? 'true' : undefined}
+                            >
                                 {unresolvedFix} to fix
                             </span>
                         )}
@@ -720,7 +761,14 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                                                         )}
                                                         <span className="formspec-workspace__section-counts">
                                                             {total > 0 && <span className="formspec-workspace__section-fraction">{filled}/{total}</span>}
-                                                            {toFix > 0 && <span className="formspec-workspace__section-badge formspec-workspace__section-badge--fix">{toFix}</span>}
+                                                            {toFix > 0 && (
+                                                                <span
+                                                                    className="formspec-workspace__section-badge formspec-workspace__section-badge--fix"
+                                                                    data-untouched={submitted === null && !touchedErrorSections.has(page.id) ? 'true' : undefined}
+                                                                >
+                                                                    {toFix}
+                                                                </span>
+                                                            )}
                                                             {toCheck > 0 && <span className="formspec-workspace__section-badge formspec-workspace__section-badge--check">{toCheck}</span>}
                                                         </span>
                                                     </div>
@@ -760,7 +808,10 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                     {(unresolvedFix > 0 || untouchedRequiredCount > 0 || unresolvedCheck > 0 || explainedCount > 0) && (
                         <div className="formspec-workspace__findings-summary">
                             {unresolvedFix > 0 && (
-                                <span className="formspec-workspace__section-badge formspec-workspace__section-badge--fix">
+                                <span
+                                    className="formspec-workspace__section-badge formspec-workspace__section-badge--fix"
+                                    data-untouched={!formHasTouchedError ? 'true' : undefined}
+                                >
                                     {unresolvedFix} to fix
                                 </span>
                             )}
@@ -795,12 +846,16 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                         const acknowledgement = followUp?.kind === 'group'
                             ? workspaceNavigation?.acknowledgementLink?.(followUp.code)
                             : undefined;
+                        const isFindingUntouched = row.severity === 'error'
+                            && !row.explained
+                            && !isFindingPathTouched(row.resultPath);
                         return (
                             <li
                                 key={row.identity}
                                 className={`formspec-shape-${row.severity}`}
                                 data-severity={row.severity}
                                 data-finding-scope={scope}
+                                data-finding-untouched={isFindingUntouched ? 'true' : undefined}
                                 data-explained={row.explained ? 'true' : undefined}
                                 data-follow-up={followUp && (followUp.kind === 'group' ? followUp.code : followUp.shapeId)}
                             >

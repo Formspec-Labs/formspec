@@ -641,3 +641,139 @@ describe('mergeSubmitTimingFindings (fs-hqsy)', () => {
         expect(merged.report?.results).toEqual([rootWarn]);
     });
 });
+
+it('defers untouched blank-target container completeness shapes until a descendant is filled, touched, or submitted', () => {
+    const completenessDef = {
+        $formspec: '1.0', url: 'https://example.org/completeness-shapes', version: '1.0.0', title: 'Completeness Shapes',
+        items: [
+            { key: 'secDocs', type: 'group', label: 'Section Docs', children: [
+                { key: 'evidence', type: 'group', label: 'Evidence', children: [
+                    { key: 'file', type: 'field', dataType: 'string', label: 'Attachment' },
+                    { key: 'link', type: 'field', dataType: 'string', label: 'Link' },
+                ] },
+            ] },
+            { key: 'secRoster', type: 'group', label: 'Section Roster', children: [
+                { key: 'rows', type: 'group', label: 'Rows', repeatable: true, children: [
+                    { key: 'name', type: 'field', dataType: 'string', label: 'Name' },
+                ] },
+                { key: 'total', type: 'field', dataType: 'integer', label: 'Total Rows' },
+            ] },
+            { key: 'secChoices', type: 'group', label: 'Section Choices', children: [
+                { key: 'domains', type: 'group', label: 'Domains', children: [
+                    { key: 'a', type: 'field', dataType: 'boolean', label: 'Domain A' },
+                ] },
+            ] },
+        ],
+    } as FormDefinition;
+
+    const plan = layout.resolvePageSequence(completenessDef);
+    const blankFields = [
+        { path: 'secDocs.evidence.file', relevant: true, readonly: false, required: false, empty: true },
+        { path: 'secDocs.evidence.link', relevant: true, readonly: false, required: false, empty: true },
+        { path: 'secRoster.total', relevant: true, readonly: true, required: false, empty: false },
+        { path: 'secChoices.domains.a', relevant: true, readonly: false, required: false, empty: true },
+    ];
+    const results: ValidationResult[] = [
+        result('secDocs.evidence', 'error', 'DOC_REQUIRED', { shapeId: 'docShape', constraintKind: 'shape' }),
+        result('secRoster', 'error', 'AT_LEAST_ONE_ROW', { shapeId: 'rowShape', constraintKind: 'shape' }),
+        result('secChoices.domains', 'error', 'AT_LEAST_ONE_DOMAIN', { shapeId: 'domainShape', constraintKind: 'shape' }),
+    ];
+    const report = { $formspecValidationReport: '1.0' as const, timestamp: '2026-01-01T00:00:00Z', valid: false, results };
+
+    // Blank & untouched: all 3 completeness shapes stay deferred (0 to fix, ready stays false).
+    const blank = layout.summarizeFormProgress(plan, { fields: blankFields, report }, null, {
+        surfacedRequiredPaths: new Set(),
+    });
+    expect(blank.form).toMatchObject({ toFix: 0, ready: false });
+    expect(blank.sections.map(s => [s.id, s.counts.toFix])).toEqual([
+        ['secDocs', 0],
+        ['secRoster', 0],
+        ['secChoices', 0],
+    ]);
+    expect(blank.findings.every(f => f.untouchedRequired === true)).toBe(true);
+
+    // Touching one descendant promotes ONLY that group's completeness shape into toFix.
+    const touchedOne = layout.summarizeFormProgress(plan, { fields: blankFields, report }, null, {
+        surfacedRequiredPaths: new Set(['secDocs.evidence.link']),
+    });
+    expect(touchedOne.form).toMatchObject({ toFix: 1, ready: false });
+    expect(touchedOne.sections.map(s => [s.id, s.counts.toFix])).toEqual([
+        ['secDocs', 1],
+        ['secRoster', 0],
+        ['secChoices', 0],
+    ]);
+
+    // Filling a descendant (e.g. invalid URL entered) also promotes ONLY that shape.
+    const filledOne = layout.summarizeFormProgress(plan, {
+        fields: [
+            blankFields[0],
+            { ...blankFields[1], empty: false },
+            blankFields[2],
+        ],
+        report,
+    }, null, { surfacedRequiredPaths: new Set() });
+    expect(filledOne.form).toMatchObject({ toFix: 1, ready: false });
+    expect(filledOne.sections.map(s => [s.id, s.counts.toFix])).toEqual([
+        ['secDocs', 1],
+        ['secRoster', 0],
+        ['secChoices', 0],
+    ]);
+
+    // Submit ('all') surfaces every completeness shape into toFix.
+    const submitted = layout.summarizeFormProgress(plan, { fields: blankFields, report }, null, {
+        surfacedRequiredPaths: 'all',
+    });
+    expect(submitted.form).toMatchObject({ toFix: 3, ready: false });
+    expect(submitted.findings.some(f => f.untouchedRequired)).toBe(false);
+});
+
+it('defers pure presence-check leaf shapes on blank untouched fields until touched or submitted', () => {
+    const def = {
+        ...definition,
+        shapes: [
+            { id: 'presence_required', target: 'note', severity: 'error', constraint: 'present($note)', message: 'Provide a note' },
+            { id: 'not_empty_required', target: 'Accounts[0].rows[0].amount', severity: 'error', constraint: 'not(empty($amount))', message: 'Provide an amount' },
+            { id: 'submit_presence', target: 'note', severity: 'error', timing: 'submit', constraint: 'present($note)', message: 'Submit check' },
+            { id: 'value_rule', target: 'note', severity: 'error', constraint: '$note = "OK"', message: 'Must equal OK' },
+        ],
+    };
+    const presenceShapeIds = layout.collectPresenceShapeIds(def);
+    expect([...presenceShapeIds].sort()).toEqual(['not_empty_required', 'presence_required']);
+
+    const plan = layout.resolvePageSequence({ ...definition, items: [definition.items[2]] });
+    const fields = [{ path: 'note', relevant: true, readonly: false, required: false, empty: true }];
+    const report = {
+        $formspecValidationReport: '1.0' as const,
+        timestamp: '2026-01-01T00:00:00Z',
+        valid: false,
+        results: [
+            result('note', 'error', 'NOTE_REQUIRED', { shapeId: 'presence_required', message: 'Provide a note' }),
+        ],
+    };
+
+    const blank = layout.summarizeFormProgress(plan, { fields, report }, null, {
+        surfacedRequiredPaths: new Set(),
+        presenceShapeIds,
+    });
+    expect(blank.form).toMatchObject({ toFix: 0, ready: false });
+    expect(blank.findings[0].untouchedRequired).toBe(true);
+
+    const touchedOther = layout.summarizeFormProgress(plan, { fields, report }, null, {
+        surfacedRequiredPaths: new Set(['other.field']),
+        presenceShapeIds,
+    });
+    expect(touchedOther.form).toMatchObject({ toFix: 0, ready: false });
+
+    const touchedField = layout.summarizeFormProgress(plan, { fields, report }, null, {
+        surfacedRequiredPaths: new Set(['note']),
+        presenceShapeIds,
+    });
+    expect(touchedField.form).toMatchObject({ toFix: 1, ready: false });
+    expect(touchedField.findings[0].untouchedRequired).toBeUndefined();
+
+    const submitted = layout.summarizeFormProgress(plan, { fields, report }, null, {
+        surfacedRequiredPaths: 'all',
+        presenceShapeIds,
+    });
+    expect(submitted.form).toMatchObject({ toFix: 1, ready: false });
+});
