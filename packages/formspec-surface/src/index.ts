@@ -175,7 +175,20 @@ export {
   type WidgetDataInputPlan,
 } from './data-source-loader.js';
 
-export { responseSourceLoader, catalogResponseDigest, catalogResponseProjection } from './response-source-loader.js';
+export {
+  responseSourceLoader,
+  catalogResponseDigest,
+  catalogResponseProjection,
+  collectCatalogResponseList,
+  type CollectCatalogResponseListInput,
+  type CollectCatalogResponseListResult,
+  type PaginatedResponseSelector,
+  type ResponseSelectionListItem,
+  type ResponseSelectionListOutcome,
+  type ResponseSelectionListPage,
+  type ResponseSelectionListRequest,
+  type ResponseSourceLoaderOptions,
+} from './response-source-loader.js';
 export { filingAction, type DraftFencedAction } from './filing-action.js';
 
 export {

@@ -10,7 +10,11 @@ import {
   type DataSourceDescriptor,
   type DataSourceLoader,
 } from '../src/data-source-loader.js';
-import { responseSourceLoader } from '../src/response-source-loader.js';
+import {
+  collectCatalogResponseList,
+  responseSourceLoader,
+  type PaginatedResponseSelector,
+} from '../src/response-source-loader.js';
 
 const CATALOG_REF = 'https://example.test/data/catalog';
 const SURFACE_REF = 'https://example.test/surfaces/respondent';
@@ -425,4 +429,126 @@ it('withholds a required catalog selection when the consumer subject key is miss
     site: { routeId: context.routeId, slotId: context.slotId },
   })).resolves.toMatchObject({ status: 'unavailable' });
   expect(loader).not.toHaveBeenCalled();
+});
+
+describe('paginated catalog response list selection', () => {
+  it('paginates selectList to completion, detects cursor cycles, and marks maxPages truncation', async () => {
+    const selected = descriptor(source({
+      kind: 'definition-response',
+      responseSelection: {
+        definition: { url: 'urn:upstream' },
+        subject: [],
+        status: 'completed',
+        cardinality: 'latest-per-subject',
+        pin: 'none',
+      },
+    }));
+
+    const selectList = vi.fn<NonNullable<PaginatedResponseSelector['selectList']>>(async (req) => {
+      if (!req.cursor) {
+        return {
+          status: 'available',
+          items: [{ responseId: 'r1', definitionVersion: '1.0.0', data: { id: 1 } }],
+          nextCursor: 'c2',
+          searchIncomplete: false,
+        };
+      }
+      if (req.cursor === 'c2') {
+        return {
+          status: 'available',
+          items: [{ responseId: 'r2', definitionVersion: '1.0.0', data: { id: 2 } }],
+          searchIncomplete: false,
+        };
+      }
+      return { status: 'unavailable' };
+    });
+
+    const selector: PaginatedResponseSelector = {
+      select: vi.fn(async () => new Map()),
+      selectList,
+    };
+
+    const collected = await collectCatalogResponseList({
+      selector,
+      catalogRef: selected.catalogRef,
+      catalog: selected.catalog,
+      sourceRef: selected.sourceRef,
+      pageLimit: 50,
+    });
+    expect(collected).toEqual({
+      status: 'ok',
+      items: [
+        { responseId: 'r1', definitionVersion: '1.0.0', data: { id: 1 } },
+        { responseId: 'r2', definitionVersion: '1.0.0', data: { id: 2 } },
+      ],
+      truncated: false,
+      pagesLoaded: 2,
+    });
+    expect(selectList).toHaveBeenCalledTimes(2);
+
+    // responseSourceLoader with paginateList: true uses selectList automatically
+    const load = responseSourceLoader(selector, { paginateList: true });
+    const loaded = await load({ descriptor: selected, context });
+    expect(loaded).toMatchObject({
+      status: 'loaded',
+      freshness: 'fresh',
+      value: [{ id: 1 }, { id: 2 }],
+      none: false,
+    });
+    expect(selector.select).not.toHaveBeenCalled();
+
+    // Truncation at maxPages
+    const truncated = await collectCatalogResponseList({
+      selector,
+      catalogRef: selected.catalogRef,
+      catalog: selected.catalog,
+      sourceRef: selected.sourceRef,
+      maxPages: 1,
+    });
+    expect(truncated).toEqual({
+      status: 'ok',
+      items: [{ responseId: 'r1', definitionVersion: '1.0.0', data: { id: 1 } }],
+      truncated: true,
+      pagesLoaded: 1,
+    });
+
+    // Cursor cycle fails closed
+    const cyclicSelector: PaginatedResponseSelector = {
+      select: async () => new Map(),
+      selectList: async () => ({
+        status: 'available',
+        items: [{ responseId: 'r1', definitionVersion: '1.0.0', data: { id: 1 } }],
+        nextCursor: 'loop',
+        searchIncomplete: false,
+      }),
+    };
+    expect(await collectCatalogResponseList({
+      selector: cyclicSelector,
+      catalogRef: selected.catalogRef,
+      catalog: selected.catalog,
+      sourceRef: selected.sourceRef,
+    })).toEqual({
+      status: 'unavailable',
+      reason: 'Response list pagination cycle detected',
+    });
+
+    // searchIncomplete fails closed
+    const incompleteSelector: PaginatedResponseSelector = {
+      select: async () => new Map(),
+      selectList: async () => ({
+        status: 'available',
+        items: [],
+        searchIncomplete: true,
+      }),
+    };
+    expect(await collectCatalogResponseList({
+      selector: incompleteSelector,
+      catalogRef: selected.catalogRef,
+      catalog: selected.catalog,
+      sourceRef: selected.sourceRef,
+    })).toEqual({
+      status: 'unavailable',
+      reason: 'Paginated response list unavailable',
+    });
+  });
 });

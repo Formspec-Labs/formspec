@@ -186,6 +186,9 @@
 }
 
 .formspec-validation-summary-link {
+  display: inline-block;
+  min-block-size: 24px;
+  min-inline-size: 24px;
   appearance: none;
   padding: 0;
   border: none;
