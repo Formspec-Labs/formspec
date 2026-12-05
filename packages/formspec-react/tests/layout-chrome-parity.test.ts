@@ -104,14 +104,14 @@ describe('Layout chrome parity', () => {
     });
 
     it('keeps the shared destructive button fill on remove actions', () => {
-        expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'color')).toBe('var(--formspec-default-text-inverse)');
+        expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'color')).toBe('var(--formspec-default-status-fill-ink)');
         expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'background')).toBe('var(--formspec-default-danger-fill)');
         expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'border-color')).toBe('var(--formspec-default-danger-fill)');
     });
 
     it('keeps repeat-instance spacing and compact outline remove-button layout separate from the shared danger button shell', () => {
-        expect(extractRuleProp(layoutCSS, '.formspec-repeat-list', 'gap')).toBe('var(--formspec-spacing-field, 0.75rem)');
-        expect(extractRuleProp(layoutCSS, '.formspec-repeat-instance', 'gap')).toBe('var(--formspec-spacing-field, 0.75rem)');
+        expect(extractRuleProp(layoutCSS, '.formspec-repeat-list', 'gap')).toBe('var(--formspec-spacing-field, var(--formspec-field-gap, 0.75rem))');
+        expect(extractRuleProp(layoutCSS, '.formspec-repeat-instance', 'gap')).toBe('var(--formspec-spacing-field, var(--formspec-field-gap, 0.75rem))');
         expect(extractRuleProp(layoutCSS, '.formspec-repeat-remove', 'padding')).toBe('0.375rem 0.75rem');
         expect(extractRuleProp(layoutCSS, '.formspec-repeat-remove', 'font-size')).toBe('0.8125rem');
         expect(extractRuleProp(layoutCSS, '.formspec-repeat-remove', 'background')).toBe('transparent');

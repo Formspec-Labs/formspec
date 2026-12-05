@@ -11,23 +11,32 @@
   border-spacing: 0;
   font-size: calc(0.875rem * var(--formspec-size-scale, 1));
   line-height: 1.45;
-  border: 1px solid color-mix(in srgb, var(--formspec-default-border-subtle) 82%, var(--formspec-default-tint-base));
-  border-radius: var(--formspec-default-radius-md);
-  overflow: hidden;
+  font-variant-numeric: tabular-nums lining-nums;
   background: var(--formspec-default-surface);
 }
 
 .formspec-data-table :is(th, td) {
-  padding: 0.625rem 0.75rem;
+  height: var(--formspec-row-height, 44px);
+  box-sizing: border-box;
+  padding: 0.25rem 0.75rem;
   border-bottom: 1px solid var(--formspec-default-border-muted);
   text-align: left;
 }
 
 .formspec-data-table th {
-  background: color-mix(in srgb, var(--formspec-default-surface-muted) 62%, var(--formspec-default-tint-base));
-  color: var(--formspec-default-text-strong);
+  color: var(--formspec-default-text-subtle);
   font-weight: 600;
-  letter-spacing: 0.02em;
+  font-variation-settings: "wdth" var(--formspec-font-wdth-condensed, 88);
+}
+
+.formspec-data-table thead th {
+  border-block-end: 1px solid var(--formspec-default-text);
+}
+
+.formspec-data-table tfoot :is(th, td) {
+  border-block-start: 1px solid var(--formspec-default-text);
+  border-block-end: 3px double var(--formspec-default-text);
+  font-weight: var(--formspec-font-weight-bold, 650);
 }
 
 .formspec-datatable-input {
@@ -36,7 +45,7 @@
   padding: 0.5rem 0.625rem;
   border-radius: var(--formspec-default-radius-sm);
   font: inherit;
-  font-size: calc(0.875rem * var(--formspec-size-scale, 1));
+  font-size: max(var(--formspec-input-font-floor, 0px), calc(var(--formspec-input-font-size, 1rem) * var(--formspec-size-scale, 1)));
 }
 
 .formspec-datatable-input:disabled {
@@ -86,6 +95,7 @@
 }
 
 .formspec-datatable-add:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
   color: var(--formspec-default-text-inverse);
   background: var(--formspec-default-primary-fill-strong);
   border-color: var(--formspec-default-primary-fill-strong);
@@ -137,7 +147,7 @@
   align-items: baseline;
   gap: 8px;
   padding: 0.75rem 1rem;
-  border-left: 2px solid transparent;
+  border-inline-start: 3px solid transparent;
   border-radius: 0;
   font-size: 0.875rem;
   line-height: 1.45;
@@ -160,19 +170,19 @@
 .formspec-shape-error {
   color: var(--formspec-default-danger-text);
   background: var(--formspec-default-danger-surface);
-  border-left-color: var(--formspec-default-danger-strong);
+  border-inline-start-color: var(--formspec-default-danger-strong);
 }
 
 .formspec-shape-warning {
   color: var(--formspec-default-warning-text);
   background: var(--formspec-default-warning-surface);
-  border-left-color: var(--formspec-default-warning);
+  border-inline-start-color: var(--formspec-default-warning);
 }
 
 .formspec-shape-info {
   color: var(--formspec-default-info-text);
   background: var(--formspec-default-info-surface);
-  border-left-color: var(--formspec-default-info);
+  border-inline-start-color: var(--formspec-default-info);
 }
 
 .formspec-validation-summary-link {
@@ -278,7 +288,7 @@ fieldset.formspec-warning-explanation > legend + * {
 
 .formspec-warning-explanation-action {
   align-self: flex-start;
-  min-height: 2.35rem;
+  min-height: var(--formspec-control-height, 40px);
   padding: 0.45rem 0.9rem;
   border: 1px solid var(--formspec-default-border-input);
   border-radius: var(--formspec-default-radius-sm);
@@ -328,7 +338,7 @@ fieldset.formspec-warning-explanation > legend + * {
   /* An inline grid aligns the bullet with the first line of a wrapped link. */
   display: inline-grid;
   box-sizing: border-box;
-  min-height: 1.5rem;
+  min-height: var(--formspec-hit-min, 24px);
   padding-block: 0.25rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -342,7 +352,7 @@ fieldset.formspec-warning-explanation > legend + * {
 }
 
 .formspec-warning-acknowledgement-list a:focus-visible {
-  outline: 3px solid var(--formspec-default-focus);
+  outline: 2px solid var(--formspec-default-focus);
   outline-offset: 2px;
   border-radius: var(--formspec-default-radius-xs, 2px);
 }

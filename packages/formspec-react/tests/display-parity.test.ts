@@ -42,19 +42,19 @@ describe('Display component skin parity', () => {
 
     it('keeps the brand accent on structural headings without double-bordering the root stack', () => {
         expect(
-            extractRuleProp(layoutCSS, '.formspec-group-title', 'border-inline-start'),
-        ).toBe('3px solid var(--formspec-default-primary)');
+            extractRuleProp(layoutCSS, '.formspec-group-title', 'border-block-start'),
+        ).toBe('1px solid var(--formspec-default-primary)');
         expect(
             extractRuleProp(layoutCSS, '.formspec-container > .formspec-stack', 'border-inline-start'),
         ).toBeNull();
     });
 
-    it('ships dark-mode alert foreground overrides with higher-contrast colors', () => {
+    it('ships scheme-aware status inks and tints for alerts', () => {
         expect(layoutCSS).toContain('.formspec-container.formspec-appearance-dark');
-        expect(layoutCSS).toContain('--formspec-default-info-text: #D4E2FF;');
-        expect(layoutCSS).toContain('--formspec-default-warning-text: #FDE5A2;');
-        expect(layoutCSS).toContain('--formspec-default-danger-text: #FFC9C3;');
-        expect(layoutCSS).toContain('--formspec-default-success-text: #C3EED4;');
+        expect(layoutCSS).toContain('--formspec-default-info-text: var(--formspec-default-info);');
+        expect(layoutCSS).toContain('--formspec-default-warning-text: var(--formspec-default-warning);');
+        expect(layoutCSS).toContain('--formspec-default-danger-text: var(--formspec-default-danger);');
+        expect(layoutCSS).toContain('--formspec-default-success-text: var(--formspec-default-success);');
         expect(extractRuleProp(layoutCSS, '.formspec-alert--info', 'color')).toBe('var(--formspec-default-info-text)');
         expect(extractRuleProp(layoutCSS, '.formspec-alert--warning', 'color')).toBe('var(--formspec-default-warning-text)');
         expect(extractRuleProp(layoutCSS, '.formspec-alert--error', 'color')).toBe('var(--formspec-default-danger-text)');

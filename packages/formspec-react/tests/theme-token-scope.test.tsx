@@ -51,7 +51,7 @@ beforeAll(async () => {
 });
 
 const TENANT_BRAND = '#7A1F3D';
-const PLATFORM_BRAND = '#1D3FAE';
+const PLATFORM_BRAND = '#1F5A45';
 const PLATFORM_THEME = buildPlatformTheme();
 
 const definition = {
@@ -236,7 +236,7 @@ describe('theme token scope — ADR 0161 runtime half', () => {
         expect(scope.style.getPropertyValue('--formspec-spacing-md')).toBe('1.25rem');
 
         flushSync(() => root.render(
-            <FormspecProvider definition={definition} themeDocument={platformTheme}>
+            <FormspecProvider definition={definition}>
                 <div />
             </FormspecProvider>,
         ));

@@ -59,21 +59,21 @@ describe('Shared skin audit invariants', () => {
         expect(extractRuleProp(layoutCSS, '.formspec-modal-trigger:hover', 'color')).toBe('var(--formspec-default-text-inverse)');
         expect(extractRuleProp(layoutCSS, '.formspec-wizard-step--active', 'color')).toBe('var(--formspec-default-text-inverse)');
         expect(extractRuleProp(layoutCSS, '.formspec-wizard-step--active', 'background')).toBe('var(--formspec-default-primary-fill)');
-        expect(extractRuleProp(layoutCSS, '.formspec-wizard-step--completed', 'color')).toBe('var(--formspec-default-text-inverse)');
+        expect(extractRuleProp(layoutCSS, '.formspec-wizard-step--completed', 'color')).toBe('var(--formspec-default-status-fill-ink)');
         expect(extractRuleProp(layoutCSS, '.formspec-wizard-step--completed', 'background')).toBe('var(--formspec-default-success-fill)');
         expect(extractRuleProp(layoutCSS, '.formspec-accordion-item summary::after', 'color')).toBe('var(--formspec-default-text-muted)');
     });
 
-    it('uses explicit 3px outline focus indicators on wrapper controls', () => {
-        expect(extractRuleProp(layoutCSS, '.formspec-input-wrapper:focus-within', 'outline')).toBe('3px solid var(--formspec-default-focus)');
+    it('uses explicit 2px outline focus indicators on wrapper controls', () => {
+        expect(extractRuleProp(layoutCSS, '.formspec-input-wrapper:focus-within', 'outline')).toBe('2px solid var(--formspec-default-focus)');
         expect(extractRuleProp(layoutCSS, '.formspec-input-wrapper:focus-within', 'outline-offset')).toBe('2px');
-        expect(extractRuleProp(layoutCSS, '.formspec-money:focus-within', 'outline')).toBe('3px solid var(--formspec-default-focus)');
-        expect(extractRuleProp(layoutCSS, '.formspec-combobox-row:focus-within', 'outline')).toBe('3px solid var(--formspec-default-focus)');
+        expect(extractRuleProp(layoutCSS, '.formspec-money:focus-within', 'outline')).toBe('2px solid var(--formspec-default-focus)');
+        expect(extractRuleProp(layoutCSS, '.formspec-combobox-row:focus-within', 'outline')).toBe('2px solid var(--formspec-default-focus)');
     });
 
     it('gives icon-only close and clear controls a 24px target', () => {
-        expect(extractRuleProp(layoutCSS, '.formspec-alert-close', 'width')).toBe('1.5rem');
-        expect(extractRuleProp(layoutCSS, '.formspec-alert-close', 'height')).toBe('1.5rem');
+        expect(extractRuleProp(layoutCSS, '.formspec-alert-close', 'width')).toBe('var(--formspec-hit-min, 24px)');
+        expect(extractRuleProp(layoutCSS, '.formspec-alert-close', 'height')).toBe('var(--formspec-hit-min, 24px)');
         expect(extractRuleProp(layoutCSS, '.formspec-combobox-chip-remove', 'width')).toBe('1.5rem');
         expect(extractRuleProp(layoutCSS, '.formspec-combobox-chip-remove', 'height')).toBe('1.5rem');
         expect(extractRuleProp(layoutCSS, '.formspec-combobox-clear', 'width')).toBe('1.5rem');

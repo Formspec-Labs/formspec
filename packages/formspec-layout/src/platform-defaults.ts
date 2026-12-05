@@ -1,6 +1,7 @@
 /** @filedesc Platform rendering defaults and theme builder that derives a ThemeDocument from the token registry. */
 
 import type { PresentationBlock, ThemeSelector, ThemeDocument } from './theme-resolver.js';
+import { mergeThemeTokenTiers } from './tokens.js';
 import tokenRegistry from './token-registry.json' with { type: 'json' };
 
 // ── Platform Defaults ──────────────────────────────────────────────
@@ -169,9 +170,6 @@ export function mergePlatformAndTenantTheme(
     return {
         ...platformTheme,
         ...(tenantTheme ?? {}),
-        tokens: {
-            ...(platformTheme.tokens ?? {}),
-            ...(tenantTheme?.tokens ?? {}),
-        },
+        tokens: mergeThemeTokenTiers(platformTheme.tokens, tenantTheme?.tokens),
     };
 }

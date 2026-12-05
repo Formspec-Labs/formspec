@@ -58,7 +58,7 @@ describe('Field spacing token ownership', () => {
         // ADR 0064 decision 3: the structural sheet owns shape only (flex/grid); `.formspec-stack`'s
         // gap is the default skin's rhythm now, under the same token — present in the combined bundle,
         // absent from the structure-only one.
-        expect(extractRuleProp(layoutCSS, '.formspec-stack', 'gap')).toBe('var(--formspec-spacing-field, 0.75rem)');
+        expect(extractRuleProp(layoutCSS, '.formspec-stack', 'gap')).toBe('var(--formspec-spacing-field, var(--formspec-field-gap, 0.75rem))');
         expect(extractRuleProp(layoutStructuralCSS, '.formspec-stack', 'gap')).toBeNull();
     });
 
@@ -82,16 +82,16 @@ describe('Field spacing token ownership', () => {
 
     it('defines the refined default typography and color tokens in the canonical theme', () => {
         expect(layoutTheme.tokens['font.family']).toBe('"Archivo", "Helvetica Neue", Arial, sans-serif');
-        expect(layoutTheme.tokens['color.primary']).toBe('#1D3FAE');
-        expect(layoutTheme.tokens['color.surface']).toBe('#DCE7DA');
+        expect(layoutTheme.tokens['color.primary']).toBe('#1F5A45');
+        expect(layoutTheme.tokens['color.surface']).toBe('#E9EDE7');
     });
 
     it('ships a single canonical dark token override block in the canonical CSS bundle', () => {
         expect(layoutCSS).toContain('color-scheme: light;');
         expect(layoutCSS).toContain('.formspec-container.formspec-appearance-dark');
-        expect(layoutCSS).toContain('--formspec-default-bg: var(--formspec-color-dark-background, #0E1826)');
-        expect(layoutCSS).toContain('--formspec-default-text: var(--formspec-color-dark-foreground, #E6ECF2)');
-        expect(layoutCSS).toContain('--formspec-default-surface: var(--formspec-color-dark-card, #152236)');
+        expect(layoutCSS).toContain('--formspec-default-bg: var(--formspec-color-dark-background, #0F1513)');
+        expect(layoutCSS).toContain('--formspec-default-text: var(--formspec-color-dark-foreground, #E6ECE7)');
+        expect(layoutCSS).toContain('--formspec-default-surface: var(--formspec-color-dark-card, #151C19)');
         expect(layoutCSS).not.toContain('@media (prefers-color-scheme: dark)');
         expect(layoutCSS).not.toContain('.formspec-appearance-light .formspec-container');
         expect(layoutCSS).not.toContain('.formspec-appearance-dark .formspec-container');

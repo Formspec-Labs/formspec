@@ -29,7 +29,7 @@ hr.formspec-divider {
   white-space: nowrap;
   font-size: 0.75rem;
   color: var(--formspec-default-text-muted);
-  letter-spacing: 0.02em;
+  font-variation-settings: "wdth" var(--formspec-font-wdth-condensed, 88);
 }
 
 /* A field the assistant wrote (assist-spec §8): the renderer sets `data-formspec-agent-filled` on the field root
@@ -113,7 +113,7 @@ hr.formspec-divider {
 
 /* Gap + padding here are this skin's rhythm under ADR 0064 decision 3 — same tokens layout.primitives.css used to carry. */
 .formspec-repeat-instance {
-  gap: var(--formspec-spacing-field, 0.75rem);
+  gap: var(--formspec-spacing-field, var(--formspec-field-gap, 0.75rem));
   padding: 0.95rem 1rem 1rem;
   border: 1px solid color-mix(in srgb, var(--formspec-default-border-subtle) 86%, var(--formspec-default-tint-base));
   border-radius: var(--formspec-default-radius-sm);
@@ -201,7 +201,7 @@ hr.formspec-divider {
 .formspec-card-body {
   display: flex;
   flex-direction: column;
-  gap: var(--formspec-spacing-field, 0.75rem);
+  gap: var(--formspec-spacing-field, var(--formspec-field-gap, 0.75rem));
 }
 
 .formspec-card-footer {
@@ -234,8 +234,8 @@ hr.formspec-divider {
 .formspec-section > :is(h1, h2, h3, h4),
 .formspec-group-title,
 .formspec-card-title {
-  border-inline-start: 3px solid var(--formspec-default-primary);
-  padding-inline-start: 0.6rem;
+  border-block-start: 1px solid var(--formspec-default-primary);
+  padding-block-start: 0.5rem;
 }
 
 .formspec-card-title {
@@ -268,7 +268,7 @@ hr.formspec-divider {
 .formspec-validation-summary,
 .formspec-container .formspec-validation-summary {
   padding: 1rem 1.25rem;
-  border-inline-start: 4px solid var(--formspec-default-error);
+  border-inline-start: 3px solid var(--formspec-default-error);
   border-radius: var(--formspec-default-radius-md);
   background: var(--formspec-default-error-surface);
 }
@@ -280,7 +280,7 @@ hr.formspec-divider {
   gap: 8px;
   margin-bottom: 1rem;
   padding: 0.875rem 1rem;
-  border: 1px solid transparent;
+  border-inline-start: 3px solid currentColor;
   border-radius: var(--formspec-default-radius-sm);
   font-size: 0.9rem;
   line-height: 1.45;
@@ -289,29 +289,25 @@ hr.formspec-divider {
 .formspec-alert--info {
   color: var(--formspec-default-info-text);
   background: var(--formspec-default-info-surface-soft);
-  border-color: color-mix(in srgb, var(--formspec-default-info) 22%, var(--formspec-default-tint-base));
 }
 
 .formspec-alert--warning {
   color: var(--formspec-default-warning-text);
   background: var(--formspec-default-warning-surface-soft);
-  border-color: color-mix(in srgb, var(--formspec-default-warning) 26%, var(--formspec-default-tint-base));
 }
 
 .formspec-alert--error {
   color: var(--formspec-default-danger-text);
   background: var(--formspec-default-danger-surface);
-  border-color: color-mix(in srgb, var(--formspec-default-danger) 22%, var(--formspec-default-tint-base));
 }
 
 .formspec-alert--success {
   color: var(--formspec-default-success-text);
   background: var(--formspec-default-success-surface);
-  border-color: color-mix(in srgb, var(--formspec-default-success) 22%, var(--formspec-default-tint-base));
 }
 
 .formspec-alert--dismissible {
-  padding-right: 2.5rem;
+  padding-inline-end: calc(1rem + var(--formspec-hit-min, 24px));
 }
 
 .formspec-alert-close {
@@ -321,8 +317,8 @@ hr.formspec-divider {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--formspec-hit-min, 24px);
+  height: var(--formspec-hit-min, 24px);
   margin-left: auto;
   padding: 0;
   border: none;
@@ -343,16 +339,14 @@ hr.formspec-divider {
   display: inline-block;
   align-self: flex-start;
   padding: 0.25rem 0.6rem;
-  border-radius: var(--formspec-default-radius-pill);
-  font-size: 0.72rem;
+  border-radius: var(--formspec-default-radius-sm);
+  font-size: 0.75rem;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .formspec-badge--default {
   color: var(--formspec-default-text-subtle);
-  background: color-mix(in srgb, var(--formspec-default-surface-muted) 85%, var(--formspec-default-tint-base));
+  border: 1px solid var(--formspec-default-border);
 }
 
 .formspec-badge--primary {
@@ -375,6 +369,11 @@ hr.formspec-divider {
   background: var(--formspec-default-badge-error-bg);
 }
 
+.formspec-badge--info {
+  color: var(--formspec-default-info-text);
+  background: var(--formspec-default-info-surface);
+}
+
 .formspec-progress-bar {
   display: flex;
   align-items: center;
@@ -382,7 +381,7 @@ hr.formspec-divider {
 }
 
 .formspec-progress-bar progress {
-  height: 8px;
+  height: 4px;
   flex: 1;
   overflow: hidden;
   border: none;
@@ -430,6 +429,7 @@ hr.formspec-divider {
 }
 
 .formspec-summary dd {
+  font-variant-numeric: tabular-nums lining-nums;
   margin: 0;
   color: var(--formspec-default-text-strong);
 }
@@ -450,7 +450,9 @@ hr.formspec-divider {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.95rem 1rem;
+  min-height: var(--formspec-row-height, 44px);
+  box-sizing: border-box;
+  padding: 0.375rem 1rem;
   cursor: pointer;
   list-style: none;
   user-select: none;
@@ -507,7 +509,7 @@ hr.formspec-divider {
   /* Children are often sibling fields (no inner Stack); match .formspec-stack rhythm */
   display: flex;
   flex-direction: column;
-  gap: var(--formspec-spacing-field, 0.75rem);
+  gap: var(--formspec-spacing-field, var(--formspec-field-gap, 0.75rem));
 }
 
 .formspec-accordion-item {

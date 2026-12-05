@@ -115,3 +115,6 @@ export { useChromeText, chromeText } from './use-chrome-text';
 export type { ChromeText } from './use-chrome-text';
 
 export { renderSanitizedMarkdown, simpleMarkdown } from './node-renderer-display';
+
+// ── Ledger primitives (Quiet Ledger design system) ──
+export * from './primitives';

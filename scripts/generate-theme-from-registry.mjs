@@ -13,7 +13,7 @@
  * generates:
  *
  *   1. packages/formspec-layout/src/default-theme.json  — tokens section from registry defaults
- *   2. packages/formspec-layout/src/styles/default.tokens.css — patched var() fallbacks
+ *   2. Default skin and Surface CSS — patched var() fallbacks
  *   3. Synced copies of token-registry.json to:
  *        - crates/formspec-lint/schemas/token-registry.json
  *        - packages/formspec-layout/src/token-registry.json
@@ -39,6 +39,8 @@ const ROOT = resolve(__dirname, '..');
 const REGISTRY_PATH = resolve(ROOT, 'schemas/token-registry.json');
 const THEME_PATH = resolve(ROOT, 'packages/formspec-layout/src/default-theme.json');
 const TOKENS_CSS_PATH = resolve(ROOT, 'packages/formspec-layout/src/styles/default.tokens.css');
+const SURFACE_CSS_PATH = resolve(ROOT, 'packages/formspec-surface-react/src/formspec-surface.css');
+const CSS_PATHS = [TOKENS_CSS_PATH, SURFACE_CSS_PATH];
 
 const REGISTRY_COPIES = [
   resolve(ROOT, 'crates/formspec-lint/schemas/token-registry.json'),
@@ -145,29 +147,21 @@ export const PLATFORM_BRAND_TOKEN_KEY = 'color.primary';
 function buildCssVarMap(tokens) {
   const map = {};
   for (const [key, value] of Object.entries(tokens)) {
-    if (typeof value !== 'string') continue;
     const cssVar = `--formspec-${key.replace(/\./g, '-')}`;
-    map[cssVar] = value;
+    map[cssVar] = String(value);
   }
   return map;
 }
 
 /**
  * Patch CSS fallback values in var() expressions.
- * Only patches simple fallbacks (hex, rem values, font stacks) — skips nested var() and
- * color-mix() expressions to avoid breaking computed values.
+ * Match only literal fallbacks so expressions stay intact. This still finds
+ * the inner literal in a chain such as var(--ring, var(--primary, #123456)).
  */
 function patchCssFallbacks(cssContent, cssVarMap) {
-  // Match: var(--formspec-<name>, <fallback>)
-  // where <fallback> does NOT start with var( or color-mix(
   return cssContent.replace(
-    /var\((--formspec-[a-zA-Z0-9-]+),\s*([^)]+)\)/g,
-    (match, varName, fallback) => {
-      const trimmed = fallback.trim();
-      // Skip nested var() or color-mix() expressions
-      if (trimmed.startsWith('var(') || trimmed.startsWith('color-mix(')) {
-        return match;
-      }
+    /var\((--formspec-[a-zA-Z0-9-]+),\s*([^()]+)\)/g,
+    (match, varName) => {
       // Only patch if we have a registry value for this var
       if (cssVarMap[varName] !== undefined) {
         return `var(${varName}, ${cssVarMap[varName]})`;
@@ -196,7 +190,6 @@ function contentMatches(filePath, expected) {
 
 const registry = JSON.parse(readFileSync(REGISTRY_PATH, 'utf8'));
 const registryRaw = readFileSync(REGISTRY_PATH, 'utf8');
-const existingCss = readFileSync(TOKENS_CSS_PATH, 'utf8');
 
 // Declared platform keys, derived tokens included. Supplies the CSS fallback
 // map and app-graph's exported platform vocabulary.
@@ -209,7 +202,7 @@ const theme = generateTheme(tokens);
 const themeJson = JSON.stringify(theme, null, 2) + '\n';
 
 const cssVarMap = buildCssVarMap(declaredTokens);
-const patchedCss = patchCssFallbacks(existingCss, cssVarMap);
+const patchedCss = CSS_PATHS.map((path) => [path, patchCssFallbacks(readFileSync(path, 'utf8'), cssVarMap)]);
 const platformTokenKeysTs = generatePlatformTokenKeys(declaredTokens);
 
 if (checkMode) {
@@ -220,9 +213,11 @@ if (checkMode) {
     stale = true;
   }
 
-  if (!contentMatches(TOKENS_CSS_PATH, patchedCss)) {
-    console.error('STALE: default.tokens.css fallbacks do not match registry');
-    stale = true;
+  for (const [path, css] of patchedCss) {
+    if (!contentMatches(path, css)) {
+      console.error(`STALE: ${path.replace(ROOT + '/', '')} fallbacks do not match registry`);
+      stale = true;
+    }
   }
 
   if (!contentMatches(APP_GRAPH_TOKEN_KEYS_PATH, platformTokenKeysTs)) {
@@ -251,8 +246,10 @@ if (checkMode) {
 writeFileSync(THEME_PATH, themeJson, 'utf8');
 console.log('Wrote default-theme.json');
 
-writeFileSync(TOKENS_CSS_PATH, patchedCss, 'utf8');
-console.log('Wrote default.tokens.css');
+for (const [path, css] of patchedCss) {
+  writeFileSync(path, css, 'utf8');
+  console.log(`Wrote ${path.replace(ROOT + '/', '')}`);
+}
 
 writeFileSync(APP_GRAPH_TOKEN_KEYS_PATH, platformTokenKeysTs, 'utf8');
 console.log('Wrote packages/formspec-app-graph/src/platform-token-keys.ts');

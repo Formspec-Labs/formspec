@@ -7,6 +7,7 @@
 @import "./styles/default.surfaces.css";
 @import "./styles/default.navigation.css";
 @import "./styles/default.data.css";
+@import "./styles/default.ledger-primitives.css";
 @import "./styles/default.accessibility.css";
 
 /* Presence marker (ADR 0063 D-4): the default adapter's layer probes for it, so a host that pre-linked this skin gets no second link. */

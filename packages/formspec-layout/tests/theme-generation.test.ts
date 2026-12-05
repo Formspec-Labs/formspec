@@ -1,5 +1,7 @@
 /** @filedesc Tests for platform defaults and theme generation from token registry. */
 import { describe, it, expect } from 'vitest';
+import registry from '../src/token-registry.json';
+import { deriveSafePrimaryTokens } from '../src/index';
 import {
     platformDefaults,
     platformSelectors,
@@ -67,15 +69,15 @@ describe('buildPlatformTheme', () => {
     });
 
     it('includes light-mode color tokens from the registry', () => {
-        expect(theme.tokens?.['color.primary']).toBe('#1D3FAE');
-        expect(theme.tokens?.['color.foreground']).toBe('#13233A');
-        expect(theme.tokens?.['color.background']).toBe('#EDF1EA');
+        expect(theme.tokens?.['color.primary']).toBe('#1F5A45');
+        expect(theme.tokens?.['color.foreground']).toBe('#18211D');
+        expect(theme.tokens?.['color.background']).toBe('#F2F4F0');
     });
 
     it('includes dark-mode color tokens derived from darkPrefix', () => {
-        expect(theme.tokens?.['color.dark.primary']).toBe('#9DB8FF');
-        expect(theme.tokens?.['color.dark.foreground']).toBe('#E6ECF2');
-        expect(theme.tokens?.['color.dark.background']).toBe('#0E1826');
+        expect(theme.tokens?.['color.dark.primary']).toBe('#83C5AE');
+        expect(theme.tokens?.['color.dark.foreground']).toBe('#E6ECE7');
+        expect(theme.tokens?.['color.dark.background']).toBe('#0F1513');
     });
 
     it('includes non-color tokens', () => {
@@ -111,7 +113,7 @@ describe('buildPlatformTheme', () => {
     it('omits derived tokens so their fan-out can resolve', () => {
         expect(theme.tokens?.['color.ring']).toBeUndefined();
         expect(theme.tokens?.['color.dark.ring']).toBeUndefined();
-        expect(theme.tokens?.['color.primary']).toBe('#1D3FAE');
+        expect(theme.tokens?.['color.primary']).toBe('#1F5A45');
     });
 });
 
@@ -152,5 +154,120 @@ describe('mergePlatformAndTenantTheme', () => {
 
         expect(platform.tokens).toEqual(platformTokens);
         expect(tenant.tokens).toEqual(tenantTokens);
+    });
+});
+
+/** Independent WCAG check of the emitted, rounded hex values. */
+function contrast(a: string, b: string): number {
+    const luminance = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+        const channel = parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255;
+        return sum + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    const [first, second] = [luminance(a), luminance(b)];
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+describe('Quiet Ledger default contrast', () => {
+    const platform = buildPlatformTheme().tokens as Record<string, string>;
+
+    it.each(registry.contrastPairs)('$id clears AA', ({ foregroundToken, backgroundToken, usage }) => {
+        // Ring is intentionally absent from the emitted map and resolves from primary.
+        const resolve = (key: string) => platform[key.replace(/\.ring$/, '.primary')];
+        expect(contrast(resolve(foregroundToken), resolve(backgroundToken)))
+            .toBeGreaterThanOrEqual(usage === 'normalText' ? 4.5 : 3);
+    });
+
+    it.each([
+        ['color.', '#FFFFFF'],
+        ['color.dark.', '#1C2026'],
+    ])('keeps %s primary and input contrast on page, card, sunken surface and host', (prefix, host) => {
+        for (const backdrop of [platform[prefix + 'background'], platform[prefix + 'card'], platform[prefix + 'surface'], host]) {
+            expect(contrast(platform[prefix + 'primary'], backdrop)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(platform[prefix + 'input'], backdrop)).toBeGreaterThanOrEqual(3);
+        }
+    });
+
+    it('keeps the dark mode brand companion readable with its foreground', () => {
+        expect(contrast(platform['color.dark.primaryForeground'], platform['color.dark.primary']))
+            .toBeGreaterThanOrEqual(4.5);
+    });
+});
+
+describe('deriveSafePrimaryTokens', () => {
+    const platform = buildPlatformTheme();
+    const backdropKeys = ['color.dark.background', 'color.dark.card', 'color.dark.surface'];
+    function expectDarkContrast(tokens: Record<string, string | number>) {
+        for (const key of backdropKeys) {
+            expect(contrast(tokens['color.dark.primary'] as string, tokens[key] as string), key)
+                .toBeGreaterThanOrEqual(4.5);
+        }
+    }
+    const merge = (tokens: Record<string, string>) => mergePlatformAndTenantTheme(platform, { tokens }).tokens;
+
+    it.each([
+        ['#1F5A45', '#FFFFFF'],
+        ['#E0A800', '#18211D'],
+        ['#1F4BC2', '#FFFFFF'],
+        ['#777777', '#000000'],
+    ])('gives %s an AA label and a usable dark primary', (primary, label) => {
+        const tokens = merge({ 'color.primary': primary });
+        const dark = tokens['color.dark.primary'] as string;
+        expect(tokens['color.primary']).toBe(primary);
+        expect(tokens['color.primaryForeground']).toBe(label);
+        expect(contrast(primary, label)).toBeGreaterThanOrEqual(4.5);
+        expectDarkContrast(tokens);
+        expect(contrast(dark, '#FFFFFF')).toBeLessThanOrEqual(contrast(primary, '#FFFFFF'));
+    });
+
+    it.each(backdropKeys)('uses %s when it is the brightest dark backdrop', (key) => {
+        const brand = { 'color.primary': '#1F4BC2' };
+        const backdrop = '#404844';
+        const tenant = merge({ ...brand, [key]: backdrop });
+        const inherited = mergePlatformAndTenantTheme({
+            tokens: { ...platform.tokens, [key]: backdrop },
+        }, { tokens: brand }).tokens;
+        const fallback = mergePlatformAndTenantTheme({}, { tokens: brand }).tokens;
+        expect(tenant['color.dark.primary']).toBe(inherited['color.dark.primary']);
+        expectDarkContrast(tenant);
+        expect(fallback['color.dark.primary']).toBe(merge(brand)['color.dark.primary']);
+        expect(fallback['color.dark.primary']).not.toBe(tenant['color.dark.primary']);
+
+        const darkerOverride = mergePlatformAndTenantTheme({
+            tokens: { ...platform.tokens, [key]: backdrop },
+        }, { tokens: { ...brand, [key]: '#111111' } }).tokens;
+        expectDarkContrast(darkerOverride);
+        expect(darkerOverride['color.dark.primary']).not.toBe(inherited['color.dark.primary']);
+    });
+
+    it('preserves each authored companion independently', () => {
+        const primary = { 'color.primary': '#E0A800' };
+        const light = { 'color.primaryForeground': '#fefefe' };
+        const dark = { 'color.dark.primary': '#012345' };
+        expect(merge({ ...primary, ...light })).toMatchObject({ ...primary, ...light, 'color.dark.primary': '#E0A800' });
+        expect(merge({ ...primary, ...dark })).toMatchObject({ ...primary, ...dark, 'color.primaryForeground': '#18211D' });
+        expect(merge({ ...primary, ...light, ...dark })).toMatchObject({ ...primary, ...light, ...dark });
+    });
+
+    it('accepts shorthand hex without rewriting the authored value', () => {
+        expect(merge({ 'color.primary': '#fc0' })).toMatchObject({
+            'color.primary': '#fc0', 'color.primaryForeground': '#18211D', 'color.dark.primary': '#FFCC00',
+        });
+    });
+
+    it('does not derive companions without a tenant light primary', () => {
+        expect(deriveSafePrimaryTokens({ 'color.dark.card': '#404844' })).toEqual({});
+        expect(merge({ 'color.dark.card': '#404844' })['color.dark.primary']).toBe('#83C5AE');
+    });
+
+    it.each(['oklch(75% 0.15 95)', '#12ABCD80', 'var(--brand)', '#nothex'])('keeps the fallback companions for %s', (primary) => {
+        expect(deriveSafePrimaryTokens({ 'color.primary': primary })).toEqual({});
+        expect(merge({ 'color.primary': primary })).toMatchObject({
+            'color.primary': primary, 'color.primaryForeground': '#FFFFFF', 'color.dark.primary': '#83C5AE',
+        });
+    });
+
+    it.each(['oklch(20% 0.02 160)', '#FFFFFF'])('derives the button label even when it cannot lighten against %s', (surface) => {
+        expect(deriveSafePrimaryTokens({ 'color.primary': '#E0A800', 'color.dark.surface': surface }))
+            .toEqual({ 'color.primaryForeground': '#18211D' });
     });
 });

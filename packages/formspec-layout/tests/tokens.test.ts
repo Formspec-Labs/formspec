@@ -26,9 +26,12 @@ function contrastRatio(foreground: string, background: string): number {
 function readCssFallback(variableName: string): string {
     const css = readFileSync(new URL('../src/styles/default.tokens.css', import.meta.url), 'utf8');
     const escapedName = variableName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = css.match(new RegExp(`${escapedName}:\\s*(?:var\\([^#]+,\\s*)?(#[0-9a-fA-F]{3,8})`));
-    if (!match) throw new Error(`Could not find fallback for ${variableName}`);
-    return match[1];
+    const value = css.match(new RegExp(`^\\s*${escapedName}:\\s*([^;]+);`, 'm'))?.[1];
+    const hex = value?.match(/#[0-9a-fA-F]{6}\b/)?.[0];
+    if (hex) return hex;
+    const alias = value?.match(/^var\((--formspec-default-[\w-]+)\)$/)?.[1];
+    if (alias) return readCssFallback(alias);
+    throw new Error(`Could not find hex fallback for ${variableName}`);
 }
 
 function readThemeToken(tokenName: string): string {
@@ -132,6 +135,39 @@ describe('emitMergedThemeCssVars', () => {
         expect(el.style.getPropertyValue('--formspec-color-accent')).toBe('');
     });
 
+    it('derives contrast companions for a component primary against the effective dark backdrops', () => {
+        const { el } = mockElement();
+        const primary = '#E0A800';
+        const themeTokens = {
+            'color.primary': '#1F5A45',
+            'color.primaryForeground': '#FFFFFF',
+            'color.dark.primary': '#83C5AE',
+            'color.dark.background': '#0F1513',
+            'color.dark.card': '#404844',
+            'color.dark.surface': '#1B2420',
+        };
+        const componentTokens = { 'color.primary': primary, 'color.dark.surface': '#606660' };
+        const read = (property: string) => el.style.getPropertyValue(`--formspec-color-${property}`);
+
+        emitMergedThemeCssVars(el, { themeTokens, componentTokens });
+        expect(read('primary')).toBe(primary);
+        expect(read('primaryForeground')).toBe('#18211D');
+        expect(contrastRatio(read('primaryForeground'), primary)).toBeGreaterThanOrEqual(4.5);
+        for (const backdrop of ['dark-background', 'dark-card', 'dark-surface']) {
+            expect(contrastRatio(read('dark-primary'), read(backdrop)), backdrop).toBeGreaterThanOrEqual(4.5);
+        }
+
+        emitMergedThemeCssVars(el, { themeTokens, componentTokens: {
+            ...componentTokens, 'color.primaryForeground': '#222222', 'color.dark.primary': '#ABCDEF',
+        } });
+        expect(read('primaryForeground')).toBe('#222222');
+        expect(read('dark-primary')).toBe('#ABCDEF');
+
+        emitMergedThemeCssVars(el, { themeTokens });
+        expect(read('primaryForeground')).toBe('#FFFFFF');
+        expect(read('dark-primary')).toBe('#83C5AE');
+    });
+
     it('preserves non-formspec inline styles', () => {
         const { el, props } = mockElement();
         el.style.setProperty('display', 'block');
@@ -173,13 +209,13 @@ describe('default theme contrast', () => {
         const error = readThemeToken('color.error');
         const warning = readThemeToken('color.warning');
         const info = readCssFallback('--formspec-default-info');
-        const background = '#f6f0e6';
-        const card = '#fdfaf4';
-        const quietSurface = '#fcf8f1';
-        const dangerSurfaceSoft = '#fdf1ef';
-        const warningSurface = '#fff2db';
-        const warningSurfaceSoft = '#fdf5e7';
-        const infoSurfaceSoft = '#f1f7fc';
+        const background = readThemeToken('color.background');
+        const card = readThemeToken('color.card');
+        const quietSurface = readCssFallback('--formspec-default-surface-quiet');
+        const dangerSurfaceSoft = readCssFallback('--formspec-default-danger-surface-soft');
+        const warningSurface = readCssFallback('--formspec-default-warning-surface');
+        const warningSurfaceSoft = readCssFallback('--formspec-default-warning-surface-soft');
+        const infoSurfaceSoft = readCssFallback('--formspec-default-info-surface-soft');
         const faintFallback = readCssFallback('--formspec-default-text-faint');
 
         expect(contrastRatio(mutedForeground, background)).toBeGreaterThanOrEqual(4.5);

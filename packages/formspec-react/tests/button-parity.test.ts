@@ -43,7 +43,7 @@ describe('Primary action button parity', () => {
 
     it('uses a shared destructive fill for remove actions', () => {
         expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'background')).toBe('var(--formspec-default-danger-fill)');
-        expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'color')).toBe('var(--formspec-default-text-inverse)');
+        expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'color')).toBe('var(--formspec-default-status-fill-ink)');
         expect(extractRuleProp(layoutCSS, '.formspec-button-danger', 'border-color')).toBe('var(--formspec-default-danger-fill)');
         expect(extractRuleProp(layoutCSS, '.formspec-button-danger:hover:not(:disabled)', 'background')).toContain('var(--formspec-default-danger-fill) 88%, black');
     });
@@ -51,8 +51,8 @@ describe('Primary action button parity', () => {
     it('keeps primary action text on the light foreground token in dark mode', () => {
         // Dark fills keep the light-mode primary, so their text is the light-mode foreground.
         // A theme's color.dark.primaryForeground is picked for the light color.dark.primary tint,
-        // so it is often dark: #0E1826 on #1D3FAE measured 2.0:1. No stylesheet reads it.
-        expect(layoutCSS).toContain('--formspec-default-primary-fill: var(--formspec-color-primary, #1D3FAE)');
+        // not for the saturated button fill.
+        expect(layoutCSS).toContain('--formspec-default-primary-fill: var(--formspec-color-primary, #1F5A45)');
         expect(layoutCSS).not.toContain('--formspec-default-text-inverse: var(--formspec-color-dark-primaryForeground');
         expect(layoutCSS.match(/--formspec-default-text-inverse: var\(--formspec-color-primaryForeground, #FFFFFF\)/gi)).toHaveLength(2);
     });

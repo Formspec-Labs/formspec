@@ -197,79 +197,79 @@
       "tokens": {
         "color.primary": {
           "description": "THE brand token. The single key a tenant sets to change the colour their form renders in; the default skin fans it out to the focus ring, section headings and the primary button. There is no color.accent — see token-registry-spec §2.4.",
-          "default": "#1D3FAE",
-          "dark": "#9DB8FF"
+          "default": "#1F5A45",
+          "dark": "#83C5AE"
         },
         "color.primaryForeground": {
-          "description": "Label color on the saturated fills color.primary, color.success and color.error. Dark mode keeps those light fills, so the default skin draws this light value on them in both appearances and the primary-, success- and danger-label pairs cover both. No platform stylesheet reads color.dark.primaryForeground.",
+          "description": "Label color on color.primary fills. The default skin draws the light-mode primary and this foreground in both appearances. Dark primary is an ink and focus color. No platform stylesheet reads color.dark.primaryForeground.",
           "default": "#FFFFFF",
-          "dark": "#0E1826"
+          "dark": "#0F1513"
         },
         "color.foreground": {
           "description": "Default text color",
-          "default": "#13233A",
-          "dark": "#E6ECF2"
+          "default": "#18211D",
+          "dark": "#E6ECE7"
         },
         "color.background": {
           "description": "Page/form background color",
-          "default": "#EDF1EA",
-          "dark": "#0E1826"
+          "default": "#F2F4F0",
+          "dark": "#0F1513"
         },
         "color.border": {
           "description": "Default border color",
-          "default": "#B9C7BD",
-          "dark": "#33475F"
+          "default": "#D3D9D2",
+          "dark": "#2A3530"
         },
         "color.card": {
           "description": "Card/panel surface color",
           "default": "#FCFDFB",
-          "dark": "#152236"
+          "dark": "#151C19"
         },
         "color.muted": {
           "description": "Muted text color",
-          "default": "#44546B",
-          "dark": "#A9B8C8"
+          "default": "#55615A",
+          "dark": "#A3AFA8"
         },
         "color.mutedForeground": {
           "description": "Subtle text color",
-          "default": "#44546B",
-          "dark": "#A9B8C8"
+          "default": "#55615A",
+          "dark": "#A3AFA8"
         },
         "color.error": {
           "description": "Error/danger indicator color",
-          "default": "#B4232C",
-          "dark": "#FF9086"
+          "default": "#A3301F",
+          "dark": "#F0907F"
         },
         "color.warning": {
           "description": "Warning/caution indicator color",
           "default": "#7A5200",
-          "dark": "#F0C04A"
+          "dark": "#E3B45C"
         },
         "color.success": {
           "description": "Success/confirmation indicator color",
-          "default": "#1E6B45",
-          "dark": "#7FCFA0"
+          "default": "#1E6B43",
+          "dark": "#7CCB9C"
         },
         "color.info": {
           "description": "Informational indicator color",
-          "default": "#1D3FAE",
-          "dark": "#9DB8FF"
+          "default": "#2A5B8C",
+          "dark": "#8DB9E6"
         },
         "color.ring": {
           "description": "Focus ring color. Derived from color.primary when a theme leaves it unset; set it explicitly only to break that link.",
           "derivedFrom": "color.primary",
-          "default": "#1D3FAE",
-          "dark": "#9DB8FF"
+          "default": "#1F5A45",
+          "dark": "#83C5AE"
         },
         "color.input": {
           "description": "Input border color. Defaults maintain at least 3:1 contrast against the matching card surface.",
-          "default": "#5B6B7F",
-          "dark": "#7C8DA3"
+          "default": "#7C8881",
+          "dark": "#6F7C75"
         },
         "color.surface": {
           "description": "Muted surface/panel background",
-          "default": "#DCE7DA",
-          "dark": "#1C2D45"
+          "default": "#E9EDE7",
+          "dark": "#1B2420"
         }
       }
     },
@@ -344,12 +344,12 @@
         "font.weight.bold": {
           "type": "fontWeight",
           "description": "Heading / strong emphasis weight",
-          "default": 700
+          "default": 650
         },
         "font.lineHeight.tight": {
           "type": "number",
           "description": "Tight line height for headings",
-          "default": 1.25
+          "default": 1.2
         },
         "font.lineHeight.normal": {
           "type": "number",
@@ -359,7 +359,7 @@
         "font.lineHeight.loose": {
           "type": "number",
           "description": "Loose line height for long-form reading",
-          "default": 1.75
+          "default": 1.7
         }
       }
     }

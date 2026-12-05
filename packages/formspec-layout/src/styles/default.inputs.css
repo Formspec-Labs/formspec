@@ -6,7 +6,7 @@
   border: 1px solid var(--formspec-default-border-input);
   border-radius: var(--formspec-default-radius-sm);
   overflow: hidden;
-  background: color-mix(in srgb, var(--formspec-default-surface) 92%, var(--formspec-default-tint-base));
+  background: var(--formspec-default-surface);
   transition: var(--formspec-default-transition-fast);
 }
 
@@ -20,14 +20,14 @@
 .formspec-money-field:focus-within,
 .formspec-stepper:focus-within {
   border-color: var(--formspec-default-focus);
-  outline: 3px solid var(--formspec-default-focus);
+  outline: 2px solid var(--formspec-default-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
 
 .formspec-toggle {
   display: flex;
-  min-height: 2.75rem;
+  min-height: var(--formspec-control-height, 40px);
   align-items: center;
   gap: 0.5rem;
   /* Scoped track tokens so React/WC match (parent .formspec-input / theme slots won’t skew gray). */
@@ -57,7 +57,7 @@
 .formspec-toggle input[type="checkbox"][role="switch"] {
   position: relative;
   width: 2.75rem;
-  height: 2.75rem;
+  height: var(--formspec-control-height, 40px);
   flex-shrink: 0;
   appearance: none;
   -webkit-appearance: none;
@@ -135,7 +135,7 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 2.75rem;
+  min-height: var(--formspec-control-height, 40px);
   padding: 0.35rem 0;
   margin-bottom: 0;
   font-weight: 400;
@@ -227,10 +227,10 @@
   max-width: 100%;
 }
 
-/* Match standalone inputs: crisp 3px outline + border tint; skip the extra focus glow (reads too soft on wrappers). */
+/* Match standalone inputs: crisp 2px outline + border tint; skip the extra focus glow (reads too soft on wrappers). */
 .formspec-select-wrapper:focus-within {
   border-color: var(--formspec-default-focus);
-  outline: 3px solid var(--formspec-default-focus);
+  outline: 2px solid var(--formspec-default-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -250,13 +250,13 @@
   min-width: 0;
   width: 100%;
   margin: 0;
-  padding: 0.72rem 2.5rem 0.72rem 0.9rem;
+  padding: 0.25rem 2.5rem 0.25rem var(--formspec-control-pad-x, 0.75rem);
   border: none;
   border-radius: 0;
   background: transparent;
   background-color: transparent;
   background-image: none;
-  font-size: calc(0.9375rem * var(--formspec-size-scale, 1));
+  font-size: max(var(--formspec-input-font-floor, 0px), calc(var(--formspec-input-font-size, 1rem) * var(--formspec-size-scale, 1)));
   line-height: 1.4;
   color: var(--formspec-default-text);
   box-shadow: none;
@@ -306,7 +306,7 @@
   justify-content: center;
   width: 1.5rem;
   height: 1.5rem;
-  margin-top: -0.75rem;
+  transform: translateY(-50%);
   padding: 0;
   border: none;
   border-radius: var(--formspec-default-radius-sm);
@@ -315,6 +315,10 @@
   font-size: calc(1.125rem * var(--formspec-size-scale, 1));
   line-height: 1;
   cursor: pointer;
+}
+
+.formspec-select-wrapper:has(.formspec-select-clear:not([hidden])) select {
+  padding-inline-end: calc(1.75rem + max(1.5rem, var(--formspec-hit-min, 24px)));
 }
 
 .formspec-select-clear:hover {
@@ -394,22 +398,23 @@
 
 .formspec-combobox-row:focus-within {
   border-color: var(--formspec-default-focus);
-  outline: 3px solid var(--formspec-default-focus);
+  outline: 2px solid var(--formspec-default-focus);
   outline-offset: 2px;
   box-shadow: none;
 }
 
 .formspec-combobox-input {
+  min-height: var(--formspec-control-height, 40px);
   flex: 1;
   min-width: 0;
   margin: 0 !important;
-  padding: 0.55rem 0.5rem 0.55rem 0.75rem !important;
+  padding: 0.25rem var(--formspec-control-pad-x, 0.75rem) !important;
   border: none !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-sizing: border-box;
   font-family: inherit;
-  font-size: calc(0.9375rem * var(--formspec-size-scale, 1));
+  font-size: max(var(--formspec-input-font-floor, 0px), calc(var(--formspec-input-font-size, 1rem) * var(--formspec-size-scale, 1)));
   line-height: 1.4;
   color: var(--formspec-default-text);
   transition: var(--formspec-default-transition-fast);
@@ -473,7 +478,7 @@
   border: 1px solid var(--formspec-default-border-input);
   border-radius: var(--formspec-default-radius-sm);
   background: var(--formspec-default-surface);
-  box-shadow: 0 20px 40px rgba(68, 56, 37, 0.14);
+  box-shadow: 0 20px 40px rgba(24, 33, 29, 0.14);
 }
 
 .formspec-combobox-list[hidden] {
@@ -526,11 +531,11 @@
   flex: 1;
   border: none;
   border-radius: 0;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .formspec-money-amount {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .formspec-stepper {
@@ -541,15 +546,15 @@
 
 .formspec-stepper input[type="number"] {
   width: 3.5rem;
-  padding: 0.625rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   border: none;
   border-left: 1px solid var(--formspec-default-border-strong);
   border-right: 1px solid var(--formspec-default-border-strong);
   background: transparent;
   color: var(--formspec-default-text);
-  font-size: calc(0.875rem * var(--formspec-size-scale, 1));
+  font-size: max(var(--formspec-input-font-floor, 0px), calc(var(--formspec-input-font-size, 1rem) * var(--formspec-size-scale, 1)));
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   text-align: center;
   -moz-appearance: textfield;
 }
@@ -649,7 +654,7 @@
   min-width: 2rem;
   color: var(--formspec-default-text);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   text-align: center;
 }
 
@@ -859,12 +864,23 @@
   color: var(--formspec-default-text);
 }
 
-@media (pointer: coarse) {
-  .formspec-select-clear,
-  .formspec-combobox-chip-remove {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    width: 2.75rem;
-    height: 2.75rem;
-  }
+.formspec-select-clear,
+.formspec-combobox-chip-remove,
+.formspec-combobox-clear,
+.formspec-file-list-remove,
+.formspec-stepper-decrement,
+.formspec-stepper-increment,
+.formspec-rating-star {
+  min-width: var(--formspec-hit-min, 24px);
+  min-height: var(--formspec-hit-min, 24px);
+}
+
+.formspec-slider-track input[type="range"] {
+  min-height: var(--formspec-hit-min, 24px);
+}
+
+.formspec-rating-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

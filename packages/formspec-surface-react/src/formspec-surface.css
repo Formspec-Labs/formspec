@@ -23,30 +23,32 @@
  *
  * `prefers-color-scheme` is the default signal; `[data-fs-appearance]` on the
  * shell or any ancestor pins it, so a host with its own theme toggle wins in
- * both directions. No fallback is a brand colour.
+ * both directions. Fallbacks are the platform defaults.
  */
 
 .fs-surface-app,
-.fs-surface-route {
+.fs-surface-route,
+.fs-surface-primitive:not(:where(.fs-surface-app *, .fs-surface-route *, .fs-surface-primitive *)) {
   /* Text */
-  --fs-surface-ink: var(--formspec-color-foreground, #13233A);
-  --fs-surface-ink-quiet: var(--formspec-color-mutedForeground, #44546B);
+  --fs-surface-ink: var(--formspec-color-foreground, #18211D);
+  --fs-surface-ink-quiet: var(--formspec-color-mutedForeground, #55615A);
   /* Surfaces */
-  --fs-surface-bg: var(--formspec-color-background, #EDF1EA);
+  --fs-surface-bg: var(--formspec-color-background, #F2F4F0);
   --fs-surface-panel: var(--formspec-color-card, #FCFDFB);
-  --fs-surface-panel-quiet: var(--formspec-color-surface, #DCE7DA);
+  --fs-surface-panel-quiet: var(--formspec-color-surface, #E9EDE7);
   /* Lines. `line` is decoration; `line-strong` is a control boundary and is the
    * one held to SC 1.4.11's 3:1 — `color.border` is a hairline and cannot be. */
-  --fs-surface-line: var(--formspec-color-border, #B9C7BD);
-  --fs-surface-line-strong: var(--formspec-color-muted, #44546B);
+  --fs-surface-line: var(--formspec-color-border, #D3D9D2);
+  --fs-surface-line-strong: var(--formspec-color-muted, #55615A);
   /* Accents. `accent` is text ON a panel; `accent-fill` is a panel text sits ON. */
-  --fs-surface-accent: var(--formspec-color-primary, #1D3FAE);
-  --fs-surface-accent-fill: var(--formspec-color-primary, #1D3FAE);
+  --fs-surface-accent: var(--formspec-color-primary, #1F5A45);
+  --fs-surface-accent-fill: var(--formspec-color-primary, #1F5A45);
   --fs-surface-accent-ink: var(--formspec-color-primaryForeground, #FFFFFF);
-  --fs-surface-danger: var(--formspec-color-error, #B4232C);
+  --fs-surface-danger: var(--formspec-color-error, #A3301F);
   --fs-surface-warning: var(--formspec-color-warning, #7A5200);
-  --fs-surface-success: var(--formspec-color-success, #1E6B45);
-  --fs-surface-focus: var(--formspec-color-ring, var(--formspec-color-primary, #1D3FAE));
+  --fs-surface-success: var(--formspec-color-success, #1E6B43);
+  --fs-surface-carry: #3D3A9C;
+  --fs-surface-focus: var(--formspec-color-ring, var(--formspec-color-primary, #1F5A45));
   --fs-surface-font-heading: var(--formspec-font-heading, "Archivo", "Helvetica Neue", Arial, sans-serif);
   --fs-surface-font-mono: var(--formspec-font-mono, "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace);
   color-scheme: light;
@@ -54,24 +56,26 @@
 
 @media (prefers-color-scheme: dark) {
   .fs-surface-app,
-  .fs-surface-route {
-    --fs-surface-ink: var(--formspec-color-dark-foreground, #E6ECF2);
-    --fs-surface-ink-quiet: var(--formspec-color-dark-mutedForeground, #A9B8C8);
-    --fs-surface-bg: var(--formspec-color-dark-background, #0E1826);
-    --fs-surface-panel: var(--formspec-color-dark-card, #152236);
-    --fs-surface-panel-quiet: var(--formspec-color-dark-surface, #1C2D45);
-    --fs-surface-line: var(--formspec-color-dark-border, #33475F);
-    --fs-surface-line-strong: var(--formspec-color-dark-muted, #A9B8C8);
-    --fs-surface-accent: var(--formspec-color-dark-primary, #9DB8FF);
+  .fs-surface-route,
+  .fs-surface-primitive:not(:where(.fs-surface-app *, .fs-surface-route *, .fs-surface-primitive *)) {
+    --fs-surface-ink: var(--formspec-color-dark-foreground, #E6ECE7);
+    --fs-surface-ink-quiet: var(--formspec-color-dark-mutedForeground, #A3AFA8);
+    --fs-surface-bg: var(--formspec-color-dark-background, #0F1513);
+    --fs-surface-panel: var(--formspec-color-dark-card, #151C19);
+    --fs-surface-panel-quiet: var(--formspec-color-dark-surface, #1B2420);
+    --fs-surface-line: var(--formspec-color-dark-border, #2A3530);
+    --fs-surface-line-strong: var(--formspec-color-dark-muted, #A3AFA8);
+    --fs-surface-accent: var(--formspec-color-dark-primary, #83C5AE);
     /* The FILL keeps the saturated light-mode brand, because the dark accent is
-     * a light tint and white text on it measures 2.20:1. Same call
+     * a light tint intended for ink and focus. Same call
      * `default.tokens.css` makes for `--formspec-default-primary-fill`. */
-    --fs-surface-accent-fill: var(--formspec-color-primary, #1D3FAE);
+    --fs-surface-accent-fill: var(--formspec-color-primary, #1F5A45);
     --fs-surface-accent-ink: var(--formspec-color-primaryForeground, #FFFFFF);
-    --fs-surface-danger: var(--formspec-color-dark-error, #FF9086);
-    --fs-surface-warning: var(--formspec-color-dark-warning, #F0C04A);
-    --fs-surface-success: var(--formspec-color-dark-success, #7FCFA0);
-    --fs-surface-focus: var(--formspec-color-dark-ring, var(--formspec-color-dark-primary, #9DB8FF));
+    --fs-surface-danger: var(--formspec-color-dark-error, #F0907F);
+    --fs-surface-warning: var(--formspec-color-dark-warning, #E3B45C);
+    --fs-surface-success: var(--formspec-color-dark-success, #7CCB9C);
+    --fs-surface-carry: #A9A7F5;
+    --fs-surface-focus: var(--formspec-color-dark-ring, var(--formspec-color-dark-primary, #83C5AE));
     color-scheme: dark;
   }
 }
@@ -91,42 +95,46 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 :where([data-fs-appearance='dark']) .fs-surface-app,
 :where([data-fs-appearance='dark']) .fs-surface-route,
 .fs-surface-app[data-fs-appearance='dark'],
-.fs-surface-route[data-fs-appearance='dark'] {
-  --fs-surface-ink: var(--formspec-color-dark-foreground, #E6ECF2);
-  --fs-surface-ink-quiet: var(--formspec-color-dark-mutedForeground, #A9B8C8);
-  --fs-surface-bg: var(--formspec-color-dark-background, #0E1826);
-  --fs-surface-panel: var(--formspec-color-dark-card, #152236);
-  --fs-surface-panel-quiet: var(--formspec-color-dark-surface, #1C2D45);
-  --fs-surface-line: var(--formspec-color-dark-border, #33475F);
-  --fs-surface-line-strong: var(--formspec-color-dark-muted, #A9B8C8);
-  --fs-surface-accent: var(--formspec-color-dark-primary, #9DB8FF);
-  --fs-surface-accent-fill: var(--formspec-color-primary, #1D3FAE);
+.fs-surface-route[data-fs-appearance='dark'],
+.fs-surface-primitive:not(:where(.fs-surface-app *, .fs-surface-route *, .fs-surface-primitive *)):where([data-fs-appearance='dark'], [data-fs-appearance='dark'] *) {
+  --fs-surface-ink: var(--formspec-color-dark-foreground, #E6ECE7);
+  --fs-surface-ink-quiet: var(--formspec-color-dark-mutedForeground, #A3AFA8);
+  --fs-surface-bg: var(--formspec-color-dark-background, #0F1513);
+  --fs-surface-panel: var(--formspec-color-dark-card, #151C19);
+  --fs-surface-panel-quiet: var(--formspec-color-dark-surface, #1B2420);
+  --fs-surface-line: var(--formspec-color-dark-border, #2A3530);
+  --fs-surface-line-strong: var(--formspec-color-dark-muted, #A3AFA8);
+  --fs-surface-accent: var(--formspec-color-dark-primary, #83C5AE);
+  --fs-surface-accent-fill: var(--formspec-color-primary, #1F5A45);
   --fs-surface-accent-ink: var(--formspec-color-primaryForeground, #FFFFFF);
-  --fs-surface-danger: var(--formspec-color-dark-error, #FF9086);
-  --fs-surface-warning: var(--formspec-color-dark-warning, #F0C04A);
-  --fs-surface-success: var(--formspec-color-dark-success, #7FCFA0);
-  --fs-surface-focus: var(--formspec-color-dark-ring, var(--formspec-color-dark-primary, #9DB8FF));
+  --fs-surface-danger: var(--formspec-color-dark-error, #F0907F);
+  --fs-surface-warning: var(--formspec-color-dark-warning, #E3B45C);
+  --fs-surface-success: var(--formspec-color-dark-success, #7CCB9C);
+  --fs-surface-carry: #A9A7F5;
+  --fs-surface-focus: var(--formspec-color-dark-ring, var(--formspec-color-dark-primary, #83C5AE));
   color-scheme: dark;
 }
 
 :where([data-fs-appearance='light']) .fs-surface-app,
 :where([data-fs-appearance='light']) .fs-surface-route,
 .fs-surface-app[data-fs-appearance='light'],
-.fs-surface-route[data-fs-appearance='light'] {
-  --fs-surface-ink: var(--formspec-color-foreground, #13233A);
-  --fs-surface-ink-quiet: var(--formspec-color-mutedForeground, #44546B);
-  --fs-surface-bg: var(--formspec-color-background, #EDF1EA);
+.fs-surface-route[data-fs-appearance='light'],
+.fs-surface-primitive:not(:where(.fs-surface-app *, .fs-surface-route *, .fs-surface-primitive *)):where([data-fs-appearance='light'], [data-fs-appearance='light'] *) {
+  --fs-surface-ink: var(--formspec-color-foreground, #18211D);
+  --fs-surface-ink-quiet: var(--formspec-color-mutedForeground, #55615A);
+  --fs-surface-bg: var(--formspec-color-background, #F2F4F0);
   --fs-surface-panel: var(--formspec-color-card, #FCFDFB);
-  --fs-surface-panel-quiet: var(--formspec-color-surface, #DCE7DA);
-  --fs-surface-line: var(--formspec-color-border, #B9C7BD);
-  --fs-surface-line-strong: var(--formspec-color-muted, #44546B);
-  --fs-surface-accent: var(--formspec-color-primary, #1D3FAE);
-  --fs-surface-accent-fill: var(--formspec-color-primary, #1D3FAE);
+  --fs-surface-panel-quiet: var(--formspec-color-surface, #E9EDE7);
+  --fs-surface-line: var(--formspec-color-border, #D3D9D2);
+  --fs-surface-line-strong: var(--formspec-color-muted, #55615A);
+  --fs-surface-accent: var(--formspec-color-primary, #1F5A45);
+  --fs-surface-accent-fill: var(--formspec-color-primary, #1F5A45);
   --fs-surface-accent-ink: var(--formspec-color-primaryForeground, #FFFFFF);
-  --fs-surface-danger: var(--formspec-color-error, #B4232C);
+  --fs-surface-danger: var(--formspec-color-error, #A3301F);
   --fs-surface-warning: var(--formspec-color-warning, #7A5200);
-  --fs-surface-success: var(--formspec-color-success, #1E6B45);
-  --fs-surface-focus: var(--formspec-color-ring, var(--formspec-color-primary, #1D3FAE));
+  --fs-surface-success: var(--formspec-color-success, #1E6B43);
+  --fs-surface-carry: #3D3A9C;
+  --fs-surface-focus: var(--formspec-color-ring, var(--formspec-color-primary, #1F5A45));
   --fs-surface-font-heading: var(--formspec-font-heading, "Archivo", "Helvetica Neue", Arial, sans-serif);
   --fs-surface-font-mono: var(--formspec-font-mono, "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace);
   color-scheme: light;
@@ -350,7 +358,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
   min-height: 2.5rem;
   align-items: center;
   justify-content: space-between;
-  gap: var(--formspec-spacing-md, 0.75rem);
+  gap: var(--formspec-spacing-md, 1rem);
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-sm, 2px);
@@ -405,7 +413,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 }
 
 .fs-surface-nav__group + .fs-surface-nav__group {
-  margin-top: var(--formspec-spacing-md, 0.75rem);
+  margin-top: var(--formspec-spacing-md, 1rem);
   padding-top: var(--formspec-spacing-sm, 0.5rem);
   border-top: 1px solid var(--fs-surface-line);
 }
@@ -641,7 +649,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 
   .fs-surface-shell:has(.formspec-workspace) > .fs-surface-nav[data-has-hubs="false"] .fs-surface-nav__list a,
   .fs-surface-shell:has(.formspec-workspace) > .fs-surface-nav[data-has-hubs="false"] .fs-surface-nav__list [role="link"] {
-    min-height: 2.125rem;
+    min-height: var(--fs-surface-nav-link-min-height, 2.125rem);
     padding: 0.3rem 0.65rem;
   }
 
@@ -710,7 +718,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 }
 
 .fs-surface-route__title {
-  margin: 0 0 var(--formspec-spacing-lg, 1.25rem);
+  margin: 0 0 var(--formspec-spacing-lg, 1.5rem);
   color: var(--fs-surface-ink);
   font-family: var(--fs-surface-font-heading);
   font-size: clamp(1.625rem, 3.2vw, 2.125rem);
@@ -727,7 +735,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 0.75rem;
-  margin: -0.75rem 0 var(--formspec-spacing-lg, 1.25rem);
+  margin: -0.75rem 0 var(--formspec-spacing-lg, 1.5rem);
   padding: 0;
 }
 
@@ -771,8 +779,8 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
  * a light-mode surface is 1.1:1.
  */
 .fs-surface-themenote {
-  margin: 0 0 var(--formspec-spacing-md, 0.75rem);
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  margin: 0 0 var(--formspec-spacing-md, 1rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 1rem);
   border-left: 3px solid var(--fs-surface-line-strong);
   background: var(--fs-surface-panel-quiet);
   color: var(--fs-surface-ink);
@@ -801,7 +809,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 .fs-surface-unavailable,
 .fs-surface-empty {
   margin: 0;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 1rem);
   border: 1px dashed var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-sm, 2px);
   color: var(--fs-surface-ink);
@@ -832,15 +840,15 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 .fs-surface-embed {
   display: flex;
   flex-direction: column;
-  gap: var(--formspec-spacing-md, 0.75rem);
-  padding-left: var(--formspec-spacing-md, 0.75rem);
+  gap: var(--formspec-spacing-md, 1rem);
+  padding-left: var(--formspec-spacing-md, 1rem);
   border-left: 2px solid var(--fs-surface-line-strong);
 }
 
 /* ── Transitions ────────────────────────────────────────────────────── */
 
 .fs-surface-transitions {
-  margin-top: var(--formspec-spacing-lg, 1.25rem);
+  margin-top: var(--formspec-spacing-lg, 1.5rem);
   display: flex;
   flex-direction: column;
   gap: var(--formspec-spacing-sm, 0.5rem);
@@ -850,7 +858,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
   font: inherit;
   font-weight: var(--formspec-font-weight-semibold, 600);
   min-height: 2.75rem;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.25rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.5rem);
   border: 1.5px solid transparent;
   border-radius: var(--formspec-radius-md, 4px);
   background: var(--fs-surface-accent-fill);
@@ -1159,8 +1167,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 .fs-surface-banner__eyebrow {
   margin: 0 0 var(--formspec-spacing-xs, 0.25rem);
   font-size: 0.8125rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-variation-settings: "wdth" var(--formspec-font-wdth-condensed, 88);
   color: var(--fs-surface-accent);
 }
 
@@ -1190,7 +1197,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 
 .fs-surface-ceremony__statement {
   margin: 0;
-  padding: var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-md, 1rem);
   border-left: 3px solid var(--fs-surface-ink);
   background: var(--fs-surface-panel-quiet);
   color: var(--fs-surface-ink);
@@ -1257,7 +1264,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 .fs-surface-queue__table thead th {
   border-bottom-width: 2px;
   border-bottom-color: var(--fs-surface-line-strong);
-  font-weight: var(--formspec-font-weight-bold, 700);
+  font-weight: var(--formspec-font-weight-bold, 650);
 }
 
 .fs-surface-queue__table [data-numeric="true"] {
@@ -1274,7 +1281,7 @@ html[data-fs-saved-appearance='light']:not([data-fs-appearance], :has(.fs-surfac
 
 .fs-surface-queue__action {
   min-height: 2.75rem;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 1rem);
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-md, 4px);
   background: transparent;
@@ -1516,7 +1523,7 @@ th[data-cell-kind="status"] {
 
 .fs-structured-panel__action {
   min-height: 2.75rem;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.25rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.5rem);
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-md, 4px);
   background: transparent;
@@ -1556,7 +1563,7 @@ th[data-cell-kind="status"] {
   display: grid;
   gap: var(--formspec-spacing-sm, 0.5rem);
   min-width: min(24rem, 78vw);
-  padding: var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-md, 1rem);
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-md, 4px);
   background: var(--fs-surface-panel);
@@ -1576,7 +1583,7 @@ th[data-cell-kind="status"] {
 .fs-surface-widget-state {
   display: grid;
   gap: var(--formspec-spacing-sm, 0.5rem);
-  padding: var(--formspec-spacing-lg, 1.25rem);
+  padding: var(--formspec-spacing-lg, 1.5rem);
   border: 1px solid var(--fs-surface-line);
   border-radius: var(--formspec-radius-md, 4px);
   background: var(--fs-surface-panel);
@@ -1600,7 +1607,7 @@ th[data-cell-kind="status"] {
 
 .fs-surface-widget-state__action {
   min-height: 2.75rem;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.25rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.5rem);
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-md, 4px);
   background: transparent;
@@ -1886,7 +1893,7 @@ th[data-cell-kind="status"] {
 
 .fs-surface-ceremony__actions button {
   min-height: 2.75rem;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.25rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-lg, 1.5rem);
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-md, 4px);
   background: var(--fs-surface-panel);
@@ -2634,8 +2641,8 @@ th[data-cell-kind="status"] {
 .fs-workflow {
   display: flex;
   flex-direction: column;
-  gap: var(--formspec-spacing-md, 0.75rem);
-  padding: var(--formspec-spacing-lg, 1.25rem);
+  gap: var(--formspec-spacing-md, 1rem);
+  padding: var(--formspec-spacing-lg, 1.5rem);
   border: 1px solid var(--fs-surface-line);
   border-radius: var(--formspec-radius-md, 4px);
   background: var(--fs-surface-panel);
@@ -2657,9 +2664,9 @@ th[data-cell-kind="status"] {
 .fs-workflow__facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  gap: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 1rem);
   margin: 0;
-  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-sm, 0.5rem) var(--formspec-spacing-md, 1rem);
   border: 1px solid var(--fs-surface-line);
   border-radius: var(--formspec-radius-sm, 2px);
   background: var(--fs-surface-panel-quiet);
@@ -2721,7 +2728,7 @@ th[data-cell-kind="status"] {
   display: flex;
   flex-direction: column;
   gap: var(--formspec-spacing-sm, 0.5rem);
-  padding: var(--formspec-spacing-md, 0.75rem);
+  padding: var(--formspec-spacing-md, 1rem);
   border: 1px solid var(--fs-surface-line-strong);
   border-radius: var(--formspec-radius-sm, 2px);
   background: var(--fs-surface-panel-quiet);
@@ -2882,5 +2889,665 @@ th[data-cell-kind="status"] {
   .fs-surface-filing__badge {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+}
+
+/* ── Mobile shell and multi-form primitives ─────────────────────────── */
+
+.fs-surface-primitive {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  color: var(--fs-surface-ink);
+}
+
+.fs-surface-primitive :is(button, input, [role="option"]) {
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+
+.fs-surface-primitive :is(button, input):focus-visible {
+  outline: 2px solid var(--fs-surface-focus);
+  outline-offset: 2px;
+}
+
+/* The shared ledger primitives normally take these from .formspec-container.
+ * Shell chrome and a sibling ChangeSlip can sit outside the form, so feed
+ * them the same scheme as the shell; nested .formspec-container still wins. */
+:is(.fs-surface-mobile-shell, .fs-mobile-context, .fs-mobile-sheet__sections) {
+  --formspec-default-text: var(--fs-surface-ink);
+  --formspec-default-bg: var(--fs-surface-panel);
+  --formspec-default-text-subtle: var(--fs-surface-ink-quiet);
+  --formspec-default-border-input: var(--fs-surface-line-strong);
+  --formspec-default-radius-md: var(--formspec-radius-md, 4px);
+  --formspec-default-shadow-md: 0 10px 24px color-mix(in srgb, black 18%, transparent);
+  --formspec-default-carry: var(--fs-surface-carry);
+  --formspec-default-warning: var(--fs-surface-warning);
+  --formspec-default-error: var(--fs-surface-danger);
+}
+
+.fs-surface-mobile-shell:has(.fs-mobile-context) {
+  --formspec-sticky-offset: calc(var(--formspec-touch-min, 44px) + 0.75rem);
+}
+
+.fs-mobile-context {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--formspec-touch-min, 44px);
+  padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+  box-shadow: inset 0 -1px var(--fs-surface-line);
+  background: var(--fs-surface-panel);
+  font-size: 0.875rem;
+}
+
+.fs-mobile-context__title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+}
+
+button.fs-mobile-context__title {
+  align-self: stretch;
+  min-inline-size: min(var(--formspec-touch-min, 44px), 100%);
+  min-height: var(--formspec-touch-min, 44px);
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fs-mobile-context > .fs-mobile-context__ruler {
+  flex: none;
+  max-inline-size: 25%;
+  block-size: auto;
+}
+
+.fs-mobile-context__save {
+  max-inline-size: 38%;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fs-surface-ink-quiet);
+}
+
+.fs-mobile-context__save[data-tone]::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  margin-inline-end: 0.375rem;
+  vertical-align: 0.125em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fs-mobile-context__save[data-tone="saved"],
+.fs-dependency-badge dd[data-ready="true"] {
+  color: var(--fs-surface-success);
+}
+
+.fs-mobile-context__save[data-tone="offline"] {
+  color: var(--fs-surface-warning);
+}
+
+.fs-mobile-context__save[data-tone="error"] {
+  color: var(--fs-surface-danger);
+}
+
+.fs-mobile-dock {
+  display: none;
+}
+
+.fs-mobile-dock__trigger,
+.fs-mobile-sheet__close,
+.fs-mobile-sheet__row,
+.fs-lens-bar button {
+  border: 1px solid transparent;
+  border-radius: var(--formspec-radius-sm, 2px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fs-mobile-dock__trigger {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-width: 52px;
+  min-height: 48px;
+  max-inline-size: 25%;
+  padding: 0.2rem 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.15;
+}
+
+.fs-mobile-dock__label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fs-mobile-dock__trigger > svg {
+  flex: none;
+}
+
+.fs-mobile-dock__badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  box-sizing: border-box;
+  min-inline-size: 1.125rem;
+  padding-inline: 0.25rem;
+  border-radius: 999px;
+  background: var(--fs-surface-ink-quiet);
+  color: var(--fs-surface-panel);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+}
+
+.fs-mobile-dock__badge[data-tone="error"] {
+  background: var(--fs-surface-danger);
+}
+
+.fs-mobile-dock__badge[data-tone="warning"] {
+  background: var(--fs-surface-warning);
+}
+
+.fs-mobile-dock > .fs-mobile-dock__primary {
+  flex: 1;
+  min-width: 48px;
+  min-height: 48px;
+  padding-inline: 0.5rem;
+}
+
+.fs-mobile-sheet {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  z-index: 101;
+  width: min(24rem, 100%);
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--fs-surface-line);
+  background: var(--fs-surface-panel);
+  box-shadow: 0 12px 32px color-mix(in srgb, black 25%, transparent);
+  font: inherit;
+}
+
+.fs-mobile-sheet:dir(rtl) {
+  --fs-surface-sheet-slide: -100%;
+}
+
+.fs-mobile-sheet[open] {
+  display: flex;
+  animation: fs-mobile-sheet-side 220ms ease-out;
+}
+
+.fs-mobile-sheet::backdrop,
+.fs-mobile-sheet__backdrop {
+  background: color-mix(in srgb, black 48%, transparent);
+}
+
+.fs-mobile-sheet__backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.fs-mobile-sheet[data-modal-fallback][open] + .fs-mobile-sheet__backdrop {
+  display: block;
+}
+
+.fs-mobile-sheet__panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.fs-mobile-sheet__header {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--fs-surface-line);
+}
+
+.fs-mobile-sheet__header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.fs-mobile-sheet__grab {
+  display: none;
+}
+
+.fs-mobile-sheet__close {
+  min-width: var(--formspec-touch-min, 44px);
+  min-height: var(--formspec-touch-min, 44px);
+  padding-inline: 0.5rem;
+}
+
+.fs-mobile-sheet__body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 0.75rem 1rem;
+}
+
+.fs-mobile-sheet__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fs-mobile-sheet__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 48px;
+  width: 100%;
+  padding: 0.375rem;
+  border: 0;
+  border-bottom: 1px solid var(--fs-surface-line);
+  text-align: start;
+}
+
+.fs-mobile-sheet__row > span,
+.fs-mobile-sheet__row > strong {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.fs-mobile-sheet__row small,
+.fs-mobile-sheet__row > span:last-child:not(:only-child),
+.fs-mobile-sheet__empty {
+  font-size: 0.875rem;
+  color: var(--fs-surface-ink-quiet);
+}
+
+.fs-mobile-sheet__row small {
+  display: block;
+}
+
+.fs-mobile-sheet__row[data-tone="error"] small {
+  color: var(--fs-surface-danger);
+}
+
+.fs-mobile-sheet__row[data-tone="warning"] small {
+  color: var(--fs-surface-warning);
+}
+
+.fs-mobile-sheet__row[aria-current="true"],
+.fs-mobile-sheet__row[aria-selected="true"] {
+  background: var(--fs-surface-panel-quiet);
+  box-shadow: inset 2px 0 var(--fs-surface-accent);
+}
+
+.fs-mobile-sheet__row > .fs-mobile-sheet__ruler {
+  flex: none;
+  max-inline-size: 40%;
+  block-size: auto;
+}
+
+.fs-mobile-sheet__sections .fs-mobile-sheet__legend {
+  margin-block-start: 1rem;
+}
+
+.fs-quick-jump label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.fs-quick-jump input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--formspec-touch-min, 44px);
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--fs-surface-line-strong);
+  border-radius: var(--formspec-radius-sm, 2px);
+  background: var(--fs-surface-panel);
+  color: var(--fs-surface-ink);
+  font: inherit;
+  font-size: max(1rem, 16px);
+  font-weight: 400;
+}
+
+.fs-quick-jump input::placeholder {
+  color: var(--fs-surface-ink-quiet);
+  opacity: 1;
+}
+
+.fs-quick-jump [role="status"]:empty {
+  margin: 0;
+}
+
+.fs-quick-jump .fs-mobile-sheet__rows {
+  margin-block-start: 0.5rem;
+}
+
+@keyframes fs-mobile-sheet-side {
+  from { transform: translateX(var(--fs-surface-sheet-slide, 100%)); }
+}
+
+@keyframes fs-mobile-sheet-up {
+  from { transform: translateY(100%); }
+}
+
+.fs-resume-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--fs-surface-ink);
+}
+
+.fs-resume-strip p {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.fs-resume-strip p span {
+  color: var(--fs-surface-ink-quiet);
+}
+
+.fs-resume-strip button {
+  flex: none;
+  min-height: var(--formspec-touch-min, 44px);
+}
+
+.fs-dependency-badge {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.fs-dependency-badge > div {
+  display: grid;
+  grid-template-columns: 5.25em minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.fs-dependency-badge dt {
+  color: var(--fs-surface-ink-quiet);
+}
+
+.fs-dependency-badge dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fs-lens-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.fs-lens-bar button {
+  min-width: var(--formspec-touch-min, 44px);
+  min-height: var(--formspec-touch-min, 44px);
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+  border-color: var(--fs-surface-line-strong);
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+.fs-lens-bar button span,
+.fs-diff-table :is(del, strong) {
+  font-variant-numeric: tabular-nums;
+}
+
+.fs-lens-bar button[aria-pressed="true"] {
+  border-color: var(--fs-surface-ink);
+  background: var(--fs-surface-ink);
+  color: var(--fs-surface-bg);
+}
+
+@media (hover: hover) {
+  :is(.fs-mobile-dock__trigger, .fs-mobile-sheet__close, .fs-mobile-sheet__row, .fs-lens-bar button:not([aria-pressed="true"])):hover {
+    background: var(--fs-surface-panel-quiet);
+  }
+}
+
+.fs-diff-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.fs-diff-table caption {
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--fs-surface-ink);
+  text-align: start;
+  font-weight: 700;
+}
+
+.fs-diff-table :is(th, td) {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--fs-surface-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.fs-diff-table thead,
+.fs-diff-table__prior,
+.fs-diff-table__note {
+  color: var(--fs-surface-ink-quiet);
+}
+
+.fs-diff-table__label {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .fs-surface-mobile-shell {
+    --formspec-hit-min: var(--formspec-touch-min, 44px);
+  }
+
+  .fs-surface-nav {
+    --fs-surface-nav-link-min-height: var(--formspec-touch-min, 44px);
+  }
+
+  .fs-surface-header :is(select, button, summary),
+  .fs-surface-nav :is(a, [role="link"], button),
+  .fs-surface-transition__button,
+  :where(.fs-mobile-dock button, .fs-mobile-sheet__row) {
+    min-width: var(--formspec-touch-min, 44px);
+    min-height: var(--formspec-touch-min, 44px);
+  }
+}
+
+@media (width > 64rem) {
+  .fs-mobile-context {
+    top: var(--fs-surface-header-height, 0px);
+  }
+
+  .fs-surface-mobile-shell:has(.fs-mobile-context) {
+    --formspec-sticky-offset: calc(var(--fs-surface-header-height, 0px) + var(--formspec-touch-min, 44px) + 1rem);
+  }
+}
+
+@media (max-width: 768px) {
+  .fs-surface-mobile-shell[data-has-dock="true"],
+  .fs-mobile-dock {
+    --formspec-dock-height: max(64px, var(--fs-surface-dock-size, 64px));
+    --formspec-dock-clearance: calc(var(--formspec-dock-height, 64px) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .fs-surface-mobile-shell[data-has-dock="true"] {
+    padding-block-end: var(--formspec-dock-clearance);
+  }
+
+  .fs-surface-mobile-shell[data-has-dock="true"] :is(input, select, textarea, button, a[href], [tabindex]) {
+    scroll-margin-block-end: calc(var(--formspec-dock-clearance, 64px) + 0.5rem);
+  }
+
+  .fs-mobile-dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: var(--formspec-dock-clearance);
+    padding: 0.4375rem max(0.5rem, env(safe-area-inset-right, 0px))
+      calc(0.4375rem + env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--fs-surface-line);
+    background: var(--fs-surface-panel);
+  }
+
+  .fs-mobile-sheet {
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 86vh;
+    max-height: 86dvh;
+    border-radius: 14px 14px 0 0;
+    translate: 0 var(--fs-surface-sheet-drag, 0px);
+  }
+
+  .fs-mobile-sheet[open] {
+    animation-name: fs-mobile-sheet-up;
+  }
+
+  .fs-mobile-sheet__panel {
+    padding-block-start: 0;
+  }
+
+  .fs-mobile-sheet__header {
+    touch-action: none;
+  }
+
+  .fs-mobile-sheet__grab {
+    display: block;
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 2.25rem;
+    height: 4px;
+    margin-block: 0.25rem;
+    border-radius: 2px;
+    background: var(--fs-surface-line-strong);
+  }
+
+  .fs-resume-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fs-resume-strip button {
+    width: 100%;
+  }
+
+  .fs-diff-table,
+  .fs-diff-table caption,
+  .fs-diff-table tbody {
+    display: block;
+  }
+
+  /* Keep the column headers in the accessibility tree. */
+  .fs-diff-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .fs-diff-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--fs-surface-line);
+  }
+
+  .fs-diff-table tr[data-diff-layout="stacked"] :is(th, td),
+  .fs-diff-table tbody th,
+  .fs-diff-table__note {
+    grid-column: 1 / -1;
+  }
+
+  .fs-diff-table tbody :is(th, td) {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .fs-diff-table__label {
+    display: block;
+    color: var(--fs-surface-ink-quiet);
+    font-size: 0.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .fs-quick-jump [role="option"][aria-selected="true"],
+  .fs-mobile-sheet__row[aria-current="true"],
+  .fs-lens-bar button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .fs-mobile-context::after {
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 1px solid CanvasText;
+    content: "";
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fs-mobile-sheet[open] {
+    animation: none;
+  }
+}
+
+@media print {
+  .fs-mobile-context,
+  .fs-mobile-dock,
+  .fs-mobile-sheet[open],
+  .fs-mobile-sheet[data-modal-fallback][open] + .fs-mobile-sheet__backdrop {
+    display: none;
   }
 }

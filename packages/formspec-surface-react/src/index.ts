@@ -255,3 +255,26 @@ export type { SurfaceDraftStorage } from './draft-session.js';
 
 export { requireDraftResponsePins, type DraftDefinitionResponsePort, type DraftDefinitionResponseRead,
   type DraftDefinitionResponseResult } from './definition-response-reads.js';
+
+export { MobileStickyContextBar, type MobileStickyContextBarProps } from './mobile-shell/mobile-sticky-context-bar.js';
+export { MobileBottomDock, type MobileBottomDockProps } from './mobile-shell/mobile-bottom-dock.js';
+export { MobileSurfaceShell, type MobileSurfaceShellProps } from './mobile-shell/mobile-surface-shell.js';
+export { MobileBottomSheet, type MobileBottomSheetProps } from './mobile-shell/mobile-bottom-sheet.js';
+export { useSheetSelection, type SheetDismiss } from './mobile-shell/sheet-selection.js';
+export {
+  SectionsSheetContent,
+  FindingsSheetContent,
+  type SectionsSheetItem,
+  type SectionsSheetContentProps,
+  type FindingsSheetItem,
+  type FindingsSheetContentProps,
+} from './mobile-shell/sheet-content.js';
+export {
+  QuickJumpSheetContent,
+  type QuickJumpSheetItem,
+  type QuickJumpSheetContentProps,
+} from './mobile-shell/quick-jump-sheet-content.js';
+export { ResumeStrip, type ResumeStripProps } from './mobile-shell/resume-strip.js';
+export { DependencyBadge, type DependencyBadgeProps } from './mobile-shell/dependency-badge.js';
+export { LensBar, type LensBarItem, type LensBarProps } from './mobile-shell/lens-bar.js';
+export { DiffTable, type DiffTableRow, type DiffTableProps } from './mobile-shell/diff-table.js';

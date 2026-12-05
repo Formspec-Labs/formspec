@@ -4,190 +4,200 @@
   font-family: var(--formspec-font-family, "Archivo", "Helvetica Neue", Arial, sans-serif);
   --formspec-default-font-heading: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --formspec-default-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-  font-size: 0.96rem;
-  line-height: 1.55;
-  color: var(--formspec-color-foreground, #13233A);
+  --formspec-font-wdth-condensed: 88;
+  --formspec-font-wdth-normal: 100;
+  --formspec-font-wdth-display: 110;
+  font-size: var(--formspec-body-font-size, 1rem);
+  font-variation-settings: "wdth" var(--formspec-font-wdth-normal, 100);
+  line-height: var(--formspec-font-lineHeight-normal, 1.5);
+  color: var(--formspec-color-foreground, #18211D);
   color-scheme: light;
-  --formspec-default-text: var(--formspec-color-foreground, #13233A);
-  --formspec-default-text-strong: #0C1829;
-  --formspec-default-text-muted: var(--formspec-color-muted, #44546B);
-  --formspec-default-text-subtle: var(--formspec-color-mutedForeground, #44546B);
-  --formspec-default-text-faint: var(--formspec-color-foreground-muted, #526279);
+  --formspec-default-text: var(--formspec-color-foreground, #18211D);
+  --formspec-default-text-strong: var(--formspec-default-text);
+  --formspec-default-text-muted: var(--formspec-color-muted, #55615A);
+  --formspec-default-text-subtle: var(--formspec-color-mutedForeground, #55615A);
+  --formspec-default-text-faint: var(--formspec-default-text-subtle);
   --formspec-default-text-inverse: var(--formspec-color-primaryForeground, #FFFFFF);
   /* What a colour is lightened toward in mixes. White suits only the light appearance. */
   --formspec-default-tint-base: white;
-  --formspec-default-bg: var(--formspec-color-background, #EDF1EA);
+  --formspec-default-bg: var(--formspec-color-background, #F2F4F0);
   --formspec-default-surface: var(--formspec-color-card, #FCFDFB);
-  --formspec-default-surface-muted: var(--formspec-color-surface, #DCE7DA);
-  --formspec-default-surface-subtle: #F2F6F0;
-  --formspec-default-surface-soft: #E6EFE4;
-  --formspec-default-surface-quiet: #F7FAF5;
-  --formspec-default-primary-soft: var(--formspec-color-primary-light, #E2E9FA);
-  --formspec-default-border-input: var(--formspec-color-input, #5B6B7F);
-  --formspec-default-border: var(--formspec-color-border, #B9C7BD);
-  --formspec-default-border-strong: color-mix(in srgb, var(--formspec-default-border) 72%, #2B3A4E);
+  --formspec-default-surface-muted: var(--formspec-color-surface, #E9EDE7);
+  --formspec-default-surface-subtle: #E4E9E2;
+  --formspec-default-surface-soft: #E4E9E2;
+  --formspec-default-surface-quiet: #F7F8F5;
+  --formspec-default-primary-soft: var(--formspec-color-primary-light, color-mix(in srgb, var(--formspec-default-primary) 9%, var(--formspec-default-surface)));
+  --formspec-default-border-input: var(--formspec-color-input, #7C8881);
+  --formspec-default-border: var(--formspec-color-border, #D3D9D2);
+  --formspec-default-border-strong: var(--formspec-default-text-muted);
   --formspec-default-border-subtle: color-mix(in srgb, var(--formspec-default-border) 62%, var(--formspec-default-tint-base));
-  --formspec-default-border-muted: #D5E0D7;
-  --formspec-default-border-control: #8E9EB0;
+  --formspec-default-border-muted: var(--formspec-default-border);
+  --formspec-default-border-control: var(--formspec-default-border-input);
   /* token-registry-spec §2.4 — the brand fan-out. `color.primary` is the ONE
    * token a tenant sets; the ring derives from it unless the theme names
    * `color.ring` explicitly. Without this chain a tenant who sets only the
    * brand token gets a platform-coloured focus ring on every input. */
-  --formspec-default-focus: var(--formspec-color-ring, var(--formspec-color-primary, #1D3FAE));
-  --formspec-default-primary: var(--formspec-color-primary, #1D3FAE);
-  --formspec-default-primary-strong: var(--formspec-color-primary-dark, #152E82);
-  --formspec-default-danger: var(--formspec-color-error, #B4232C);
+  --formspec-default-focus: var(--formspec-color-ring, var(--formspec-color-primary, #1F5A45));
+  --formspec-default-primary: var(--formspec-color-primary, #1F5A45);
+  --formspec-default-primary-strong: var(--formspec-color-primary-dark, var(--formspec-default-primary));
+  --formspec-default-danger: var(--formspec-color-error, #A3301F);
   --formspec-default-error: var(--formspec-default-danger);
-  --formspec-default-danger-strong: #921B22;
-  --formspec-default-success: var(--formspec-color-success, #1E6B45);
+  --formspec-default-danger-strong: var(--formspec-default-danger);
+  --formspec-default-success: var(--formspec-color-success, #1E6B43);
   --formspec-default-warning: var(--formspec-color-warning, #7A5200);
-  --formspec-default-info: var(--formspec-color-info, #1D3FAE);
+  --formspec-default-info: var(--formspec-color-info, #2A5B8C);
   --formspec-default-primary-fill: var(--formspec-default-primary);
-  --formspec-default-primary-fill-strong: var(--formspec-default-primary-strong);
+  --formspec-default-primary-fill-strong: var(--formspec-default-primary-fill);
   --formspec-default-success-fill: var(--formspec-default-success);
   --formspec-default-danger-fill: var(--formspec-default-danger);
-  --formspec-default-success-text: #155134;
+  --formspec-default-success-text: var(--formspec-default-success);
   --formspec-default-warning-text: var(--formspec-default-warning);
   --formspec-default-info-text: var(--formspec-default-info);
   --formspec-default-danger-text: var(--formspec-default-danger);
   --formspec-default-badge-primary-bg: var(--formspec-default-primary-fill);
   --formspec-default-badge-primary-text: var(--formspec-default-text-inverse);
-  --formspec-default-badge-success-bg: var(--formspec-default-success-fill);
-  --formspec-default-badge-success-text: var(--formspec-default-text-inverse);
-  --formspec-default-badge-warning-bg: #F2C14E;
-  --formspec-default-badge-warning-text: #13233A;
-  --formspec-default-badge-error-bg: var(--formspec-default-danger-fill);
-  --formspec-default-badge-error-text: var(--formspec-default-text-inverse);
-  --formspec-default-rating-empty: #C4D0C7;
-  --formspec-default-rating-hover: #C88A1E;
-  --formspec-default-rating-active: #9B6404;
-  --formspec-default-readonly-field-bg: var(--formspec-readonly-field-bg, #EBF0E9);
-  --formspec-default-readonly-field-border: var(--formspec-readonly-field-border, #B3C2B8);
-  --formspec-default-readonly-field-accent: var(--formspec-readonly-field-accent, #44546B);
-  --formspec-default-readonly-badge-border: var(--formspec-readonly-badge-border, #9DAEB8);
-  --formspec-default-readonly-badge-bg: var(--formspec-readonly-badge-bg, #DFE8E0);
-  --formspec-default-readonly-badge-text: var(--formspec-readonly-badge-text, #2B3B50);
-  --formspec-default-readonly-input-bg: var(--formspec-readonly-input-bg, #E3EAE2);
-  --formspec-default-readonly-input-border: var(--formspec-readonly-input-border, #A9B9AE);
-  --formspec-default-readonly-input-text: var(--formspec-readonly-input-text, #38495E);
-  --formspec-default-checkbox-border: #5B6B7F;
-  --formspec-default-checkbox-bg: #FCFDFB;
-  --formspec-default-danger-surface: color-mix(in srgb, var(--formspec-default-danger) 10%, var(--formspec-default-tint-base));
+  --formspec-default-badge-success-bg: var(--formspec-default-success-surface);
+  --formspec-default-badge-success-text: var(--formspec-default-success-text);
+  --formspec-default-badge-warning-bg: var(--formspec-default-warning-surface);
+  --formspec-default-badge-warning-text: var(--formspec-default-warning-text);
+  --formspec-default-badge-error-bg: var(--formspec-default-danger-surface);
+  --formspec-default-badge-error-text: var(--formspec-default-danger-text);
+  --formspec-default-rating-empty: var(--formspec-default-border-input);
+  --formspec-default-rating-hover: var(--formspec-default-warning);
+  --formspec-default-rating-active: var(--formspec-default-warning);
+  --formspec-default-readonly-field-bg: var(--formspec-readonly-field-bg, var(--formspec-default-surface-muted));
+  --formspec-default-readonly-field-border: var(--formspec-readonly-field-border, var(--formspec-default-border));
+  --formspec-default-readonly-field-accent: var(--formspec-readonly-field-accent, var(--formspec-default-text-muted));
+  --formspec-default-readonly-badge-border: var(--formspec-readonly-badge-border, var(--formspec-default-border-input));
+  --formspec-default-readonly-badge-bg: var(--formspec-readonly-badge-bg, var(--formspec-default-surface-soft));
+  --formspec-default-readonly-badge-text: var(--formspec-readonly-badge-text, var(--formspec-default-text));
+  --formspec-default-readonly-input-bg: var(--formspec-readonly-input-bg, var(--formspec-default-surface-muted));
+  --formspec-default-readonly-input-border: var(--formspec-readonly-input-border, var(--formspec-default-border));
+  --formspec-default-readonly-input-text: var(--formspec-readonly-input-text, var(--formspec-default-text-subtle));
+  --formspec-default-checkbox-border: var(--formspec-default-border-input);
+  --formspec-default-checkbox-bg: var(--formspec-default-surface);
+  --formspec-default-danger-surface: #F8E9E5;
   --formspec-default-error-surface: var(--formspec-default-danger-surface);
-  --formspec-default-danger-surface-soft: #FCF0F1;
-  --formspec-default-success-surface: #EAF5EF;
-  --formspec-default-warning-surface: #FDF3DC;
-  --formspec-default-warning-surface-soft: #FEF7E8;
-  --formspec-default-info-surface: #ECF1FC;
-  --formspec-default-info-surface-soft: #F2F5FD;
+  --formspec-default-danger-surface-soft: var(--formspec-default-danger-surface);
+  --formspec-default-success-surface: #E3F1E8;
+  --formspec-default-warning-surface: #F7EED9;
+  --formspec-default-warning-surface-soft: var(--formspec-default-warning-surface);
+  --formspec-default-info-surface: #E4EDF5;
+  --formspec-default-info-surface-soft: var(--formspec-default-info-surface);
   --formspec-default-radius-sm: var(--formspec-radius-sm, 2px);
   --formspec-default-radius-md: var(--formspec-radius-md, 4px);
   --formspec-default-radius-pill: 999px;
-  --formspec-default-shadow-sm: 0 1px 2px rgba(19, 35, 58, 0.06);
-  --formspec-default-shadow-md: 0 10px 24px rgba(19, 35, 58, 0.12), 0 2px 6px rgba(19, 35, 58, 0.06);
-  --formspec-default-shadow-elevation-1: 0 1px 3px rgba(19, 35, 58, 0.07);
-  --formspec-default-shadow-elevation-2: 0 4px 10px rgba(19, 35, 58, 0.09);
-  --formspec-default-shadow-elevation-3: 0 8px 18px rgba(19, 35, 58, 0.11);
-  --formspec-default-shadow-elevation-4: 0 14px 26px rgba(19, 35, 58, 0.13);
-  --formspec-default-shadow-elevation-5: 0 20px 36px rgba(19, 35, 58, 0.15);
+  --formspec-default-shadow-sm: 0 1px 2px rgba(24, 33, 29, 0.06);
+  --formspec-default-shadow-md: 0 10px 24px rgba(24, 33, 29, 0.12), 0 2px 6px rgba(24, 33, 29, 0.06);
+  --formspec-default-shadow-elevation-1: 0 1px 3px rgba(24, 33, 29, 0.07);
+  --formspec-default-shadow-elevation-2: 0 4px 10px rgba(24, 33, 29, 0.09);
+  --formspec-default-shadow-elevation-3: 0 8px 18px rgba(24, 33, 29, 0.11);
+  --formspec-default-shadow-elevation-4: 0 14px 26px rgba(24, 33, 29, 0.13);
+  --formspec-default-shadow-elevation-5: 0 20px 36px rgba(24, 33, 29, 0.15);
   --formspec-default-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--formspec-default-focus) 20%, transparent);
+  --formspec-default-status-fill-ink: #FFFFFF;
+  --formspec-default-carry: #3D3A9C;
+  --formspec-default-carry-soft: #ECECF8;
+  --formspec-default-carry-border: #B9B8E3;
   --formspec-default-transition-fast: border-color 0.15s, box-shadow 0.15s, background-color 0.15s, color 0.15s;
 }
 
 .formspec-container.formspec-appearance-dark {
-  color: var(--formspec-color-dark-foreground, #E6ECF2);
+  color: var(--formspec-color-dark-foreground, #E6ECE7);
   color-scheme: dark;
 
+  --formspec-default-carry: #A9A7F5;
+  --formspec-default-carry-soft: #22224A;
+  --formspec-default-carry-border: #4A4990;
+
   /* Text — base tokens via color.dark.* Layer A */
-  --formspec-default-text: var(--formspec-color-dark-foreground, #E6ECF2);
-  --formspec-default-text-strong: #F4F7FA;
-  --formspec-default-text-muted: var(--formspec-color-dark-muted, #A9B8C8);
-  --formspec-default-text-subtle: var(--formspec-color-dark-mutedForeground, #A9B8C8);
-  --formspec-default-text-faint: #8A9BB0;
-  /* Text on fills. The dark fills below keep the saturated light-mode colours, so their label is
-   * the light-mode foreground, which the registry's primary/success/danger label pairs check.
-   * Nothing reads color.dark.primaryForeground: a theme's dark label, picked for the light
-   * color.dark.primary tint, measured 2.0:1 on these fills. */
+  --formspec-default-text: var(--formspec-color-dark-foreground, #E6ECE7);
+  --formspec-default-text-strong: var(--formspec-default-text);
+  --formspec-default-text-muted: var(--formspec-color-dark-muted, #A3AFA8);
+  --formspec-default-text-subtle: var(--formspec-color-dark-mutedForeground, #A3AFA8);
+  --formspec-default-text-faint: var(--formspec-default-text-subtle);
+  /* Primary buttons keep the light fill and its paired label in either appearance.
+   * The dark primary tint is reserved for ink and focus. */
   --formspec-default-text-inverse: var(--formspec-color-primaryForeground, #FFFFFF);
 
   /* Surfaces — base tokens via color.dark.* Layer A */
-  --formspec-default-bg: var(--formspec-color-dark-background, #0E1826);
-  --formspec-default-surface: var(--formspec-color-dark-card, #152236);
-  --formspec-default-surface-muted: var(--formspec-color-dark-surface, #1C2D45);
+  --formspec-default-bg: var(--formspec-color-dark-background, #0F1513);
+  --formspec-default-surface: var(--formspec-color-dark-card, #151C19);
+  --formspec-default-surface-muted: var(--formspec-color-dark-surface, #1B2420);
   --formspec-default-tint-base: var(--formspec-default-surface);
-  --formspec-default-surface-subtle: #1A2A40;
-  --formspec-default-surface-soft: #213450;
-  --formspec-default-surface-quiet: #111D2E;
-  --formspec-default-primary-soft: color-mix(in srgb, var(--formspec-default-primary) 20%, var(--formspec-default-bg));
+  --formspec-default-surface-subtle: #222C28;
+  --formspec-default-surface-soft: #222C28;
+  --formspec-default-surface-quiet: #111815;
+  --formspec-default-primary-soft: color-mix(in srgb, var(--formspec-default-primary) 9%, var(--formspec-default-surface));
 
   /* Borders — base tokens via color.dark.* Layer A, derivatives computed */
-  --formspec-default-border-input: var(--formspec-color-dark-input, #7C8DA3);
-  --formspec-default-border: var(--formspec-color-dark-border, #33475F);
-  --formspec-default-border-strong: color-mix(in srgb, var(--formspec-default-border) 55%, #A9B8C8);
+  --formspec-default-border-input: var(--formspec-color-dark-input, #6F7C75);
+  --formspec-default-border: var(--formspec-color-dark-border, #2A3530);
+  --formspec-default-border-strong: var(--formspec-default-text-muted);
   --formspec-default-border-subtle: color-mix(in srgb, var(--formspec-default-border) 72%, var(--formspec-default-bg));
-  --formspec-default-border-muted: #24354B;
-  --formspec-default-border-control: #4E637D;
+  --formspec-default-border-muted: var(--formspec-default-border);
+  --formspec-default-border-control: var(--formspec-default-border-input);
 
   /* Accents — base tokens via color.dark.* Layer A */
-  --formspec-default-focus: var(--formspec-color-dark-ring, var(--formspec-color-dark-primary, #9DB8FF));
-  --formspec-default-primary: var(--formspec-color-dark-primary, #9DB8FF);
-  --formspec-default-primary-strong: #C2D4FF;
-  --formspec-default-danger: var(--formspec-color-dark-error, #FF9086);
+  --formspec-default-focus: var(--formspec-color-dark-ring, var(--formspec-color-dark-primary, #83C5AE));
+  --formspec-default-primary: var(--formspec-color-dark-primary, #83C5AE);
+  --formspec-default-primary-strong: var(--formspec-default-primary);
+  --formspec-default-danger: var(--formspec-color-dark-error, #F0907F);
   --formspec-default-error: var(--formspec-default-danger);
-  --formspec-default-danger-strong: #FFB5AE;
-  --formspec-default-success: var(--formspec-color-dark-success, #7FCFA0);
-  --formspec-default-warning: var(--formspec-color-dark-warning, #F0C04A);
-  --formspec-default-info: var(--formspec-color-dark-info, #9DB8FF);
+  --formspec-default-danger-strong: var(--formspec-default-danger);
+  --formspec-default-success: var(--formspec-color-dark-success, #7CCB9C);
+  --formspec-default-warning: var(--formspec-color-dark-warning, #E3B45C);
+  --formspec-default-info: var(--formspec-color-dark-info, #8DB9E6);
 
   /* Fills — reference light-mode base tokens (dark buttons use the saturated light-mode colors) */
-  --formspec-default-primary-fill: var(--formspec-color-primary, #1D3FAE);
-  --formspec-default-primary-fill-strong: #274ECE;
-  --formspec-default-success-fill: var(--formspec-color-success, #1E6B45);
-  --formspec-default-danger-fill: var(--formspec-color-error, #B4232C);
+  --formspec-default-primary-fill: var(--formspec-color-primary, #1F5A45);
+  --formspec-default-primary-fill-strong: var(--formspec-default-primary-fill);
+  --formspec-default-success-fill: var(--formspec-color-success, #1E6B43);
+  --formspec-default-danger-fill: var(--formspec-color-error, #A3301F);
 
   /* Status text */
-  --formspec-default-success-text: #C3EED4;
-  --formspec-default-warning-text: #FDE5A2;
-  --formspec-default-info-text: #D4E2FF;
-  --formspec-default-danger-text: #FFC9C3;
+  --formspec-default-success-text: var(--formspec-default-success);
+  --formspec-default-warning-text: var(--formspec-default-warning);
+  --formspec-default-info-text: var(--formspec-default-info);
+  --formspec-default-danger-text: var(--formspec-default-danger);
 
   /* Badges — derived from fills and text */
   --formspec-default-badge-primary-bg: var(--formspec-default-primary-fill);
   --formspec-default-badge-primary-text: var(--formspec-default-text-inverse);
-  --formspec-default-badge-success-bg: var(--formspec-default-success-fill);
-  --formspec-default-badge-success-text: var(--formspec-default-text-inverse);
-  --formspec-default-badge-warning-bg: #F0C04A;
-  --formspec-default-badge-warning-text: #0E1826;
-  --formspec-default-badge-error-bg: var(--formspec-default-danger-fill);
-  --formspec-default-badge-error-text: var(--formspec-default-text-inverse);
+  --formspec-default-badge-success-bg: var(--formspec-default-success-surface);
+  --formspec-default-badge-success-text: var(--formspec-default-success-text);
+  --formspec-default-badge-warning-bg: var(--formspec-default-warning-surface);
+  --formspec-default-badge-warning-text: var(--formspec-default-warning-text);
+  --formspec-default-badge-error-bg: var(--formspec-default-danger-surface);
+  --formspec-default-badge-error-text: var(--formspec-default-danger-text);
 
   /* Rating */
-  --formspec-default-rating-empty: #41556E;
-  --formspec-default-rating-hover: #F5CD68;
-  --formspec-default-rating-active: #F0C04A;
+  --formspec-default-rating-empty: var(--formspec-default-border-input);
+  --formspec-default-rating-hover: var(--formspec-default-warning);
+  --formspec-default-rating-active: var(--formspec-default-warning);
 
-  /* Readonly — distinctly recessed/inset vs editable dark-mode cards (#152236) */
-  --formspec-default-readonly-field-bg: #0B1421;
-  --formspec-default-readonly-field-border: #26384E;
-  --formspec-default-readonly-field-accent: #7F93AB;
-  --formspec-default-readonly-badge-border: #485D77;
-  --formspec-default-readonly-badge-bg: #1A2A40;
-  --formspec-default-readonly-badge-text: #D3DFEC;
-  --formspec-default-readonly-input-bg: #0A121E;
-  --formspec-default-readonly-input-border: #2A3D55;
-  --formspec-default-readonly-input-text: #9BAEC2;
-  --formspec-default-checkbox-border: #8FA4BC;
-  --formspec-default-checkbox-bg: #0E1826;
+  /* Read-only fields — recessed against the writing surface */
+  --formspec-default-readonly-field-bg: var(--formspec-default-surface-muted);
+  --formspec-default-readonly-field-border: var(--formspec-default-border);
+  --formspec-default-readonly-field-accent: var(--formspec-default-text-muted);
+  --formspec-default-readonly-badge-border: var(--formspec-default-border-input);
+  --formspec-default-readonly-badge-bg: var(--formspec-default-surface-soft);
+  --formspec-default-readonly-badge-text: var(--formspec-default-text);
+  --formspec-default-readonly-input-bg: var(--formspec-default-surface-muted);
+  --formspec-default-readonly-input-border: var(--formspec-default-border);
+  --formspec-default-readonly-input-text: var(--formspec-default-text-subtle);
+  --formspec-default-checkbox-border: var(--formspec-default-border-input);
+  --formspec-default-checkbox-bg: var(--formspec-default-surface);
 
-  /* Status surfaces — computed from accents and background */
-  --formspec-default-danger-surface: color-mix(in srgb, var(--formspec-default-danger) 18%, var(--formspec-default-bg));
+  /* Status tints */
+  --formspec-default-danger-surface: #3A1D18;
   --formspec-default-error-surface: var(--formspec-default-danger-surface);
-  --formspec-default-danger-surface-soft: #281721;
-  --formspec-default-success-surface: color-mix(in srgb, var(--formspec-default-success) 12%, var(--formspec-default-bg));
-  --formspec-default-warning-surface: color-mix(in srgb, var(--formspec-default-warning) 14%, var(--formspec-default-bg));
-  --formspec-default-warning-surface-soft: #231F18;
-  --formspec-default-info-surface: color-mix(in srgb, var(--formspec-default-info) 12%, var(--formspec-default-bg));
-  --formspec-default-info-surface-soft: #13213A;
+  --formspec-default-danger-surface-soft: var(--formspec-default-danger-surface);
+  --formspec-default-success-surface: #14301F;
+  --formspec-default-warning-surface: #33290F;
+  --formspec-default-warning-surface-soft: var(--formspec-default-warning-surface);
+  --formspec-default-info-surface: #14283A;
+  --formspec-default-info-surface-soft: var(--formspec-default-info-surface);
 
   /* Shadows */
   --formspec-default-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);

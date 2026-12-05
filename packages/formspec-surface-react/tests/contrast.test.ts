@@ -63,6 +63,7 @@ const SCHEMES = {
     accentInk: tokens['color.primaryForeground'] as string,
     danger: tokens['color.error'] as string,
     warning: tokens['color.warning'] as string,
+    success: tokens['color.success'] as string,
     /** What the surface-render-v10 host paints behind the route. */
     hostPanel: '#ffffff',
   },
@@ -77,6 +78,7 @@ const SCHEMES = {
     accentInk: tokens['color.primaryForeground'] as string,
     danger: tokens['color.dark.error'] as string,
     warning: tokens['color.dark.warning'] as string,
+    success: tokens['color.dark.success'] as string,
     hostPanel: '#1c2026',
   },
 } as const;
@@ -119,6 +121,11 @@ describe.each(Object.entries(SCHEMES))('shell-owned surfaces — %s', (_scheme, 
     expect(contrast(palette.danger, background)).toBeGreaterThanOrEqual(AA_BODY);
   });
 
+  it('mobile save status and ready prerequisites have readable success text', () => {
+    expect(contrast(palette.success, palette.panel)).toBeGreaterThanOrEqual(AA_BODY);
+    expect(contrast(palette.success, palette.hostPanel)).toBeGreaterThanOrEqual(AA_BODY);
+  });
+
   it('filing tracker: badges and links on the card, answers on the strip', () => {
     expect(contrast(palette.danger, palette.panel)).toBeGreaterThanOrEqual(AA_BODY);
     expect(contrast(palette.warning, palette.panel)).toBeGreaterThanOrEqual(AA_BODY);
@@ -148,11 +155,13 @@ describe('the stylesheet cannot regress to a single-scheme palette', () => {
     '--fs-surface-accent-ink',
     '--fs-surface-danger',
     '--fs-surface-warning',
+    '--fs-surface-success',
     '--fs-surface-focus',
   ];
 
   it('declares a dark arm for every alias it declares a light arm for', () => {
-    const dark = CSS.slice(CSS.indexOf('@media (prefers-color-scheme: dark)'));
+    const dark = /@media \(prefers-color-scheme: dark\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(CSS)?.[1];
+    expect(dark).toBeDefined();
     for (const alias of aliasNames) {
       expect(dark).toContain(`${alias}:`);
     }

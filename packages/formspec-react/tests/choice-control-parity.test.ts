@@ -36,13 +36,13 @@ describe('Choice control sizing parity', () => {
         expect(extractRuleProp(layoutCSS, '.formspec-radio-group input[type="radio"]', 'height')).toBe('1.125rem');
     });
 
-    it('gives grouped choices and switches a 44px target', () => {
-        expect(extractRuleProp(layoutCSS, '.formspec-checkbox-group label', 'min-height')).toBe('2.75rem');
-        expect(extractRuleProp(layoutCSS, '.formspec-radio-group label', 'min-height')).toBe('2.75rem');
+    it('uses the density and touch-aware control height for grouped choices and switches', () => {
+        expect(extractRuleProp(layoutCSS, '.formspec-checkbox-group label', 'min-height')).toBe('var(--formspec-control-height, 40px)');
+        expect(extractRuleProp(layoutCSS, '.formspec-radio-group label', 'min-height')).toBe('var(--formspec-control-height, 40px)');
         expect(extractRuleProp(
             layoutCSS,
             '.formspec-toggle input[type="checkbox"][role="switch"]',
             'height',
-        )).toBe('2.75rem');
+        )).toBe('var(--formspec-control-height, 40px)');
     });
 });

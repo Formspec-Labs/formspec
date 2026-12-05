@@ -1,0 +1,362 @@
+/* @filedesc Ledger primitives: Field Ruler, carry note, consequence pill, skip notice, change slip, ribbon, money, ledger card. */
+
+/* Shared quiet action: underlined text button that inherits its note's ink. Touch raises --formspec-hit-min to 44px. */
+.formspec-ledger-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: max(calc(var(--formspec-control-height, 40px) - 10px), var(--formspec-hit-min, 24px));
+  min-width: var(--formspec-hit-min, 24px);
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--formspec-default-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.formspec-ledger-action:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.formspec-ledger-glyph {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ===== Field Ruler: one 4px tick per line, seven shapes ===== */
+.formspec-ruler {
+  display: inline-block;
+  vertical-align: middle;
+  max-inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+
+.formspec-ruler__tick { shape-rendering: crispEdges; }
+.formspec-ruler__tick--answered { fill: var(--formspec-default-text-subtle); }
+.formspec-ruler__tick--carried { fill: var(--formspec-default-carry); }
+.formspec-ruler__tick--open { fill: none; stroke: var(--formspec-default-border-input); stroke-width: 1; }
+/* Full-strength control outline: 3:1 or more on both the light and dark card. */
+.formspec-ruler__tick--optional { fill: var(--formspec-default-border-input); }
+.formspec-ruler__tick--warning { fill: var(--formspec-default-warning); shape-rendering: geometricPrecision; }
+.formspec-ruler__tick--error { fill: var(--formspec-default-error); }
+.formspec-ruler__tick--skipped { fill: var(--formspec-default-text-subtle); }
+
+.formspec-ruler-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.formspec-ruler-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+/* ===== Carry: carried answers in carbon-copy ink, always with the copy glyph and a sentence ===== */
+.formspec-carry-field,
+.formspec-carry-field :is(.formspec-input, input, textarea, select) {
+  color: var(--formspec-default-carry);
+  background: var(--formspec-default-carry-soft);
+  border-color: var(--formspec-default-carry-border);
+}
+
+.formspec-carry-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--formspec-default-carry);
+}
+
+.formspec-carry-note:focus { outline: none; }
+
+.formspec-carry-note[data-status="confirmed"] {
+  color: var(--formspec-default-text-subtle);
+}
+
+.formspec-carry-note__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ===== Consequence pill: what a choice adds or removes, said before it happens ===== */
+.formspec-consequence-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0.0625rem 0.45rem;
+  border: 1px solid var(--formspec-default-border-input);
+  border-radius: var(--formspec-default-radius-pill);
+  color: var(--formspec-default-text-subtle);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.formspec-consequence-pill--conditional { border-style: dashed; }
+
+.formspec-consequence-pill--active {
+  border-color: var(--formspec-default-primary);
+  background: var(--formspec-default-surface);
+  color: var(--formspec-default-primary);
+}
+
+/* ===== Visible skip notice: parked answers, never silent deletion ===== */
+.formspec-skip-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--formspec-default-border-input);
+  border-radius: var(--formspec-default-radius-md);
+  color: var(--formspec-default-text-subtle);
+  font-size: 0.875rem;
+}
+
+.formspec-skip-notice__text { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+.formspec-skip-notice__heading {
+  color: var(--formspec-default-text);
+  font-weight: 500;
+}
+
+.formspec-skip-notice .formspec-ledger-action { color: var(--formspec-default-primary); }
+
+/* ===== Change slip: inverse ink, no timer; it clears the mobile dock ===== */
+.formspec-change-slip {
+  position: fixed;
+  z-index: var(--formspec-z-slip, 60);
+  left: 50%;
+  bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: min(40rem, calc(100vw - 1.5rem));
+  padding: 0.375rem 0.375rem 0.375rem 1rem;
+  border-radius: var(--formspec-default-radius-md);
+  background: var(--formspec-default-text);
+  color: var(--formspec-default-bg);
+  font-size: 0.875rem;
+  box-shadow: var(--formspec-default-shadow-md);
+  animation: formspec-slip-rise 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The live region stays mounted so the next message is announced; with nothing to say it takes no space. */
+.formspec-change-slip:not([data-open]) {
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  animation: none;
+  pointer-events: none;
+}
+
+/* The slip is the last-resort focus target after Undo or Dismiss; it takes focus without drawing a ring. */
+.formspec-change-slip:focus { outline: none; }
+
+.formspec-change-slip__message { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
+.formspec-change-slip__action {
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration: none;
+}
+
+.formspec-change-slip__action:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+
+/* The brand ring can vanish against ink; the slip's own paper colour cannot. */
+.formspec-change-slip :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+@keyframes formspec-slip-rise {
+  from { opacity: 0; translate: 0 8px; }
+}
+
+/* ===== Reconciliation ribbon: ledger totals between ink rules ===== */
+.formspec-reconciliation-ribbon {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  border-block: 1px solid var(--formspec-default-text);
+}
+
+.formspec-reconciliation-ribbon__cell { min-width: 0; padding: 0.5rem 0.75rem; }
+.formspec-reconciliation-ribbon__cell + .formspec-reconciliation-ribbon__cell { border-left: 1px solid var(--formspec-default-border); }
+
+.formspec-reconciliation-ribbon__label {
+  color: var(--formspec-default-text-subtle);
+  font-size: 0.75rem;
+  font-variation-settings: "wdth" var(--formspec-font-wdth-condensed, 88);
+}
+
+.formspec-reconciliation-ribbon__value {
+  margin: 0;
+  color: var(--formspec-ledger-tone, inherit);
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+:is(.formspec-reconciliation-ribbon__cell, .formspec-ledger-card, .formspec-ledger-card__foot)[data-tone="warning"] { --formspec-ledger-tone: var(--formspec-default-warning-text); }
+:is(.formspec-reconciliation-ribbon__cell, .formspec-ledger-card, .formspec-ledger-card__foot)[data-tone="error"] { --formspec-ledger-tone: var(--formspec-default-danger-text); }
+:is(.formspec-reconciliation-ribbon__cell, .formspec-ledger-card, .formspec-ledger-card__foot)[data-tone="success"] { --formspec-ledger-tone: var(--formspec-default-success-text); }
+
+/* ===== Smart money input: rides the shared .formspec-money affix ===== */
+.formspec-money-input .formspec-money-amount {
+  min-height: var(--formspec-control-height, 40px);
+  font-size: max(var(--formspec-input-font-floor, 0px), calc(var(--formspec-input-font-size, 1rem) * var(--formspec-size-scale, 1)));
+  text-align: right;
+}
+
+.formspec-money-input:has([aria-invalid="true"]) {
+  border-color: var(--formspec-default-error);
+  box-shadow: inset 0 0 0 1px var(--formspec-default-error);
+}
+
+.formspec-money-input-hint {
+  margin: 0.25rem 0 0;
+  color: var(--formspec-default-danger-text);
+  font-size: 0.875rem;
+}
+
+/* The hint is a mounted live region; with nothing to say it takes no space. */
+.formspec-money-input-hint:empty { margin: 0; }
+
+/* ===== Mobile ledger card: one schedule row, full width ===== */
+.formspec-ledger-card {
+  min-width: 0;
+  padding: 0.75rem 0.875rem 0.875rem;
+  border: 1px solid var(--formspec-default-border);
+  border-radius: var(--formspec-default-radius-md);
+  background: var(--formspec-default-surface);
+}
+
+.formspec-ledger-card[data-tone="warning"],
+.formspec-ledger-card[data-tone="error"] { border-left: 3px solid var(--formspec-ledger-tone); }
+.formspec-ledger-card[data-status="fixed"] { border-color: var(--formspec-default-success); }
+
+.formspec-ledger-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.formspec-ledger-card__title {
+  margin: 0;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.formspec-ledger-card__subtitle,
+.formspec-ledger-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin: 0.125rem 0 0.625rem;
+  color: var(--formspec-default-text-subtle);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.formspec-ledger-card__entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 500;
+}
+
+.formspec-ledger-card__entry :is(input, .formspec-input) {
+  min-height: var(--formspec-touch-min, 44px);
+  /* 20px, but never under the 16px touch floor when a host shrinks the root size. */
+  font-size: max(1.25rem, var(--formspec-input-font-floor, 16px));
+  font-weight: 500;
+  text-align: right;
+}
+
+.formspec-ledger-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+  color: var(--formspec-ledger-tone, var(--formspec-default-text-subtle));
+  font-size: 0.875rem;
+}
+
+.formspec-ledger-card__message { display: inline-flex; align-items: center; gap: 0.375rem; margin: 0; min-width: 0; }
+
+/* ===== Small screens: 2×2 ribbon, slip above the dock ===== */
+@media (max-width: 768px) {
+  .formspec-reconciliation-ribbon {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .formspec-reconciliation-ribbon__cell:nth-child(odd) { border-left: 0; }
+  .formspec-reconciliation-ribbon__cell:nth-child(n + 3) { border-top: 1px solid var(--formspec-default-border); }
+
+  .formspec-change-slip {
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    /* A host may size its dock by height or by full clearance; read either, never redeclare them. */
+    bottom: calc(var(--formspec-dock-clearance, calc(var(--formspec-dock-height, 64px) + env(safe-area-inset-bottom, 0px))) + 0.5rem);
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+
+  .formspec-carry-note .formspec-ledger-action,
+  .formspec-skip-notice .formspec-ledger-action { min-height: var(--formspec-touch-min, 44px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formspec-change-slip { animation: none; }
+}
+
+@media (forced-colors: active) {
+  .formspec-ruler__tick:not(.formspec-ruler__tick--open) { fill: CanvasText; }
+  .formspec-ruler__tick--open { stroke: CanvasText; }
+  .formspec-change-slip[data-open] { border: 1px solid CanvasText; }
+}
+
+@media print {
+  .formspec-change-slip { display: none; }
+}

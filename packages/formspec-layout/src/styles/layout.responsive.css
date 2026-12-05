@@ -5,3 +5,41 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Sizing tokens are shared by the skin's controls and responsive layout. The dock tokens
+ * (`--formspec-dock-height`, `--formspec-dock-clearance`) are host-owned and read with fallbacks, never
+ * declared here, so a host's own dock on an ancestor is not shadowed. */
+.formspec-container {
+  --formspec-touch-min: 44px;
+  --formspec-hit-min: 24px;
+  --formspec-control-height: 40px;
+  --formspec-row-height: 44px;
+  --formspec-control-pad-x: 0.75rem;
+  --formspec-input-font-size: 1rem;
+}
+
+/* Declare on the form in either placement so the form's defaults do not
+ * shadow density set on a host. Use fallbacks so authored spacing still wins. */
+.formspec-container[data-fs-density="compact"],
+[data-fs-density="compact"] .formspec-container {
+  --formspec-field-gap: 0.5rem;
+  --formspec-section-gap: 1rem;
+  --formspec-body-font-size: 0.875rem;
+  --formspec-control-height: 32px;
+  --formspec-row-height: 34px;
+  --formspec-control-pad-x: 0.5rem;
+  --formspec-input-font-size: 0.875rem;
+}
+
+/* Match the compact selectors' specificity, then win by source order. */
+@media (pointer: coarse), (max-width: 768px) {
+  .formspec-container,
+  .formspec-container[data-fs-density],
+  [data-fs-density] .formspec-container {
+    --formspec-hit-min: var(--formspec-touch-min, 44px);
+    --formspec-control-height: var(--formspec-touch-min, 44px);
+    --formspec-row-height: 48px;
+    --formspec-input-font-size: max(1rem, 16px);
+    --formspec-input-font-floor: var(--formspec-input-font-size);
+  }
+}

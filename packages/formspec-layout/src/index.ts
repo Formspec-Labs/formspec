@@ -30,7 +30,7 @@ export type {
 } from './theme-resolver.js';
 
 // Token resolution
-export { resolveToken, emitMergedThemeCssVars } from './tokens.js';
+export { resolveToken, emitMergedThemeCssVars, deriveSafePrimaryTokens } from './tokens.js';
 
 // Responsive breakpoint merging
 export {
@@ -80,6 +80,17 @@ export { describeWizardStep, findAuthoredPageSection, hasWizardSections, placeme
 export type { PageSequenceEntry, PageSequenceOptions } from './page-sequence.js';
 export { planPageMode, type WorkspacePage } from './plan-page-mode.js';
 export * from './form-progress.js';
+
+// Ledger primitives: Field Ruler states and shorthand amount entry
+export {
+    FIELD_RULER_STATE_LABELS,
+    FIELD_RULER_TICK_STATES,
+    fieldRulerTicksFromProgress,
+    summarizeFieldRuler,
+} from './field-ruler.js';
+export type { FieldRulerSummary, FieldRulerTick, FieldRulerTickState } from './field-ruler.js';
+export { formatLedgerNumber, ledgerFigure, parseShorthandNumber } from './shorthand-number.js';
+export type { FormatLedgerNumberOptions, ShorthandNumberOptions, ShorthandNumberResult } from './shorthand-number.js';
 
 // Anchored overlays (Modal / Popover positioning)
 export {
