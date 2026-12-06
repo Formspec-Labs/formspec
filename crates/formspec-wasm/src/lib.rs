@@ -13,7 +13,7 @@
 //! - `definition` — option sets and migrations. Tools add `assembleDefinition` and
 //!   `checkResponseProjection` through `definition-assembly` and `document-api`.
 //! - `value_coerce` — `coerceFieldValue` (always)
-//! - `changeset` — changeset dependency analysis (key extraction, connected components)
+//! - `changeset` — `changeset-api`: changeset dependency analysis (key extraction, connected components)
 //! - `document` — `document-api`: detect type, schema plan; `lint`: `lintDocument*`
 //! - `mapping` — `executeMappingRules`, `executeMappingDocument` (always in runtime WASM; `sourceSchema` validation uses `lint` in tools WASM)
 //! - `response_selection` — `selectResponsesJson` / `isValidResponseAuthored` (always in runtime WASM so preview apps never need tools)
@@ -28,6 +28,7 @@
 mod candidate;
 #[cfg(feature = "changelog-api")]
 mod changelog;
+#[cfg(feature = "changeset-api")]
 mod changeset;
 mod definition;
 #[cfg(feature = "document-api")]

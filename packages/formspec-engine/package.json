@@ -62,8 +62,8 @@
   ],
   "scripts": {
     "prepack": "npm run build",
-    "build:wasm:runtime": "wasm-pack build ../../crates/formspec-wasm --target web --out-dir ../../packages/formspec-engine/wasm-pkg-runtime --out-name formspec_wasm_runtime --no-opt -- --no-default-features && rm -f wasm-pkg-runtime/.gitignore && wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-simd --enable-sign-ext wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm -o wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm",
-    "build:wasm:tools": "wasm-pack build ../../crates/formspec-wasm --target web --out-dir ../../packages/formspec-engine/wasm-pkg-tools --out-name formspec_wasm_tools --no-opt && rm -f wasm-pkg-tools/.gitignore && wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-simd --enable-sign-ext wasm-pkg-tools/formspec_wasm_tools_bg.wasm -o wasm-pkg-tools/formspec_wasm_tools_bg.wasm",
+    "build:wasm:runtime": "wasm-pack build ../../crates/formspec-wasm --target web --out-dir ../../packages/formspec-engine/wasm-pkg-runtime --out-name formspec_wasm_runtime --no-opt -- --no-default-features && rm -f wasm-pkg-runtime/.gitignore && wasm-opt -Oz --always-inline-max-function-size=0 --one-caller-inline-max-function-size=0 --flexible-inline-max-function-size=0 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-simd --enable-sign-ext wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm -o wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm",
+    "build:wasm:tools": "wasm-pack build ../../crates/formspec-wasm --target web --out-dir ../../packages/formspec-engine/wasm-pkg-tools --out-name formspec_wasm_tools --no-opt && rm -f wasm-pkg-tools/.gitignore && wasm-opt -Oz --always-inline-max-function-size=0 --one-caller-inline-max-function-size=0 --flexible-inline-max-function-size=0 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-simd --enable-sign-ext wasm-pkg-tools/formspec_wasm_tools_bg.wasm -o wasm-pkg-tools/formspec_wasm_tools_bg.wasm",
     "build:wasm": "node ../../scripts/in-wasm-image.mjs --source formspec --source fel-core --source integrity-stack 'npm run build:wasm:runtime && npm run build:wasm:tools' wasm-pkg-runtime wasm-pkg-tools",
     "profile:twiggy": "bash ../../scripts/twiggy-wasm.sh",
     "build:ts": "tsc",
@@ -75,7 +75,8 @@
     "test:init-entry-runtime-only": "node scripts/verify-init-entry-runtime-only.mjs",
     "test:render-entry-runtime-only": "node scripts/verify-render-entry-runtime-only.mjs",
     "test:fel-runtime-entry-only": "node scripts/verify-fel-runtime-entry-only.mjs",
-    "test": "npm run build && npm run test:init-entry-runtime-only && npm run test:render-entry-runtime-only && npm run test:fel-runtime-entry-only && npm run test:unit && npm run test:wasm-runtime-isolation && npm run test:wasm-tools-import-count"
+    "test:wasm-runtime-budget": "node scripts/verify-wasm-runtime-budget.mjs",
+    "test": "npm run build && npm run test:init-entry-runtime-only && npm run test:render-entry-runtime-only && npm run test:fel-runtime-entry-only && npm run test:unit && npm run test:wasm-runtime-isolation && npm run test:wasm-tools-import-count && npm run test:wasm-runtime-budget"
   },
   "dependencies": {
     "@formspec-org/types": "^0.2.1",

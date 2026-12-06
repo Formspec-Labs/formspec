@@ -266,12 +266,12 @@ fn qualification_items(document: &Value) -> Result<&Vec<Value>, ScreenerQualific
 /// Admit the bounded flat presentation without interpreting expressions.
 fn presented_items(document: &Value) -> Result<&Vec<Value>, ScreenerQualificationRefusal> {
     use ScreenerQualificationRefusal as R;
-    let version = document["version"]
+    let version_ok = document["version"]
         .as_str()
-        .and_then(|value| semver_rs::Version::new(value).parse().ok());
+        .is_some_and(|value| formspec_core::compatible_version_satisfied("*", value).is_some());
     if document["$formspecScreener"] != "1.0"
         || document["url"].as_str().is_none_or(str::is_empty)
-        || version.is_none_or(|version| version.is_empty() || version.is_any())
+        || !version_ok
     {
         return Err(R::ScreenerPinInvalid);
     }

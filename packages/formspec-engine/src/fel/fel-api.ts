@@ -25,6 +25,7 @@ export {
 } from './fel-api-runtime.js';
 
 export {
+    computeDependencyGroups,
     createSchemaValidator,
     findRegistryEntry,
     generateChangelog,

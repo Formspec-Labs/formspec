@@ -15,7 +15,7 @@ use super::{
     SelectionContext, SelectionRecord, SelectionRecordKind, SelectionSource, SelectionStatus,
     Sha256Digest, SubjectKeyType,
 };
-use crate::compatible_versions::parse_definition_version;
+use crate::compatible_versions::{CompatibleRange, parse_definition_version};
 use crate::subject_key::{SubjectKey, subject_id};
 
 /// One resolved upstream-key comparison.
@@ -159,7 +159,7 @@ impl<'a> Candidate<'a> {
         selection: &ResponseSelection,
         context: &SelectionContext,
         predicates: &[Predicate<'_>],
-        range: Option<&semver_rs::Range>,
+        range: Option<&CompatibleRange>,
     ) -> Option<Option<Self>> {
         if selection.status == SelectionStatus::Completed
             && record.kind == SelectionRecordKind::OpenDraft

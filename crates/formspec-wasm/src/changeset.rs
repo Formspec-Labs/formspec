@@ -1,4 +1,5 @@
 //! WASM bindings for changeset dependency analysis.
+// Rust guideline compliant 2026-02-21
 
 use formspec_changeset::{RecordedEntry, compute_dependency_groups};
 use wasm_bindgen::prelude::*;
@@ -7,6 +8,10 @@ use wasm_bindgen::prelude::*;
 ///
 /// Accepts a JSON array of `RecordedEntry` objects and returns a JSON array
 /// of `DependencyGroup` objects.
+///
+/// # Errors
+///
+/// Returns a `JsError` if `entries_json` is invalid JSON or serialization fails.
 #[wasm_bindgen(js_name = "computeDependencyGroups")]
 pub fn compute_dependency_groups_wasm(entries_json: &str) -> Result<String, JsError> {
     let entries: Vec<RecordedEntry> = serde_json::from_str(entries_json)

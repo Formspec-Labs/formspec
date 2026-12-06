@@ -37,6 +37,7 @@ full-wasm = [
     "registry-api",
     "ontology-api",
     "changelog-api",
+    "changeset-api",
     "fel-authoring",
 ]
 default = ["full-wasm"]
@@ -56,12 +57,14 @@ registry-api = []
 ontology-api = []
 # Definition diff changelog (`generateChangelog`).
 changelog-api = []
+# Changeset dependency analysis (`computeDependencyGroups`).
+changeset-api = ["dep:formspec-changeset"]
 # FEL parse/tokenize/print, full deps extract, rewrites, assembly rewrite, builtin catalog.
 fel-authoring = []
 
 [dependencies]
 fel-core = { path = "../../../fel-core" }
-formspec-changeset = { path = "../formspec-changeset" }
+formspec-changeset = { path = "../formspec-changeset", optional = true }
 formspec-core = { path = "../formspec-core" }
 formspec-eval = { path = "../formspec-eval", features = ["create"] }
 formspec-lint = { path = "../formspec-lint", optional = true }

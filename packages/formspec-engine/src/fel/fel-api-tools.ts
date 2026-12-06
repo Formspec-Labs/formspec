@@ -29,6 +29,7 @@ export type {
 
 import {
     wasmCollectFelRewriteTargets,
+    wasmComputeDependencyGroups,
     wasmDeriveJsonLdContext,
     wasmFindRegistryEntry,
     wasmGenerateChangelog,
@@ -109,6 +110,7 @@ export const wellKnownRegistryUrl = wasmWellKnownRegistryUrl;
 export const deriveJsonLdContext = wasmDeriveJsonLdContext;
 export type { JsonLdContextDiagnostic } from '../wasm-bridge-tools.js';
 export const generateChangelog = wasmGenerateChangelog;
+export const computeDependencyGroups = wasmComputeDependencyGroups;
 export const printFEL = wasmPrintFel;
 
 export const tryLiftConditionGroup = wasmTryLiftConditionGroup;

@@ -4,15 +4,14 @@
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
-use fancy_regex::Regex;
 use fel_core::exact_json::Value;
 use formspec_core::registry_client::version_satisfies;
-use url::Url;
 
 use fel_core::parse;
 
 use crate::convert::resolve_value_by_path;
 use crate::eval_options::{ExtensionConstraintEvaluator, ExtensionConstraintOutcome};
+use crate::host_validation::{is_valid_uri, pattern_matches};
 use crate::interpolation::interpolate_fel;
 use crate::registry_runtime::{evaluate_builtin_constraint, is_builtin_constraint};
 use crate::resolved_options::ResolvedOptionLists;
@@ -406,11 +405,6 @@ fn is_valid_time(s: &str) -> bool {
         || (s.len() == 8 && chrono::NaiveTime::parse_from_str(s, "%H:%M:%S").is_ok())
 }
 
-/// RFC 3986 URI — parsed by the `url` crate.
-fn is_valid_uri(s: &str) -> bool {
-    !s.is_empty() && Url::parse(s).is_ok()
-}
-
 /// Check extension constraints (pattern, maxLength, min/max, built-ins, host evaluators, status, compatibility) for a field.
 fn validate_extension_constraints(
     item: &ItemInfo,
@@ -576,24 +570,21 @@ fn validate_extension_constraints(
             .unwrap_or(ext_name.as_str());
 
         // Pattern constraint (string values only)
-        if let Some(ref pattern) = constraint.pattern {
-            if let Some(s) = val.as_str() {
-                if let Ok(re) = Regex::new(pattern) {
-                    if !re.is_match(s).unwrap_or(false) {
-                        results.push(ValidationResult {
-                            path: item.path.clone(),
-                            severity: Severity::Error,
-                            constraint_kind: ConstraintKind::Constraint,
-                            code: ValidationCode::PatternMismatch,
-                            message: format!("Must be a valid {label}"),
-                            constraint: None,
-                            source: Some(ValidationSource::External),
-                            shape_id: None,
-                            context: None,
-                        });
-                    }
-                }
-            }
+        if let Some(ref pattern) = constraint.pattern
+            && let Some(s) = val.as_str()
+            && pattern_matches(pattern, s) == Some(false)
+        {
+            results.push(ValidationResult {
+                path: item.path.clone(),
+                severity: Severity::Error,
+                constraint_kind: ConstraintKind::Constraint,
+                code: ValidationCode::PatternMismatch,
+                message: format!("Must be a valid {label}"),
+                constraint: None,
+                source: Some(ValidationSource::External),
+                shape_id: None,
+                context: None,
+            });
         }
 
         // MaxLength constraint (string values only)

@@ -24,6 +24,7 @@
 
 mod fel_eval;
 mod fel_json;
+mod host_validation;
 mod value_predicate;
 
 pub mod convert;

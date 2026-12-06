@@ -2,11 +2,11 @@
 
 use std::collections::HashSet;
 
-use fancy_regex::Regex;
 use fel_core::exact_json::Value;
 use thiserror::Error;
 
 use crate::ExtensionConstraint;
+use crate::host_validation::validate_pattern;
 
 /// Supported keys inside a registry entry's `constraints` object.
 const SUPPORTED_CONSTRAINT_KEYS: &[&str] = &["pattern", "maxLength", "minimum", "maximum"];
@@ -169,7 +169,7 @@ pub fn validated_extension_constraints_from_registry_documents(
                                     reason: "must be a string".into(),
                                 });
                             };
-                            if let Err(err) = Regex::new(pat) {
+                            if let Err(err) = validate_pattern(pat) {
                                 return Err(RegistryConstraintsError::InvalidConstraintValue {
                                     extension: name.to_owned(),
                                     key: key.clone(),

@@ -581,3 +581,10 @@ export function wasmValidateExtensionUsage(
     );
     return JSON.parse(resultJson);
 }
+
+/** Compute dependency groups from recorded changeset entries (tools WASM). */
+export function wasmComputeDependencyGroups(entriesJson: string): Array<{ entries: number[]; reason: string }> {
+    assertWasmToolsReadySync();
+    const resultJson = wasmTools().computeDependencyGroups(entriesJson);
+    return JSON.parse(resultJson);
+}

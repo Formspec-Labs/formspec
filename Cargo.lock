@@ -428,6 +428,7 @@ dependencies = [
  "serde",
  "serde_json",
  "unic-langid",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -495,7 +496,6 @@ dependencies = [
  "integrity-canonical",
  "proptest",
  "rust_decimal",
- "semver_rs",
  "serde",
  "serde_json",
 ]
@@ -522,11 +522,11 @@ dependencies = [
  "formspec-eval",
  "integrity-canonical",
  "rust_decimal",
- "semver_rs",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
  "url",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -1641,18 +1641,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
 
 [[package]]
-name = "semver_rs"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9594e1aab972e5b5ecbb330754bef51c7ba0dc12644b6bae9e09a4e19d472586"
-dependencies = [
- "lazy_static",
- "regex",
- "thiserror 1.0.69",
- "unicase",
-]
-
-[[package]]
 name = "serde"
 version = "1.0.228"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2029,12 +2017,6 @@ dependencies = [
  "syn 2.0.117",
  "unic-langid-impl",
 ]
-
-[[package]]
-name = "unicase"
-version = "2.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-general-category"

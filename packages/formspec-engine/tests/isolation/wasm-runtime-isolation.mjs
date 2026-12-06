@@ -34,7 +34,7 @@ test('respondent runtime WASM exposes preview selection and vocabulary lookup wi
     assert.equal(typeof render.isValidResponseAuthored, 'function');
     assert.equal(typeof render.resolveVocabulary, 'function');
     // Authoring/lint exports stay out of runtime WASM.
-    for (const name of ['lintDocument', 'tokenizeFel', 'parseRegistry', 'generateChangelog']) {
+    for (const name of ['lintDocument', 'tokenizeFel', 'parseRegistry', 'generateChangelog', 'computeDependencyGroups']) {
         assert.equal(runtime[name], undefined, name);
     }
     assert.equal(isWasmToolsReady(), false);

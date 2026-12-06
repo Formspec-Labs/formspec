@@ -648,12 +648,6 @@ export function wasmExecuteMappingDocRuntime(
     return parseWasmJson(resultJson);
 }
 
-/** Compute dependency groups from recorded changeset entries (JSON round-trip to Rust). */
-export function wasmComputeDependencyGroups(entriesJson: string): Array<{ entries: number[]; reason: string }> {
-    const resultJson = wasm().computeDependencyGroups(entriesJson);
-    return parseWasmJson(resultJson);
-}
-
 const verifiedObjectToken = new WeakMap<object, string>();
 const verifiedRecordToken = new WeakMap<ResponseSelectionRecord, object>();
 

@@ -21,7 +21,7 @@ import {
 } from './projection-metadata.js';
 
 import { marked } from 'marked';
-import sanitizeHtml from 'sanitize-html';
+import { sanitizeInlineHtml } from './sanitize-inline-html';
 
 /**
  * Sanitized markdown-to-HTML parser preventing XSS, script injection, srcdoc,
@@ -30,31 +30,7 @@ import sanitizeHtml from 'sanitize-html';
 export function renderSanitizedMarkdown(text: string): string {
     if (!text) return '';
     const raw = marked.parseInline(text, { gfm: true, breaks: true }) as string;
-    return sanitizeHtml(raw, {
-        allowedTags: ['em', 'strong', 'a', 'code', 'br', 'span', 'p'],
-        allowedAttributes: {
-            a: ['href', 'title', 'target', 'rel'],
-            span: ['class'],
-            code: ['class'],
-        },
-        allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-        disallowedTagsMode: 'escape',
-        transformTags: {
-            'a': (tagName, attribs) => {
-                const rawHref = (attribs.href || '').trim();
-                const lower = rawHref.toLowerCase();
-                if (
-                    !rawHref ||
-                    lower.startsWith('javascript:') ||
-                    lower.startsWith('data:') ||
-                    lower.startsWith('vbscript:')
-                ) {
-                    return { tagName: 'span', attribs: {} };
-                }
-                return { tagName, attribs };
-            },
-        },
-    });
+    return sanitizeInlineHtml(raw);
 }
 
 /** Backward-compatible alias for renderSanitizedMarkdown. */

@@ -17,7 +17,6 @@ chrono = { version = "0.4", default-features = false, features = ["std"], option
 integrity-canonical = { version = "0.1.0", path = "../../../integrity-stack/crates/integrity-canonical" }
 fel-core = { version = "0.4.0", path = "../../../fel-core" }
 rust_decimal = "~1.41"
-semver_rs = "0.2.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 

@@ -30,6 +30,7 @@ export {
     validateLifecycleTransition,
     wellKnownRegistryUrl,
     generateChangelog,
+    computeDependencyGroups,
     printFEL,
     tryLiftConditionGroup,
     evaluateDefinition,
