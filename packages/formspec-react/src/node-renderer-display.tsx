@@ -20,17 +20,140 @@ import {
     projectionMetadataAttrs,
 } from './projection-metadata.js';
 
-import { marked } from 'marked';
-import { sanitizeInlineHtml } from './sanitize-inline-html';
+import { marked, type Token, type Tokens } from 'marked';
+
+const ALLOWED_LINK_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
+
+const NAMED_URL_ENTITIES: Record<string, string> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    colon: ':',
+    tab: '\t',
+    newline: '\n',
+    nbsp: ' ',
+};
+
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function escapeAngleBrackets(value: string): string {
+    return value.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function decodeHtmlEntitiesForUrl(value: string): string {
+    return value.replace(/&(?:#x([0-9a-f]+)|#([0-9]+)|([a-z]+));?/gi, (match, hex, dec, name) => {
+        if (hex !== undefined) {
+            const cp = Number.parseInt(hex, 16);
+            return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+        }
+        if (dec !== undefined) {
+            const cp = Number.parseInt(dec, 10);
+            return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+        }
+        const key = String(name).toLowerCase();
+        return key in NAMED_URL_ENTITIES ? NAMED_URL_ENTITIES[key]! : match;
+    });
+}
+
+function sanitizeLinkHref(rawHref: string | null | undefined): string | null {
+    if (!rawHref) return null;
+    const decoded = decodeHtmlEntitiesForUrl(rawHref).trim();
+    if (!decoded) return null;
+    // eslint-disable-next-line no-control-regex
+    const normalized = decoded.replace(/[\u0000-\u0020\u007f]+/g, '');
+    if (!normalized || normalized.startsWith('//')) return null;
+    const schemeMatch = /^([a-z][a-z0-9+.-]*):/i.exec(normalized);
+    if (schemeMatch) {
+        if (!ALLOWED_LINK_SCHEMES.has(schemeMatch[1]!.toLowerCase())) return null;
+    } else if (/^[^/?#]*:/.test(normalized)) {
+        return null;
+    }
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(decoded)) return null;
+    return decoded;
+}
+
+function renderSafeInlineTokens(tokens: readonly Token[] | undefined): string {
+    if (!tokens || tokens.length === 0) return '';
+    let out = '';
+    for (const token of tokens) {
+        switch (token.type) {
+            case 'strong':
+                out += `<strong>${renderSafeInlineTokens((token as Tokens.Strong).tokens)}</strong>`;
+                break;
+            case 'em':
+                out += `<em>${renderSafeInlineTokens((token as Tokens.Em).tokens)}</em>`;
+                break;
+            case 'codespan':
+                out += `<code>${escapeAngleBrackets((token as Tokens.Codespan).text)}</code>`;
+                break;
+            case 'br':
+                out += '<br>';
+                break;
+            case 'link': {
+                const link = token as Tokens.Link;
+                const label = renderSafeInlineTokens(link.tokens);
+                const safeHref = sanitizeLinkHref(link.href);
+                if (!safeHref) {
+                    out += `<span>${label}</span>`;
+                } else {
+                    const titleAttr = link.title
+                        ? ` title="${escapeAngleBrackets(link.title).replace(/"/g, '&quot;')}"`
+                        : '';
+                    out += `<a href="${escapeHtml(safeHref)}"${titleAttr}>${label}</a>`;
+                }
+                break;
+            }
+            case 'html':
+                out += escapeHtml((token as Tokens.HTML).text);
+                break;
+            case 'image':
+                out += escapeHtml((token as Tokens.Image).text ?? '');
+                break;
+            case 'del':
+                out += renderSafeInlineTokens((token as Tokens.Del).tokens);
+                break;
+            case 'escape':
+                out += escapeAngleBrackets((token as Tokens.Escape).text);
+                break;
+            case 'text': {
+                const textTok = token as Tokens.Text;
+                out += textTok.tokens
+                    ? renderSafeInlineTokens(textTok.tokens)
+                    : escapeAngleBrackets(textTok.text);
+                break;
+            }
+            default:
+                if ('tokens' in token && Array.isArray(token.tokens)) {
+                    out += renderSafeInlineTokens(token.tokens);
+                } else if ('raw' in token && typeof token.raw === 'string') {
+                    out += escapeHtml(token.raw);
+                }
+                break;
+        }
+    }
+    return out;
+}
 
 /**
- * Sanitized markdown-to-HTML parser preventing XSS, script injection, srcdoc,
- * attribute injection, and unescaped HTML vectors.
+ * Sanitized inline markdown-to-HTML renderer preventing XSS, script injection,
+ * srcdoc, attribute injection, and unescaped HTML vectors by rendering only an
+ * explicit allowlist of inline markdown tokens (`strong`, `em`, `code`, `br`, `a`/`span`)
+ * and escaping all raw HTML at the token boundary.
  */
 export function renderSanitizedMarkdown(text: string): string {
     if (!text) return '';
-    const raw = marked.parseInline(text, { gfm: true, breaks: true }) as string;
-    return sanitizeInlineHtml(raw);
+    const tokens = marked.Lexer.lexInline(text, { gfm: true, breaks: true });
+    return renderSafeInlineTokens(tokens);
 }
 
 /** Backward-compatible alias for renderSanitizedMarkdown. */
