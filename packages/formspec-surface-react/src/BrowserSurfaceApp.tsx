@@ -9,7 +9,7 @@ import {
 import { useBrowserAppearance } from './browser-appearance.js';
 import { resolveBrowserLocale } from './browser-locale.js';
 import type { BrowserDraftPort } from '@formspec-org/surface';
-import type { FormEngineOptions } from '@formspec-org/engine';
+import type { FormEngineOptions } from '@formspec-org/engine/render';
 import type { ResponseSelector } from '@formspec-org/types';
 import { createDraftSession, type DraftSession, type SurfaceDraftStorage } from './draft-session.js';
 import { fenceDraftWidgetActions } from './draft-widget-action.js';

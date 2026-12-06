@@ -1,5 +1,5 @@
 /** @filedesc Qualified draft storage and progress reads for Surface hosts. */
-import type { DraftExplanation } from '@formspec-org/engine';
+import type { DraftExplanation } from '@formspec-org/engine/render';
 import type {
   DecidedDisposition,
   DraftProgressCounts,

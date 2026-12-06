@@ -1,7 +1,7 @@
 /** @filedesc Explicit revision-checked DraftPort.repinDraft tests (Core §4260). */
 import { describe, expect, it, vi } from 'vitest';
-import * as engineModule from '@formspec-org/engine';
-import { createFormEngine, initFormspecEngine } from '@formspec-org/engine';
+import * as engineModule from '@formspec-org/engine/render';
+import { createFormEngine, initFormspecEngine } from '@formspec-org/engine/render';
 import { resolvePageSequence } from '@formspec-org/layout';
 import type { DraftKey } from '@formspec-org/surface';
 import { draftPortConformance } from '@formspec-org/surface/draft-port-conformance';

@@ -53,13 +53,65 @@ describe('ValidationSummary — repeat rows', () => {
             </FormspecProvider>,
         );
 
-        // A link to the control — the same rows and wording the web component's adapters draw.
+        // A link to the control — includes the repeat row number so repeated rows are distinguishable.
         const link = container.querySelector<HTMLAnchorElement>('a.formspec-validation-summary-link');
-        expect(link?.textContent).toMatch(/^Row name: /);
+        expect(link?.textContent).toMatch(/^Row 2 — Row name: /);
         expect(link?.getAttribute('href')).toBe('#' + container.querySelector('input[name="rows[1].rowName"]')!.id);
 
         act(() => link!.click());
         expect(document.activeElement).toBe(container.querySelector('input[name="rows[1].rowName"]'));
+    });
+
+    it('includes full nested group and nested repeat-row breadcrumbs in ValidationSummary', () => {
+        const nestedDef = {
+            $formspec: '1.0',
+            url: 'urn:test:summary-nested',
+            version: '1.0.0',
+            title: 'Nested Summary',
+            items: [
+                {
+                    key: 'details',
+                    type: 'group',
+                    label: 'Details',
+                    children: [
+                        {
+                            key: 'offices',
+                            type: 'group',
+                            label: 'Offices',
+                            repeatable: true,
+                            minRepeat: 2,
+                            children: [
+                                {
+                                    key: 'staff',
+                                    type: 'group',
+                                    label: 'Staff',
+                                    repeatable: true,
+                                    minRepeat: 2,
+                                    children: [
+                                        { key: 'email', type: 'field', dataType: 'string', label: 'Work email' },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            binds: [{ path: 'details.offices[*].staff[*].email', required: 'true' }],
+        };
+        const engine = createFormEngine(nestedDef);
+        act(() => {
+            engine.setValue('details.offices[0].staff[0].email', 'a@example.org');
+            engine.setValue('details.offices[0].staff[1].email', 'b@example.org');
+            engine.setValue('details.offices[1].staff[0].email', 'c@example.org');
+        });
+        const container = actRender(
+            <FormspecProvider engine={engine}>
+                <SummaryWithForm />
+            </FormspecProvider>,
+        );
+        const link = container.querySelector<HTMLAnchorElement>('a.formspec-validation-summary-link');
+        expect(link?.textContent).toMatch(/^Details › Offices 2 › Staff 2 — Work email: /);
+        expect(link?.getAttribute('href')).toBe('#' + container.querySelector('input[name="details.offices[1].staff[1].email"]')!.id);
     });
 
     it('draws its heading at the depth the page hands the form, beside the sections', () => {

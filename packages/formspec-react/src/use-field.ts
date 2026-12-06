@@ -3,7 +3,7 @@
 /** @filedesc useField — full reactive field state from FieldViewModel. */
 import { useMemo } from 'react';
 import { computed } from '@preact/signals-core';
-import type { FieldViewModel, ResolvedOption, ResolvedValidationResult } from '@formspec-org/engine';
+import type { FieldViewModel, ResolvedOption, ResolvedValidationResult } from '@formspec-org/engine/render';
 import { useFormspecContext } from './context';
 import { useSignal } from './use-signal';
 import { readPathShapeErrors } from './use-field-error';

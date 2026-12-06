@@ -1,5 +1,5 @@
 'use client';
-import { jsonValueText, parseJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, parseJsonNumber } from '@formspec-org/engine/render';
 
 /** @filedesc FormspecScreener — standalone eligibility gate component. */
 import { NativeSelectControl } from '../defaults/fields/controls/native-select';

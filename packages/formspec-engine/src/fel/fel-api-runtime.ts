@@ -15,8 +15,11 @@ import {
     wasmIsValidFelIdentifier,
     wasmItemAtPath,
     wasmNormalizeIndexedPath,
+    wasmResolveVocabulary,
     wasmSanitizeFelIdentifier,
 } from '../wasm-bridge-runtime.js';
+
+export type { ResolvedVocabulary, VocabularyFilter } from '../interfaces.js';
 
 export type { FELDependencies, FelTraceStep, FelTraceResult } from '../wasm-bridge-runtime.js';
 
@@ -110,3 +113,6 @@ export const sanitizeFELIdentifier = wasmSanitizeFelIdentifier;
 
 /** Compute dependency groups from recorded changeset entries (delegates to Rust/WASM). */
 export const computeDependencyGroups = wasmComputeDependencyGroups;
+
+/** Resolve a terminology binding across loaded Registry documents using runtime WASM. */
+export const resolveVocabulary = wasmResolveVocabulary;

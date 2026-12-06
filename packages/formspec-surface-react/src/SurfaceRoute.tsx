@@ -51,7 +51,7 @@ import {
 } from '@formspec-org/surface';
 import type {
   FormEngineOptions,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type {
   OntologyDocument,
   LocaleDocument,
@@ -120,7 +120,7 @@ export interface SurfaceRouteViewProps {
     | ((scope: string, diagnostics: readonly SurfaceDiagnostic[]) => void)
     | undefined;
   onSlotFormEngineChange?:
-    | ((slotKey: string, engine: import('@formspec-org/engine').IFormEngine | undefined) => void)
+    | ((slotKey: string, engine: import('@formspec-org/engine/render').IFormEngine | undefined) => void)
     | undefined;
   onSlotVisibilityChange?:
     | ((slotKey: string, nextRefs: ReadonlySet<string> | undefined, baselineKey: string) => void)

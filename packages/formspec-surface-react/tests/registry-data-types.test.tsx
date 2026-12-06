@@ -1,6 +1,6 @@
 import { act, useState } from 'react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import * as engine from '@formspec-org/engine';
+import * as engine from '@formspec-org/engine/render';
 import { resolvePageSequence } from '@formspec-org/layout';
 import {
   composeSurfaceApp, createThemeAuthority, dereferenceBundleExport, prepareResponseFiling, resolveSurfaceStrings,

@@ -1,7 +1,7 @@
 /** @filedesc MoneyInput amount + currency adornment. */
 'use client';
 import React from 'react';
-import { jsonNumberText, jsonValueText } from '@formspec-org/engine';
+import { jsonNumberText, jsonValueText } from '@formspec-org/engine/render';
 import { useChromeText } from '../../../use-chrome-text';
 import type { CommonInputProps } from '../field-control-types';
 import {

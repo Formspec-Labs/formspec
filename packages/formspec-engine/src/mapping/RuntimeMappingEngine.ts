@@ -16,7 +16,7 @@ import {
     type ExactJsonNumber,
 } from '../json-values.js';
 import { isWasmReady, wasmExecuteMappingDocRuntime } from '../wasm-bridge-runtime.js';
-import { isWasmToolsReady, wasmExecuteMappingDoc } from '../wasm-bridge-tools.js';
+import { executeRegisteredToolsMappingDoc, isRegisteredWasmToolsReady } from '../wasm-tools-hook.js';
 
 interface MappingCSVConfig { delimiter?: string; quote?: string; header?: boolean; lineEnding?: 'crlf' | 'lf'; }
 
@@ -668,7 +668,7 @@ export class RuntimeMappingEngine implements IRuntimeMappingEngine {
     private execute(direction: MappingDirection, source: JsonValue | string): RuntimeMappingResult {
         const needsToolsValidation = Boolean(this.doc.sourceSchema);
         if (needsToolsValidation) {
-            if (!isWasmToolsReady()) {
+            if (!isRegisteredWasmToolsReady()) {
                 return {
                     direction,
                     output: {},
@@ -698,7 +698,7 @@ export class RuntimeMappingEngine implements IRuntimeMappingEngine {
         let wasmResult: { direction: string; output: any; rulesApplied: number; diagnostics: any[] };
         try {
             wasmResult = needsToolsValidation
-                ? wasmExecuteMappingDoc(this.doc, source, direction)
+                ? executeRegisteredToolsMappingDoc(this.doc, source, direction)
                 : wasmExecuteMappingDocRuntime(this.doc, source, direction);
         } catch (e) {
             // WASM parser errors (e.g. unknown transform) become diagnostics

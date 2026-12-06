@@ -1,45 +1,29 @@
-/** @filedesc Public `initFormspecEngine` / `isFormspecEngineInitialized` — runtime WASM only until tools APIs run (ADR 0050). */
+/** @filedesc Public `initFormspecEngine` / `initFormspecEngineTools` — runtime WASM only until tools APIs run (ADR 0050 §8). */
 
-import { initWasm, isWasmReady, type InitWasmOptions } from './wasm-bridge-runtime.js';
-import { initWasmTools, isWasmToolsReady, wasmLintDocument } from './wasm-bridge-tools.js';
+import { initFormspecEngine, isFormspecEngineInitialized } from './init-runtime.js';
+import { isRegisteredWasmToolsReady } from './wasm-tools-hook.js';
+import type { wasmLintDocument as WasmLintDocumentFn } from './wasm-bridge-tools.js';
 
-/**
- * Initialize the Formspec engine (loads and links the Rust/WASM module).
- *
- * Call once during app startup (e.g. `await initFormspecEngine()` or `await initEngine()`).
- * Safe to call multiple times; concurrent calls share one load.
- *
- * Not required for `formspec-webcomponent` only: importing that package starts WASM load automatically.
- * A host with no way to fetch the `.wasm` asset passes its bytes as `wasmBytes`; they win over the
- * default load, but only if this is the first call to start one.
- */
-export async function initFormspecEngine(options?: InitWasmOptions): Promise<void> {
-    return initWasm(options);
-}
+export { initFormspecEngine, isFormspecEngineInitialized };
 
 /**
- * Whether {@link initFormspecEngine} has completed successfully in this JS realm.
- */
-export function isFormspecEngineInitialized(): boolean {
-    return isWasmReady();
-}
-
-/**
- * Initialize the tools WASM module used by lint/mapping/registry/changelog helpers.
- * Runtime-first flows do not need this.
+ * Initialize the tools WASM module used by lint/registry-authoring/changelog/sourceSchema helpers.
+ * Runtime-first and preview flows do not need this.
  */
 export async function initFormspecEngineTools(): Promise<void> {
+    const { initWasmTools } = await import('./wasm-bridge-tools.js');
     return initWasmTools();
 }
 
 /** Whether the tools WASM module has completed initialization. */
 export function isFormspecEngineToolsInitialized(): boolean {
-    return isWasmToolsReady();
+    return isRegisteredWasmToolsReady();
 }
 
 /** Load the native document linter for hosts performing bundle admission. */
-export async function loadProjectionLinter(): Promise<typeof wasmLintDocument> {
+export async function loadProjectionLinter(): Promise<typeof WasmLintDocumentFn> {
     await initFormspecEngine();
-    await initFormspecEngineTools();
+    const { initWasmTools, wasmLintDocument } = await import('./wasm-bridge-tools.js');
+    await initWasmTools();
     return wasmLintDocument;
 }

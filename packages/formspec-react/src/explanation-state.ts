@@ -3,7 +3,7 @@
 /** @filedesc A form's paused Submit evaluation and explanation state: read at once for answers and Submits, and once edits pause. */
 import { useCallback, useEffect, useMemo } from 'react';
 import { batch, effect, signal, untracked } from '@preact/signals-core';
-import type { IFormEngine, ReadonlyEngineSignal, SubmitEvaluationSnapshot } from '@formspec-org/engine';
+import type { IFormEngine, ReadonlyEngineSignal, SubmitEvaluationSnapshot } from '@formspec-org/engine/render';
 
 export type ExplanationState = ReturnType<IFormEngine['getExplanationState']>;
 

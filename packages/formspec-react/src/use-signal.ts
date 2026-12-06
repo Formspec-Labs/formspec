@@ -3,7 +3,7 @@
 /** @filedesc Generic Preact-signal → React bridge via useSyncExternalStore. */
 import { useSyncExternalStore, useCallback } from 'react';
 import { effect } from '@preact/signals-core';
-import type { ReadonlyEngineSignal } from '@formspec-org/engine';
+import type { ReadonlyEngineSignal } from '@formspec-org/engine/render';
 
 /**
  * Subscribe to a Preact `ReadonlyEngineSignal` from React.

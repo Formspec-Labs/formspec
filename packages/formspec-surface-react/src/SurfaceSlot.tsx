@@ -39,14 +39,13 @@ import {
 import {
   createFormEngine,
   createMappingEngine,
-  initFormspecEngineTools,
   preactReactiveRuntime,
   resolveResponseActionValidationTuple,
   responseSubjectId,
   type ActionRefFinding,
   type FormEngineOptions,
   type IFormEngine,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import { FormspecForm } from '@formspec-org/react';
 import type {
   ResponseAction,
@@ -1062,6 +1061,7 @@ async function executeDefinitionFormMapping({
   value: unknown;
 }) {
   if (mapping.sourceSchema) {
+    const { initFormspecEngineTools } = await import('@formspec-org/engine/init-formspec-engine');
     await initFormspecEngineTools();
   }
   const result = createMappingEngine(mapping).reverse(

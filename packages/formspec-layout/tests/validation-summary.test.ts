@@ -6,6 +6,7 @@ import {
     stripSeverityPrefix,
     type ValidationSummarySource,
 } from '../src/validation-summary.js';
+import { formatContextualFindingLabel } from '../src/finding-label.js';
 import { UI_STRINGS, fillUiParams } from '../src/ui-strings.js';
 
 const required = (path: string, message = `${path} is required`) =>
@@ -130,5 +131,79 @@ describe('readValidationSummaryRows', () => {
         );
         expect(rows[0]).toMatchObject({ label: null, formLevel: true, text: 'Warning: Values differ from baseline' });
         expect(rows[1]).toMatchObject({ label: null, formLevel: true, text: 'Error: Totals do not reconcile' });
+    });
+});
+
+describe('formatContextualFindingLabel', () => {
+    const labels: Record<string, string> = {
+        details: 'Details',
+        'details.offices': 'Offices',
+        'details.offices.staff': 'Staff',
+        secMonitoring: 'Section 1: Oversight',
+        'secMonitoring.partA': 'Part A: Reviews',
+        'secMonitoring.partA.visits': '8.1a. Planned Visits',
+        rows: 'Row',
+    };
+    const chrome = (key: keyof typeof UI_STRINGS, params?: Record<string, string | number>) =>
+        fillUiParams(UI_STRINGS[key], params);
+
+    it('includes full nested groups and 1-based repeat row numbers for leaf fields', () => {
+        expect(formatContextualFindingLabel({
+            path: 'details.offices[1].staff[0].email',
+            leafLabel: 'Work email:',
+            groupLabel: (p) => labels[p],
+            chrome,
+        })).toBe('Details › Offices 2 › Staff 1 — Work email');
+
+        expect(formatContextualFindingLabel({
+            path: 'rows[1].rowName',
+            leafLabel: 'Row name',
+            groupLabel: (p) => labels[p],
+            chrome,
+        })).toBe('Row 2 — Row name');
+    });
+
+    it('omits excluded non-repeat section roots while keeping all nested groups and repeat rows', () => {
+        expect(formatContextualFindingLabel({
+            path: 'details.offices[1].staff[0].email',
+            leafLabel: 'Work email',
+            groupLabel: (p) => labels[p],
+            chrome,
+            excludeAncestors: new Set(['details']),
+        })).toBe('Offices 2 › Staff 1 — Work email');
+
+        expect(formatContextualFindingLabel({
+            path: 'secMonitoring.partA.visits.yearOne',
+            leafLabel: 'Year One',
+            groupLabel: (p) => labels[p],
+            chrome,
+            excludeAncestors: new Set(['secMonitoring']),
+        })).toBe('Part A: Reviews › 8.1a. Planned Visits — Year One');
+
+        // Numbered leaf inside a repeat row keeps the repeat row number.
+        expect(formatContextualFindingLabel({
+            path: 'details.offices[1].code',
+            leafLabel: '1.1. Office Code',
+            groupLabel: (p) => labels[p],
+            chrome,
+            excludeAncestors: new Set(['details']),
+        })).toBe('Offices 2 — 1.1. Office Code');
+    });
+
+    it('includes outer parent breadcrumbs for group and repeat-row findings', () => {
+        expect(formatContextualFindingLabel({
+            path: 'details.offices[1].staff[0]',
+            leafLabel: null,
+            groupLabel: (p) => labels[p],
+            chrome,
+            excludeAncestors: new Set(['details']),
+        })).toBe('Offices 2 › Staff 1');
+
+        expect(formatContextualFindingLabel({
+            path: 'secMonitoring.partA.visits',
+            leafLabel: null,
+            groupLabel: (p) => labels[p],
+            chrome,
+        })).toBe('Section 1: Oversight › Part A: Reviews › 8.1a. Planned Visits');
     });
 });

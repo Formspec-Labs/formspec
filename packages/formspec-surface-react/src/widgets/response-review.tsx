@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import canonicalize from "canonicalize";
-import { jsonNumberText } from "@formspec-org/engine";
+import { jsonNumberText } from "@formspec-org/engine/render";
 import type { Explanation } from "@formspec-org/types";
 import { getDraftReviewIrrelevantPaths, isQualifiedDraftReview } from '../internal/draft-review-qualification.js';
 import {

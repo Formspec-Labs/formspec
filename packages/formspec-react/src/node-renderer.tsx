@@ -16,7 +16,7 @@ import {
     type ResponseActionInvocationContext,
     type ResponseActionInvocationPorts,
     type ResponseActionInvocationResult,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type { LayoutNode } from '@formspec-org/layout';
 import type { ResponseActionInvokerResult, SubmitResult } from './context';
 import { useFormspecContext } from './context';

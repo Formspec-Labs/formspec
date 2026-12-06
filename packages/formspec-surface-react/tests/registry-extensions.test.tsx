@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import * as engine from '@formspec-org/engine';
+import * as engine from '@formspec-org/engine/render';
 import { dereferenceBundleExport, resolveSurfaceStrings } from '@formspec-org/surface';
 import type { FormDefinition, RegistryDocument } from '@formspec-org/types';
 import { BrowserSurfaceApp } from '../src/BrowserSurfaceApp.js';

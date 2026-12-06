@@ -1,5 +1,5 @@
 /** @filedesc Select an offered browser Locale and bind the Surface shell's string family. */
-import { evalFEL, interpolateMessage, LocaleStore, preactReactiveRuntime } from '@formspec-org/engine';
+import { evalFEL, interpolateMessage, LocaleStore, preactReactiveRuntime } from '@formspec-org/engine/render';
 import { resolveSurfaceLocaleStrings, type ResolvedBundle } from '@formspec-org/surface';
 import { targetDefinitionMatches, type FormDefinition, type LocaleDocument } from '@formspec-org/types';
 

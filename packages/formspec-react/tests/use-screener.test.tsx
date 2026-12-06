@@ -3,8 +3,8 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { initFormspecEngine } from '@formspec-org/engine';
-import * as engineModule from '@formspec-org/engine';
+import { initFormspecEngine } from '@formspec-org/engine/render';
+import * as engineModule from '@formspec-org/engine/render';
 import { useScreener, isItemRequired } from '../src/screener/use-screener';
 import type { UseScreenerResult } from '../src/screener/types';
 

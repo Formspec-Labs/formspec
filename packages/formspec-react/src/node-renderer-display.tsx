@@ -1,7 +1,7 @@
 'use client';
 
 /** @filedesc Display-category LayoutNode rendering (Text, DataTable, Summary, etc.). */
-import { jsonValueText, clampJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, clampJsonNumber } from '@formspec-org/engine/render';
 import React, { useCallback, useMemo, useState } from 'react';
 import { computed, signal as createSignal } from '@preact/signals-core';
 import { formatExactCurrency } from './defaults/fields/controls/currency-format';

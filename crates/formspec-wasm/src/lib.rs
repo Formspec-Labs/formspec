@@ -16,9 +16,9 @@
 //! - `changeset` — changeset dependency analysis (key extraction, connected components)
 //! - `document` — `document-api`: detect type, schema plan; `lint`: `lintDocument*`
 //! - `mapping` — `executeMappingRules`, `executeMappingDocument` (always in runtime WASM; `sourceSchema` validation uses `lint` in tools WASM)
-//! - `response_selection` — `response-selection-api` for preview reads
+//! - `response_selection` — `selectResponsesJson` / `isValidResponseAuthored` (always in runtime WASM so preview apps never need tools)
 //! - `subject` — `subjectIdJson`: subject identity (always, so respondents never need tools)
-//! - `registry` — `registry-api`
+//! - `registry` — `resolveVocabulary` always in runtime WASM; authoring helpers behind `registry-api`
 //! - `ontology` — `ontology-api`: `deriveJsonLdContext` (Ontology §6.2)
 //! - `changelog` — `changelog-api`
 //! - `split_abi` — lockstep ABI version marker between runtime/tools artifacts
@@ -40,9 +40,7 @@ mod json_host;
 mod mapping;
 #[cfg(feature = "ontology-api")]
 mod ontology;
-#[cfg(feature = "registry-api")]
 mod registry;
-#[cfg(feature = "response-selection-api")]
 mod response_selection;
 mod split_abi;
 mod subject;

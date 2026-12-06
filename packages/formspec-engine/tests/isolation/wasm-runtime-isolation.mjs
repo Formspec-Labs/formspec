@@ -24,15 +24,20 @@ test('initFormspecEngine leaves tools WASM unloaded', async () => {
     assert.equal(isFormspecEngineToolsInitialized(), false);
 });
 
-test('respondent WASM has no preview selection exports', async () => {
+test('respondent runtime WASM exposes preview selection and vocabulary lookup without tools WASM', async () => {
     await initFormspecEngine();
     const runtime = getWasmModule();
-    // Subject identity left this list on purpose (fs-aght): every subject-declaring form needs it.
-    for (const name of ['selectResponsesJson', 'isValidResponseAuthored']) {
+    for (const name of ['selectResponsesJson', 'isValidResponseAuthored', 'resolveVocabulary']) {
+        assert.equal(typeof runtime[name], 'function', name);
+    }
+    assert.equal(typeof render.selectResponses, 'function');
+    assert.equal(typeof render.isValidResponseAuthored, 'function');
+    assert.equal(typeof render.resolveVocabulary, 'function');
+    // Authoring/lint exports stay out of runtime WASM.
+    for (const name of ['lintDocument', 'tokenizeFel', 'parseRegistry', 'generateChangelog']) {
         assert.equal(runtime[name], undefined, name);
     }
-    assert.equal(render.selectResponses, undefined);
-    assert.equal(render.isValidResponseAuthored, undefined);
+    assert.equal(isWasmToolsReady(), false);
 });
 
 const subjectIds = parseJsonExact(readFileSync(
@@ -155,7 +160,7 @@ test('tools bridge throws until initFormspecEngineTools', async () => {
     );
 });
 
-test('preview selector requires the lazy tools module', async () => {
+test('preview selector and vocabulary lookup run on runtime WASM without loading tools', async () => {
     await initFormspecEngine();
     const selection = {
         definition: { url: 'urn:example:filing' },
@@ -171,12 +176,10 @@ test('preview selector requires the lazy tools module', async () => {
         source: 'catalog',
         upstreamSubject: null,
     };
-    assert.throws(() => selectResponses([], selection, context), /tools WASM/);
-    assert.equal(isWasmToolsReady(), false);
-
-    await initFormspecEngineTools();
     assert.equal(selectResponses([], selection, context).none, true);
     assert.equal(isValidResponseAuthored('2025-07-08T00:00:00-00:00'), true);
+    assert.equal(isWasmToolsReady(), false);
+    assert.equal(getToolsWasmDynamicImportCountForTest(), 0);
 });
 
 test('initFormspecEngineTools enables tokenizeFEL bridge', async () => {

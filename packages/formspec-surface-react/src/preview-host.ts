@@ -5,7 +5,7 @@ import {
   deriveSurfacePreviewScenario, filingAction, flattenRegistryEntries, validateSurfacePreviewScenario, type BundleExport, type DataSourcePayloadValidator,
   type ResolvedBundle, type SurfaceDefinitionComponentResolver, type SurfaceScenarioSchemaValidator,
 } from '@formspec-org/surface';
-import type { FormEngineOptions } from '@formspec-org/engine';
+import type { FormEngineOptions } from '@formspec-org/engine/render';
 import type { FormDefinition } from '@formspec-org/types';
 import {
   createBrowserFilingStore, previewResponseRecordTools,

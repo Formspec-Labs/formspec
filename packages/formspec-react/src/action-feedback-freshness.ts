@@ -2,7 +2,7 @@
 import canonicalize from 'canonicalize';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { Signal } from '@preact/signals-core';
-import type { IFormEngine, EngineSignal } from '@formspec-org/engine';
+import type { IFormEngine, EngineSignal } from '@formspec-org/engine/render';
 
 const encoder = new TextEncoder();
 const MAX_DEPTH = 128;

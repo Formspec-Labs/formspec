@@ -1,6 +1,6 @@
 /** @filedesc Open, resume and explicitly restart the native Surface form's draft. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { IFormEngine } from '@formspec-org/engine';
+import type { IFormEngine } from '@formspec-org/engine/render';
 import { resolveSurfaceStrings, type DraftKey } from '@formspec-org/surface';
 import { isPlainLinkClick } from './browser-location.js';
 import { deriveDraftSubject, type DraftSession, type FiledObservation } from './draft-session.js';

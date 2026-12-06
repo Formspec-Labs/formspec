@@ -2,7 +2,7 @@
 
 /** @filedesc FormspecForm — auto-renderer that walks LayoutNode tree into React elements. */
 import React, { useState, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import type { IFormEngine, IssuerSource } from '@formspec-org/engine';
+import type { IFormEngine, IssuerSource } from '@formspec-org/engine/render';
 import { buildPlatformTheme, emitMergedThemeCssVars } from '@formspec-org/layout';
 const defaultThemeJson = buildPlatformTheme();
 import { FormspecProvider } from './context';

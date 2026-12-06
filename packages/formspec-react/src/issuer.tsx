@@ -10,7 +10,7 @@ import {
     type IssuerSource,
     type LogoVariant,
     type ResolvedIssuer,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import { useSignal } from './use-signal';
 
 export interface IssuerChromeSlotProps {

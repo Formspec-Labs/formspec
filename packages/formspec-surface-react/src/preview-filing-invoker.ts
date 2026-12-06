@@ -1,5 +1,5 @@
 /** @filedesc Run preview actions with the authored dispatcher and commit local Submit. */
-import { invokeResponseActionAsync, resolveResponseAction, resolveResponseActionValidationTuple } from '@formspec-org/engine';
+import { invokeResponseActionAsync, resolveResponseAction, resolveResponseActionValidationTuple } from '@formspec-org/engine/render';
 import { filingAction } from '@formspec-org/surface';
 import type { SurfaceScenarioActionOutcome } from '@formspec-org/types';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';

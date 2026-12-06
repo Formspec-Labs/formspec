@@ -91,7 +91,7 @@ import {
   type TransitionConditionEvaluator,
   type WidgetRegistry,
 } from "@formspec-org/surface";
-import type { FormEngineOptions } from "@formspec-org/engine";
+import type { FormEngineOptions } from "@formspec-org/engine/render";
 import type { RegistryEntry, LocaleDocument, ThemeDocument } from "@formspec-org/types";
 import { SurfaceRouteView } from "./SurfaceRoute.js";
 import type {
@@ -559,13 +559,13 @@ export function SurfaceAppView(props: SurfaceAppProps & {
   const [breakpointEpoch, setBreakpointEpoch] = useState(0);
   const [slotVisibilityEpoch, setSlotVisibilityEpoch] = useState(0);
   const slotFormEnginesRef = useRef(
-    new Map<string, { generation: string; engine: import('@formspec-org/engine').IFormEngine }>(),
+    new Map<string, { generation: string; engine: import('@formspec-org/engine/render').IFormEngine }>(),
   );
   const slotRenderedActionRefsRef = useRef(
     new Map<string, { generation: string; key: string; refs: ReadonlySet<string> }>(),
   );
   const onSlotFormEngineChange = useCallback(
-    (slotKey: string, engine: import('@formspec-org/engine').IFormEngine | undefined) => {
+    (slotKey: string, engine: import('@formspec-org/engine/render').IFormEngine | undefined) => {
       if (engine) {
         slotFormEnginesRef.current.set(slotKey, { generation: runtimeGeneration, engine });
       } else {
@@ -609,7 +609,7 @@ export function SurfaceAppView(props: SurfaceAppProps & {
       typeof window !== "undefined" && typeof window.matchMedia === "function"
         ? window.matchMedia(`(min-width: ${minWidthPx}px)`).matches
         : false;
-    const activeSlotFormEngines = new Map<string, import('@formspec-org/engine').IFormEngine>();
+    const activeSlotFormEngines = new Map<string, import('@formspec-org/engine/render').IFormEngine>();
     for (const [slotKey, entry] of slotFormEnginesRef.current) {
       if (entry.generation === runtimeGeneration) {
         activeSlotFormEngines.set(slotKey, entry.engine);

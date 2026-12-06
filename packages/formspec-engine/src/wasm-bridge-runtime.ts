@@ -1,6 +1,6 @@
 /** @filedesc Runtime WASM — init, accessors, and wrappers that use only the runtime `formspec_wasm_runtime` module. */
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
-import type { FormDefinition, FormResponse, ResponseSelectionDelivery } from '@formspec-org/types';
+import type { FormDefinition, FormResponse, ResponseSelectionDelivery, ResponseSelectionRecord, SelectResponses } from '@formspec-org/types';
 
 /** Decode the maintained WASM protocol without rounding its numeric leaves. */
 function parseWasmJson<T = any>(text: string): T { return parseJsonExact(text) as T; }
@@ -652,4 +652,90 @@ export function wasmExecuteMappingDocRuntime(
 export function wasmComputeDependencyGroups(entriesJson: string): Array<{ entries: number[]; reason: string }> {
     const resultJson = wasm().computeDependencyGroups(entriesJson);
     return parseWasmJson(resultJson);
+}
+
+const verifiedObjectToken = new WeakMap<object, string>();
+const verifiedRecordToken = new WeakMap<ResponseSelectionRecord, object>();
+
+/**
+ * Parse exact JSON once and return an unforgeable token proving the text is
+ * one complete JSON object so `selectResponses` can embed it without re-parsing.
+ */
+export function parseVerifiedJsonObject(text: string): { value: Record<string, unknown>; token: object } {
+    if (typeof text !== 'string') {
+        throw new TypeError('A selection record must contain one Response object.');
+    }
+    const value: unknown = parseJsonExact(text);
+    if (
+        typeof value !== 'object' || value === null || Array.isArray(value)
+        || Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+        throw new TypeError('A selection record must contain one Response object.');
+    }
+    const token = Object.freeze({});
+    verifiedObjectToken.set(token, text);
+    return { value: value as Record<string, unknown>, token };
+}
+
+/** Associate a previously verified JSON object token with a shallow copy of a selection record. */
+export function attachVerifiedJsonToken(
+    record: ResponseSelectionRecord,
+    token: object,
+): ResponseSelectionRecord {
+    const tagged: ResponseSelectionRecord = { ...record };
+    verifiedRecordToken.set(tagged, token);
+    return tagged;
+}
+
+/**
+ * Execute an authorized Response selection using runtime WASM (no tools WASM required).
+ * Set `context.upstreamSubject` to null when the upstream Definition has no subject.
+ */
+export const selectResponses: SelectResponses = (records, selection, context) => {
+    const recordJson = records.map(record => {
+        if (record.responseJson === undefined) return JSON.stringify(record);
+        const { scope, kind, recordId, implicitSubjectId, responseJson } = record;
+        // Validate one complete object before embedding it. A bracket check alone
+        // would allow the text to inject sibling record fields. Pass the original
+        // text to Rust as RawValue so digits and duplicate members stay visible.
+        const token = verifiedRecordToken.get(record);
+        if (token === undefined || verifiedObjectToken.get(token) !== responseJson) {
+            if (typeof responseJson !== 'string') {
+                throw new TypeError('A selection record must contain one Response object.');
+            }
+            const parsed: unknown = JSON.parse(responseJson);
+            if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+                throw new TypeError('A selection record must contain one Response object.');
+            }
+        }
+        const metadata = JSON.stringify({ scope, kind, recordId, implicitSubjectId });
+        return `${metadata.slice(0, -1)},"response":${responseJson}}`;
+    });
+    const resultJson = wasm().selectResponsesJson(
+        `[${recordJson.join(',')}]`,
+        JSON.stringify(selection),
+        JSON.stringify(context),
+    );
+    return parseJsonExact(resultJson) as ReturnType<SelectResponses>;
+};
+
+/** Check whether authored specifies a valid Response ordering instant (runtime WASM). */
+export function isValidResponseAuthored(authored: string): boolean {
+    return wasm().isValidResponseAuthored(authored);
+}
+
+/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence (runtime WASM). */
+export function wasmResolveVocabulary(
+    registries: unknown[],
+    system: string,
+    version?: string,
+    filter?: import('./interfaces.js').VocabularyFilter,
+): import('./interfaces.js').ResolvedVocabulary {
+    const resultJson = wasm().resolveVocabulary(
+        JSON.stringify(registries),
+        system,
+        version,
+        filter ? JSON.stringify(filter) : undefined,
+    );
+    return JSON.parse(resultJson);
 }

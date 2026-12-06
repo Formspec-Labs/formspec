@@ -12,12 +12,15 @@ export {
     normalizeFelAnalysisError,
     normalizeIndexedPath,
     normalizePathSegment,
+    resolveVocabulary,
     sanitizeFELIdentifier,
     splitNormalizedPath,
     type FELAnalysis,
     type FELDependencies,
     type ItemLocation,
+    type ResolvedVocabulary,
     type TreeItemLike,
+    type VocabularyFilter,
     type WasmFelAnalysisErrorWire,
 } from './fel-api-runtime.js';
 
@@ -29,7 +32,6 @@ export {
     lintDocument,
     parseRegistry,
     printFEL,
-    resolveVocabulary,
     rewriteFEL,
     rewriteFELReferences,
     rewriteMessageTemplate,
@@ -46,6 +48,4 @@ export type {
     FELConditionGroupLifted,
     FELConditionGroupLiftResult,
     FELConditionGroupUnlifted,
-    ResolvedVocabulary,
-    VocabularyFilter,
 } from './fel-api-tools.js';

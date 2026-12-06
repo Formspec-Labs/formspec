@@ -1,5 +1,5 @@
 /** @filedesc Read a draft's Submit-profile evaluation with its explanation state and summarize it for trackers. */
-import type { IFormEngine } from '@formspec-org/engine';
+import type { IFormEngine } from '@formspec-org/engine/render';
 import {
   collectPresenceShapeIds,
   summarizeFormProgress,

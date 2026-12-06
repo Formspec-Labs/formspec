@@ -1,5 +1,5 @@
 /** @filedesc Supply all ResponseReview inputs from one authorized committed draft. */
-import { createFormEngine, initFormspecEngine, type FormDraftSnapshot, type FormEngineOptions } from '@formspec-org/engine';
+import { createFormEngine, initFormspecEngine, type FormDraftSnapshot, type FormEngineOptions } from '@formspec-org/engine/render';
 import {
   placementCovers,
   readWarningAcknowledgementGroups,

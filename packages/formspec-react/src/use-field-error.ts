@@ -3,7 +3,7 @@
 /** @filedesc useFieldError and shared Shape-error readers for field and group targets. */
 import { useContext, useMemo } from 'react';
 import { computed, signal as createSignal } from '@preact/signals-core';
-import type { IFormEngine, ResolvedValidationResult } from '@formspec-org/engine';
+import type { IFormEngine, ResolvedValidationResult } from '@formspec-org/engine/render';
 import { FormspecContext, useFormspecContext } from './context';
 import { useSignal } from './use-signal';
 

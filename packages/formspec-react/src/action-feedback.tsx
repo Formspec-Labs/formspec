@@ -3,7 +3,7 @@
 /** @filedesc Private provider feedback with one originating form-content outlet. */
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { signal } from '@preact/signals-core';
-import { preactReactiveRuntime, type IFormEngine, type ResponseActionInvocationResult } from '@formspec-org/engine';
+import { preactReactiveRuntime, type IFormEngine, type ResponseActionInvocationResult } from '@formspec-org/engine/render';
 import type { ChromeStringKey } from '@formspec-org/layout';
 import { actionContentFingerprint } from './action-feedback-freshness.js';
 import { needTraceAttrs } from './projection-metadata.js';

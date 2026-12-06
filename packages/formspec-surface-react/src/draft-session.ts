@@ -2,7 +2,7 @@
 import {
   createFormEngine, initFormspecEngine, responseSubjectId,
   type ActionRefFinding, type FormDraftSnapshot, type FormEngineOptions, type IFormEngine,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence, type PageSequenceEntry, type ProgressCounts } from '@formspec-org/layout';
 import {

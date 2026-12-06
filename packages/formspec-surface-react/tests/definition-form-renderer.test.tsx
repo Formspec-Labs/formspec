@@ -3,7 +3,8 @@ import { act, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import * as engine from '@formspec-org/engine';
+import * as engineInit from '@formspec-org/engine/init-formspec-engine';
+import * as engine from '@formspec-org/engine/render';
 import type {
   FormDefinition,
   OntologyDocument,
@@ -129,8 +130,8 @@ describe('subject in the default Definition form', () => {
   }
 
   it('renders a Definition with no declared subject using only the runtime engine', async () => {
-    const toolsReady = vi.spyOn(engine, 'isFormspecEngineToolsInitialized').mockReturnValue(false);
-    const initTools = vi.spyOn(engine, 'initFormspecEngineTools').mockResolvedValue();
+    const toolsReady = vi.spyOn(engineInit, 'isFormspecEngineToolsInitialized').mockReturnValue(false);
+    const initTools = vi.spyOn(engineInit, 'initFormspecEngineTools').mockResolvedValue();
     const onDefinitionActionResult = vi.fn();
     try {
       const container = render(<SurfaceApp bundle={fixture(true)} location="/apply" onNavigate={() => {}}
@@ -197,7 +198,7 @@ describe('subject in the default Definition form', () => {
 
   // The tools loading state is gone (fs-aght): runtime WASM derives the id while the slot renders.
   it.each([false, true])('renders without a tools load and localizes an unhashable subject (delegating renderer: %s)', (delegating) => {
-    const initTools = vi.spyOn(engine, 'initFormspecEngineTools');
+    const initTools = vi.spyOn(engineInit, 'initFormspecEngineTools');
     const renderer = vi.fn(renderDefaultDefinitionForm);
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);

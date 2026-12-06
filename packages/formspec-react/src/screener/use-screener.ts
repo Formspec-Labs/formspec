@@ -2,7 +2,7 @@
 
 /** @filedesc useScreener — React hook for the Formspec screener gate. */
 import { useState, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
-import { cloneJsonValue, evalFEL, wasmEvaluateScreenerDocument } from '@formspec-org/engine';
+import { cloneJsonValue, evalFEL, wasmEvaluateScreenerDocument } from '@formspec-org/engine/render';
 import { useScreenerText } from './use-screener-text';
 import type { Bind, DeterminationRecord, FormItem, RouteResult } from '@formspec-org/types';
 import type {

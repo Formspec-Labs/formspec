@@ -4,7 +4,10 @@
 import React, { useRef, useEffect, useMemo, useContext } from 'react';
 import { computed } from '@preact/signals-core';
 import {
+    collectStaticItemLabels,
     dedupeSeverityPrefix,
+    formatContextualFindingLabel,
+    placementKey,
     readValidationSummaryRows,
     type ValidationSummaryComp,
     type ValidationSummaryRow,
@@ -107,6 +110,13 @@ export function ValidationSummary({
                 explainedIdentities.add(`${res.severity}|${res.path}|${(own ? res.message : engine.resolveValidationMessage(res)) ?? ''}`);
             }
         }
+        const staticItemLabels = collectStaticItemLabels(
+            engine.getDefinition?.()?.items as readonly Record<string, unknown>[] | undefined,
+        );
+        const resolveGroupLabel = (targetPath: string): string | undefined =>
+            engine.getItemLabelSignal?.(targetPath)?.value
+            ?? engine.getItemLabelSignal?.(placementKey(targetPath))?.value
+            ?? staticItemLabels.get(placementKey(targetPath));
         const readerSource: ValidationSummarySource = {
             submitted: own ?? submitted?.validationReport?.results ?? (submitted ? [] : null),
             touched: comp ? touched : true,
@@ -114,7 +124,14 @@ export function ValidationSummary({
             message: (result) => (own ? result.message : engine.resolveValidationMessage(result)) ?? '',
             field: (path) => {
                 const vm = engine.getFieldVM(path);
-                return vm ? { label: vm.label.value, controlId: vm.id || null } : null;
+                const label = formatContextualFindingLabel({
+                    path,
+                    leafLabel: vm?.label.value ?? null,
+                    groupLabel: resolveGroupLabel,
+                    chrome,
+                });
+                if (vm) return { label: label ?? vm.label.value, controlId: vm.id || null };
+                return label ? { label, controlId: null } : null;
             },
             chrome,
         };

@@ -5,7 +5,7 @@ import {
   ResponseActionsPreconditionCatalog,
   type ActionRefFinding, type FormDraftSnapshot, type IFormEngine, type ResponseAction, type ResponseActionAsyncInvocationPorts,
   type ResponseActionEffectDispatchContext, type ResponseActionInvocationPorts, type ResponseActionInvocationResult,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import {
   type PageSequenceEntry, type ProgressCounts,
 } from '@formspec-org/layout';

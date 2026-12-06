@@ -1,21 +1,32 @@
-//! Registry client and extension usage validation (`wasm_bindgen`).
+//! Registry client, vocabulary resolution, and extension usage validation (`wasm_bindgen`).
+// Rust guideline compliant 2026-02-21
 
+#[cfg(feature = "registry-api")]
 use std::collections::HashMap;
 
+use formspec_core::JsonWireStyle;
 use formspec_core::registry_client::{
-    self, Registry, parse_registry_entry_status, parse_vocabulary_filter_value,
-    registry_entry_to_json_value, registry_parse_summary_to_json_value, resolve_vocabulary_across,
-    resolved_vocabulary_to_json_value, version_constraint_option,
+    Registry, parse_vocabulary_filter_value, resolve_vocabulary_across,
+    resolved_vocabulary_to_json_value,
 };
+#[cfg(feature = "registry-api")]
+use formspec_core::registry_client::{
+    self, parse_registry_entry_status, registry_entry_to_json_value,
+    registry_parse_summary_to_json_value, version_constraint_option,
+};
+#[cfg(feature = "registry-api")]
 use formspec_core::{
-    JsonWireStyle, extension_usage_issues_to_json_value, json_definition_items_tree_from_value,
+    extension_usage_issues_to_json_value, json_definition_items_tree_from_value,
     map_registry_from_extension_entry_map, validate_extension_usage,
 };
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 
-use crate::json_host::{parse_json_as, parse_value_str, to_json_string};
+#[cfg(feature = "registry-api")]
+use crate::json_host::parse_json_as;
+use crate::json_host::{parse_value_str, to_json_string};
 
+#[cfg(feature = "registry-api")]
 #[wasm_bindgen(js_name = "parseRegistry")]
 pub fn parse_registry(registry_json: &str) -> Result<String, JsError> {
     let val: Value = parse_value_str(registry_json, "JSON").map_err(|e| JsError::new(&e))?;
@@ -26,6 +37,7 @@ pub fn parse_registry(registry_json: &str) -> Result<String, JsError> {
     to_json_string(&json).map_err(|e| JsError::new(&e))
 }
 
+#[cfg(feature = "registry-api")]
 #[wasm_bindgen(js_name = "findRegistryEntry")]
 pub fn find_registry_entry(
     registry_json: &str,
@@ -35,6 +47,7 @@ pub fn find_registry_entry(
     find_registry_entry_inner(registry_json, name, version_constraint).map_err(|e| JsError::new(&e))
 }
 
+#[cfg(feature = "registry-api")]
 pub(crate) fn find_registry_entry_inner(
     registry_json: &str,
     name: &str,
@@ -52,6 +65,7 @@ pub(crate) fn find_registry_entry_inner(
     }
 }
 
+#[cfg(feature = "registry-api")]
 #[wasm_bindgen(js_name = "validateLifecycleTransition")]
 pub fn validate_lifecycle_transition_wasm(from: &str, to: &str) -> bool {
     let from_status = match parse_registry_entry_status(from) {
@@ -65,11 +79,13 @@ pub fn validate_lifecycle_transition_wasm(from: &str, to: &str) -> bool {
     registry_client::validate_lifecycle_transition(from_status, to_status)
 }
 
+#[cfg(feature = "registry-api")]
 #[wasm_bindgen(js_name = "wellKnownRegistryUrl")]
 pub fn well_known_registry_url(base_url: &str) -> String {
     registry_client::well_known_url(base_url)
 }
 
+#[cfg(feature = "registry-api")]
 #[wasm_bindgen(js_name = "validateExtensionUsage")]
 pub fn validate_extension_usage_wasm(
     items_json: &str,
@@ -89,6 +105,11 @@ pub fn validate_extension_usage_wasm(
 }
 
 /// Resolve a terminology binding across loaded Registry documents with optional Ontology overrides.
+///
+/// # Errors
+///
+/// Returns a `JsError` when `registries_json` or `filter_json` is malformed or the vocabulary
+/// system cannot be resolved.
 #[wasm_bindgen(js_name = "resolveVocabulary")]
 pub fn resolve_vocabulary_wasm(
     registries_json: &str,

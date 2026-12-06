@@ -1,6 +1,6 @@
 /** @filedesc Safe browser navigation and download adapter for structured app actions. */
 
-import type { ResponseActionEffectOutcome } from '@formspec-org/engine';
+import type { ResponseActionEffectOutcome } from '@formspec-org/engine/render';
 
 type UnknownRecord = Readonly<Record<string, unknown>>;
 

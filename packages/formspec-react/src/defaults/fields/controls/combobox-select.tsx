@@ -1,8 +1,8 @@
 /** @filedesc Searchable/multi Select combobox (WAI-ARIA listbox). */
 'use client';
-import { optionMatchesComboboxQuery } from '@formspec-org/engine';
+import { optionMatchesComboboxQuery } from '@formspec-org/engine/render';
 import { useChromeText } from '../../../use-chrome-text';
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import type { CommonInputProps } from '../field-control-types';
 import { needTraceAttrs } from '../../../projection-metadata.js';

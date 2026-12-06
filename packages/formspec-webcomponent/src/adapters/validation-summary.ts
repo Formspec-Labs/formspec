@@ -1,5 +1,8 @@
 /** @filedesc ValidationSummary rows for the web component's adapters — the shared reader fed from this host's signals and DOM. */
 import {
+    collectStaticItemLabels,
+    formatContextualFindingLabel,
+    placementKey,
     readValidationSummaryRows as readRows,
     type ValidationSummaryComp,
     type ValidationSummaryRow,
@@ -30,6 +33,14 @@ export function readValidationSummaryRows(
         const fromResponse = detail.response?.validationResults;
         return Array.isArray(fromReport) ? fromReport : Array.isArray(fromResponse) ? fromResponse : [];
     };
+    const staticItemLabels = collectStaticItemLabels(
+        host.engine.getDefinition?.()?.items as readonly Record<string, unknown>[] | undefined,
+    );
+    const chrome: ValidationSummarySource['chrome'] = (key, params) => uiText(host.engine, key, params).value;
+    const resolveGroupLabel = (targetPath: string): string | undefined =>
+        host.engine.getItemLabelSignal?.(targetPath)?.value
+        ?? host.engine.getItemLabelSignal?.(placementKey(targetPath))?.value
+        ?? staticItemLabels.get(placementKey(targetPath));
     const source: ValidationSummarySource = {
         submitted: submitted(),
         touched,
@@ -40,10 +51,17 @@ export function readValidationSummaryRows(
         message: (result) => host.engine.resolveValidationMessage(result) ?? '',
         field: (path) => {
             const vm = host.engine.getFieldVM(path);
-            return vm ? { label: vm.label.value, controlId: vm.id || null } : null;
+            const label = formatContextualFindingLabel({
+                path,
+                leafLabel: vm?.label.value ?? null,
+                groupLabel: resolveGroupLabel,
+                chrome,
+            });
+            if (vm) return { label: label ?? vm.label.value, controlId: vm.id || null };
+            return label ? { label, controlId: null } : null;
         },
         jumpable: (path) => host.resolveValidationTarget(path).jumpable,
-        chrome: (key, params) => uiText(host.engine, key, params).value,
+        chrome,
     };
     return readRows(comp, source, { showFieldErrorsByDefault });
 }

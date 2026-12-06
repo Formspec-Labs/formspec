@@ -23,7 +23,7 @@ import type {
     ResponseActionInvocationResult,
     ResponseActionPreconditionResult,
     ResponseActionsDocumentInput,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type {
     EffectRequest,
     FormResponse,
@@ -41,7 +41,7 @@ import {
     resolveResponseAction,
     createResponseActionAutosaveController,
     type ResponseActionAutosaveController,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type {
     ComponentGraphProjectionContext,
     LayoutHostEvidence,
@@ -66,7 +66,7 @@ import type { WorkspacePage } from '@formspec-org/layout';
 import { useSignal } from './use-signal';
 import { chromeText } from './use-chrome-text';
 import { useSubmitEvaluation, type ExplanationState } from './explanation-state';
-import type { SubmitEvaluationSnapshot } from '@formspec-org/engine';
+import type { SubmitEvaluationSnapshot } from '@formspec-org/engine/render';
 
 const platformTheme = buildPlatformTheme();
 

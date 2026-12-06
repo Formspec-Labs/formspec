@@ -1,7 +1,7 @@
 /** @filedesc Rating stars/hearts with keyboard and half-step support. */
 'use client';
 import React from 'react';
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 import type { FieldComponentProps } from '../../../component-map';
 
 const RATING_ICON_MAP: Record<string, [string, string]> = {

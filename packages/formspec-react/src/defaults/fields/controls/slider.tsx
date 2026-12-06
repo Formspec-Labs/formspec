@@ -1,7 +1,7 @@
 /** @filedesc Slider / range input with optional ticks. */
 'use client';
 import React from 'react';
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 import type { CommonInputProps } from '../field-control-types';
 
 export function SliderControl({ field, node, common, isReadonly }: CommonInputProps) {

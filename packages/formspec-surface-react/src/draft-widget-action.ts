@@ -1,5 +1,5 @@
 /** @filedesc Bind maintained filing widget actions to the committed form draft. */
-import { resolveResponseAction } from '@formspec-org/engine';
+import { resolveResponseAction } from '@formspec-org/engine/render';
 import type { FormDefinition } from '@formspec-org/types';
 import type { DraftKey } from '@formspec-org/surface';
 import type { DraftSession } from './draft-session.js';

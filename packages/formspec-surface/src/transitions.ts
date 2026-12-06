@@ -67,7 +67,7 @@ import {
   isValidDefinitionResponseActionsDocument,
   resolveResponseAction,
   type IFormEngine,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import {
   extractBreakpointEntries,
   matchBreakpoint,

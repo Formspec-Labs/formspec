@@ -4,10 +4,11 @@
 import React, { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { computed } from '@preact/signals-core';
 import {
-    collectPresenceShapeIds, mergeSubmitTimingFindings, placementCovers, placementKey, readFormProgressFindingRows, readFormProgressFollowUpRows,
-    stripSeverityPrefix, summarizeFormProgress, warningAcknowledgementLegend, type LayoutNode, type ProgressFollowUp,
+    collectPresenceShapeIds, formatContextualFindingLabel, mergeSubmitTimingFindings, placementCovers, placementKey,
+    readFormProgressFindingRows, readFormProgressFollowUpRows, stripSeverityPrefix, summarizeFormProgress,
+    warningAcknowledgementLegend, type LayoutNode, type ProgressFollowUp,
 } from '@formspec-org/layout';
-import type { IFormEngine } from '@formspec-org/engine';
+import type { IFormEngine } from '@formspec-org/engine/render';
 import { useFormspecContext } from './context';
 import { FormspecNode, renderActionGroupedChildren } from './node-renderer';
 import type { WorkspacePage } from '@formspec-org/layout';
@@ -19,8 +20,6 @@ import { plannedTitle } from './use-localized-node';
 import { WarningExplanations } from './warning-explanations';
 
 export const WorkspaceFieldJump = createContext<((path: string) => void) | null>(null);
-
-const LEADING_QUESTION_CODE = /^(?:\d+\.\d+[a-z]?(?:[.):\s]|$)|\d+[a-z]?[.):]\s|[A-Z]\.\d+[a-z]?(?:[.):\s]|$)|[A-Z]{2,}\s+\d+)/;
 
 interface StaticItemMeta {
     label?: string;
@@ -280,25 +279,21 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
         return direct ? cleanLabel(direct) : '';
     }, [engine, staticItemMeta]);
     const hasContainerLabel = useCallback((path: string) => Boolean(getGroupLabel(path)), [getGroupLabel]);
-    const contextualizeLeafLabel = useCallback((path: string, rawLeafLabel: string): string => {
-        const leafLabel = cleanLabel(rawLeafLabel);
-        if (!leafLabel || LEADING_QUESTION_CODE.test(leafLabel)) return leafLabel;
-        for (const ancestor of collectAncestorGroupPaths(path)) {
-            const normalizedAncestor = placementKey(ancestor);
-            if (sectionPaths.has(ancestor) || sectionPaths.has(normalizedAncestor)) continue;
-            const parentLabel = getGroupLabel(ancestor);
-            if (!parentLabel) continue;
-            if (leafLabel.toLowerCase().startsWith(parentLabel.toLowerCase())) return leafLabel;
-            return `${truncateContextLabel(parentLabel)} — ${leafLabel}`;
-        }
-        return leafLabel;
-    }, [sectionPaths, getGroupLabel]);
+    const contextualizeFindingLabel = useCallback((path: string, rawLeafLabel?: string | null): string | null => (
+        formatContextualFindingLabel({
+            path,
+            leafLabel: rawLeafLabel,
+            groupLabel: getGroupLabel,
+            chrome,
+            excludeAncestors: sectionPaths,
+        })
+    ), [getGroupLabel, chrome, sectionPaths]);
 
     const field = (path: string) => {
         const vm = engine.getFieldVM(path);
-        if (vm) return { label: contextualizeLeafLabel(path, vm.label.value), controlId: vm.id || null };
-        const groupLabel = getGroupLabel(path);
-        return groupLabel ? { label: groupLabel, controlId: null } : null;
+        const label = contextualizeFindingLabel(path, vm?.label.value ?? null);
+        if (vm) return { label: label ?? cleanLabel(vm.label.value), controlId: vm.id || null };
+        return label ? { label, controlId: null } : null;
     };
     const jumpable = (path: string) => (relevant.has(path) || hasContainerLabel(path)) && resolvePage(path) !== undefined;
     const followUpMessage = (followUp: ProgressFollowUp) => {
@@ -351,7 +346,7 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
                 if (surfacedRequiredPaths.has(entry.path) || missingPathsSeen.has(entry.path)) continue;
                 const page = resolvePage(entry.path);
                 const vm = engine.getFieldVM(entry.path);
-                const label = vm ? contextualizeLeafLabel(entry.path, vm.label.value) : (getGroupLabel(entry.path) || entry.path);
+                const label = contextualizeFindingLabel(entry.path, vm?.label.value ?? null) || entry.path;
                 const pageIdx = page ? pages.indexOf(page) : -1;
                 const sectionTitle = pageIdx >= 0 && pages.length > 1 ? titles[pageIdx] : null;
                 missingItems.push({
@@ -372,7 +367,7 @@ export function Workspace({ root, pages: allPages }: { root: LayoutNode; pages: 
         };
         activeRows.sort((a, b) => rank(a) - rank(b));
         return { activeFindings: activeRows, untouchedRequiredItems: missingItems };
-    }, [rawFindings, pages, titles, active?.id, surfacedRequiredPaths, snapshot.fields, resolvePage, engine, contextualizeLeafLabel, getGroupLabel]);
+    }, [rawFindings, pages, titles, active?.id, surfacedRequiredPaths, snapshot.fields, resolvePage, engine, contextualizeFindingLabel]);
 
     const term = query.trim();
     const matches = useSignal(useMemo(() => computed(() => {

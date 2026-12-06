@@ -192,16 +192,14 @@ export type ValidationResult = FormspecValidationResult;
 /** @deprecated Use `ValidationReport` from `@formspec-org/types`. Removed in v1. */
 export type ValidationReport = FormspecValidationReport;
 
-export type { EngineReactiveRuntime, EngineSignal } from './reactivity/types.js';
+export type { EngineReactiveRuntime, EngineSignal, ReadonlyEngineSignal } from './reactivity/types.js';
 export { preactReactiveRuntime } from './reactivity/preact-runtime.js';
 
 export {
     initFormspecEngine,
     initFormspecEngine as initEngine,
-    initFormspecEngineTools,
     isFormspecEngineInitialized,
-    isFormspecEngineToolsInitialized,
-} from './init-formspec-engine.js';
+} from './init-runtime.js';
 export type { InitWasmOptions } from './wasm-bridge-runtime.js';
 
 export { attachAuthoredSignature, buildValidationReportEnvelope } from './engine/response-assembly.js';
@@ -237,4 +235,33 @@ export {
  * Core's subject id from a subject type and typed keys, using runtime WASM only. For hosts that
  * key storage by subject before an engine exists; `FormEngine` derives `Response.subject.id` itself.
  */
-export { wasmResponseSubjectId as responseSubjectId } from './wasm-bridge-runtime.js';
+export {
+    attachVerifiedJsonToken,
+    isValidResponseAuthored,
+    parseVerifiedJsonObject,
+    selectResponses,
+    wasmEvalFel as evalFEL,
+    wasmEvaluateScreenerDocument,
+    wasmResolveVocabulary as resolveVocabulary,
+    wasmResponseSubjectId as responseSubjectId,
+} from './wasm-bridge-runtime.js';
+
+export { createMappingEngine, RuntimeMappingEngine } from './mapping/RuntimeMappingEngine.js';
+
+export {
+    isNumericType, isDateType, isChoiceType, isTextType, isBinaryType, isBooleanType,
+    isMoneyType, isUriType,
+} from './taxonomy.js';
+
+export { interpolateMessage } from './interpolate-message.js';
+export type { InterpolateResult, InterpolationWarning } from './interpolate-message.js';
+
+export type { LocaleTargetIdentity, LookupResult } from './locale.js';
+
+export { optionMatchesComboboxQuery } from './combobox-option-filter.js';
+export type { ComboboxOptionSearchShape } from './combobox-option-filter.js';
+
+export type { FieldViewModel, FieldViewModelDeps, ResolvedValidationResult, ResolvedOption } from './field-view-model.js';
+export type { FormViewModel, FormViewModelDeps } from './form-view-model.js';
+
+export { evaluateResponseActionEffectExpression } from './response-action-effect-expression.js';

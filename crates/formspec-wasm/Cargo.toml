@@ -48,9 +48,9 @@ document-api = []
 definition-assembly = []
 # Kept for feature compatibility; mapping execution is always in runtime WASM (sourceSchema validation uses `lint`).
 mapping-api = []
-# Preview Response selection, including optional Mapping execution.
-response-selection-api = ["formspec-core/response-selection"]
-# Registry parse/lookup/lifecycle/extension usage validation.
+# Kept for feature compatibility; preview Response selection is always in runtime WASM (chrono is already in runtime).
+response-selection-api = []
+# Registry authoring helpers (parse/find/lifecycle/extension usage validation); `resolveVocabulary` is always in runtime WASM.
 registry-api = []
 # Ontology JSON-LD context derivation (`deriveJsonLdContext`).
 ontology-api = []
@@ -62,7 +62,7 @@ fel-authoring = []
 [dependencies]
 fel-core = { path = "../../../fel-core" }
 formspec-changeset = { path = "../formspec-changeset" }
-formspec-core = { path = "../formspec-core", default-features = false }
+formspec-core = { path = "../formspec-core" }
 formspec-eval = { path = "../formspec-eval", features = ["create"] }
 formspec-lint = { path = "../formspec-lint", optional = true }
 serde = "1"

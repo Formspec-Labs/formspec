@@ -3,7 +3,7 @@
 import type {
     ResponseActionInvocationContext,
     ResponseActionInvocationResult,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 
 export type SemanticControlSubjectKind = 'definition-item' | 'response-action';
 

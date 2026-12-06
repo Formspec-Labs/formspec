@@ -6,10 +6,17 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const path = join(here, '..', 'dist', 'engine-render-entry.js');
-const src = readFileSync(path, 'utf8');
+const filesToCheck = [
+    ['engine-render-entry.js', join(here, '..', 'dist', 'engine-render-entry.js')],
+    ['core-exports.js', join(here, '..', 'dist', 'core-exports.js')],
+    ['mapping/RuntimeMappingEngine.js', join(here, '..', 'dist', 'mapping', 'RuntimeMappingEngine.js')],
+];
 
-assert.ok(!src.includes('./fel/fel-api'), 'render entry must not import fel tooling facade module');
-assert.ok(!src.includes('wasm-bridge-tools'), 'render entry must not statically reference tools bridge');
-assert.ok(!src.includes('wasm-pkg-tools'), 'render entry must not reference tools wasm package path');
-assert.ok(!src.includes('formspec_wasm_tools'), 'render entry must not reference tools wasm module name');
+for (const [label, filePath] of filesToCheck) {
+    const src = readFileSync(filePath, 'utf8');
+    assert.ok(!src.includes('./fel/fel-api'), `${label} must not import fel tooling facade module`);
+    assert.ok(!src.includes('wasm-bridge-tools'), `${label} must not reference tools bridge`);
+    assert.ok(!src.includes('init-formspec-engine'), `${label} must not reference tools init entry`);
+    assert.ok(!src.includes('wasm-pkg-tools'), `${label} must not reference tools wasm package path`);
+    assert.ok(!src.includes('formspec_wasm_tools'), `${label} must not reference tools wasm module name`);
+}

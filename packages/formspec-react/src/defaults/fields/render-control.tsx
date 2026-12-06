@@ -1,7 +1,7 @@
 /** @filedesc Standard (non-group) field control switch — dispatches by component type. */
 'use client';
 import React from 'react';
-import { jsonValueText, parseJsonNumber, stepJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, parseJsonNumber, stepJsonNumber } from '@formspec-org/engine/render';
 import { useChromeText } from '../../use-chrome-text';
 import type { FieldComponentProps } from '../../component-map';
 import type { CommonInputAttrs, ExtensionAttrs } from './field-control-types';

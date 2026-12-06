@@ -83,7 +83,7 @@ export interface SurfaceRoutePlanInput<TComponent> {
   /** Pure viewport predicate `(minWidthPx) => boolean` for responsive Definition slot planning. */
   matchesMinWidth?: ((minWidthPx: number) => boolean) | undefined;
   /** Mounted Definition form engines keyed by slot path (`slotId` or `embedSlotId/childSlotId`) for live visibility evaluation. */
-  slotFormEngines?: ReadonlyMap<string, import('@formspec-org/engine').IFormEngine> | undefined;
+  slotFormEngines?: ReadonlyMap<string, import('@formspec-org/engine/render').IFormEngine> | undefined;
   /** Mounted Definition form reachable action refs keyed by slot path, measured from live DOM/computed styles. */
   slotRenderedActionRefs?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
 }

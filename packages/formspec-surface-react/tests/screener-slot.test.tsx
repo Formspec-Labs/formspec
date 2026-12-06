@@ -1,9 +1,9 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { initFormspecEngine } from '@formspec-org/engine';
+import { initFormspecEngine } from '@formspec-org/engine/render';
 import * as reactPackage from '@formspec-org/react';
-import * as engine from '@formspec-org/engine';
+import * as engine from '@formspec-org/engine/render';
 import { dereferenceBundleExport } from '@formspec-org/surface';
 import type { SurfaceScreenerCompletionPolicy } from '../src/screener-completion.js';
 import { SurfaceApp } from '../src/SurfaceApp.js';

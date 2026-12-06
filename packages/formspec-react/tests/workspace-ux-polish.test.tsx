@@ -1214,4 +1214,86 @@ describe('Findings badge reconciliation, required disclosure, contextual labels,
         expect(partialHost.querySelectorAll('.formspec-workspace__findings > ul > li[data-finding-untouched="true"]')).toHaveLength(0);
         expect(partialHost.querySelectorAll('.formspec-workspace__findings > ul > li[data-severity="error"]')).toHaveLength(3);
     });
+
+    it('includes full nested parent group and repeat-row breadcrumbs in workspace findings and required disclosures', () => {
+        const def: FormDefinition = {
+            $formspec: '1.0',
+            url: 'urn:test:nested-breadcrumbs',
+            version: '1.0.0',
+            title: 'Subrecipient Report',
+            formPresentation: { pageMode: 'workspace' },
+            items: [
+                {
+                    key: 'secGrant',
+                    type: 'group',
+                    label: 'Section 1: Grants',
+                    children: [
+                        {
+                            key: 'partA',
+                            type: 'group',
+                            label: 'Part A: Subrecipients',
+                            children: [
+                                {
+                                    key: 'agencies',
+                                    type: 'group',
+                                    label: 'Agencies',
+                                    repeatable: true,
+                                    minRepeat: 2,
+                                    children: [
+                                        {
+                                            key: 'sites',
+                                            type: 'group',
+                                            label: 'Sites',
+                                            repeatable: true,
+                                            minRepeat: 1,
+                                            children: [
+                                                { key: 'q1', type: 'field', dataType: 'string', label: '1.1. Site Name' },
+                                                { key: 'amount', type: 'field', dataType: 'integer', label: 'Award Amount' },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            binds: [
+                { path: 'secGrant.partA.agencies[*].sites[*].q1', required: 'true' },
+                {
+                    path: 'secGrant.partA.agencies[*].sites[*].amount',
+                    constraint: '$ > 0',
+                    constraintMessage: 'Award amount must be positive.',
+                },
+            ],
+            shapes: [
+                {
+                    id: 'siteCheck',
+                    target: 'secGrant.partA.agencies[*].sites[*]',
+                    severity: 'warning',
+                    constraint: '$.amount > 100',
+                    message: 'Confirm small site award.',
+                },
+            ],
+        };
+
+        const engine = createFormEngine(def);
+        act(() => {
+            engine.setValue('secGrant.partA.agencies[0].sites[0].q1', 'North Hub');
+            engine.setValue('secGrant.partA.agencies[0].sites[0].amount', 500);
+            engine.setValue('secGrant.partA.agencies[1].sites[0].amount', 0);
+        });
+
+        const host = actRender(<FormspecForm engine={engine} />);
+        const findingsAside = host.querySelector<HTMLElement>('.formspec-workspace__findings')!;
+
+        // Active field error & group warning include nested group + both repeat rows (section root stays in <small>).
+        const activeText = host.querySelector('.formspec-workspace__findings > ul')?.textContent ?? '';
+        expect(activeText).toContain('Part A: Subrecipients › Agencies 2 › Sites 1 — Award Amount');
+        expect(activeText).toContain('Part A: Subrecipients › Agencies 2 › Sites 1: Confirm small site award.');
+
+        // Untouched required disclosure also includes nested group + repeat rows even on numbered leaf labels.
+        const disclosureText = findingsAside.querySelector('.formspec-workspace__required-disclosure')?.textContent ?? '';
+        expect(disclosureText).toContain('Part A: Subrecipients › Agencies 2 › Sites 1 — 1.1. Site Name');
+    });
 });

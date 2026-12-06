@@ -4,7 +4,6 @@ import {
   createFormEngine,
   deepEqual,
   initFormspecEngine,
-  initFormspecEngineTools,
   isStamped,
   isValidResponseAuthored,
   matchesEntry,
@@ -15,7 +14,7 @@ import {
   type DraftExplanation,
   type FormDraftSnapshot,
   type FormEngineOptions,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence, type PageSequenceEntry } from '@formspec-org/layout';
 import {
@@ -119,7 +118,6 @@ export interface PreviewFilingStore {
 
 export async function previewResponseRecordTools(): Promise<ResponseRecordTools> {
   await initFormspecEngine();
-  await initFormspecEngineTools();
   return {
     parseResponse: text => parseJsonExact(text) as FormResponse,
     subjectId: responseSubjectId,
