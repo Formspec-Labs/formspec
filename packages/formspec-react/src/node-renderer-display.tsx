@@ -82,6 +82,17 @@ function sanitizeLinkHref(rawHref: string | null | undefined): string | null {
     return decoded;
 }
 
+function extractCodespanText(token: Tokens.Codespan): string {
+    const raw = token.raw;
+    const fenceMatch = /^(`+)([\s\S]*?)\1$/.exec(raw);
+    if (!fenceMatch) return token.text;
+    let body = fenceMatch[2]!.replace(/\n/g, ' ');
+    if (body.length >= 2 && body.startsWith(' ') && body.endsWith(' ') && /[^ ]/.test(body)) {
+        body = body.slice(1, -1);
+    }
+    return body;
+}
+
 function renderSafeInlineTokens(tokens: readonly Token[] | undefined): string {
     if (!tokens || tokens.length === 0) return '';
     let out = '';
@@ -94,7 +105,7 @@ function renderSafeInlineTokens(tokens: readonly Token[] | undefined): string {
                 out += `<em>${renderSafeInlineTokens((token as Tokens.Em).tokens)}</em>`;
                 break;
             case 'codespan':
-                out += `<code>${escapeAngleBrackets((token as Tokens.Codespan).text)}</code>`;
+                out += `<code>${escapeHtml(extractCodespanText(token as Tokens.Codespan))}</code>`;
                 break;
             case 'br':
                 out += '<br>';
