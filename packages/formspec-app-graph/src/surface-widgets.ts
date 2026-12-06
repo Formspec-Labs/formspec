@@ -9,7 +9,15 @@ import {
   type WidgetContributionEntry,
 } from './widget-contribution.js';
 
-export type JsonRecord = Record<string, unknown>;
+import {
+  ownProp,
+  record,
+  recordArray,
+  stringProp,
+  type JsonRecord,
+} from './runtime/json-record.js';
+
+export { ownProp, record, recordArray, stringProp, type JsonRecord };
 
 export interface RegistryWidgetEntry extends WidgetContributionEntry {
   registry: ResolvedArtifactHandle;
@@ -30,34 +38,6 @@ export interface SurfaceWidgetSlot {
   binding: JsonRecord;
   moduleId: string;
   widgetName: string;
-}
-
-export function record(value: unknown): JsonRecord | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as JsonRecord
-    : undefined;
-}
-
-export function stringProp(value: JsonRecord | undefined, key: string): string | undefined {
-  const candidate = ownProp(value, key);
-  return typeof candidate === 'string' ? candidate : undefined;
-}
-
-export function ownProp(value: JsonRecord | undefined, key: string): unknown {
-  return value && Object.prototype.hasOwnProperty.call(value, key)
-    ? value[key]
-    : undefined;
-}
-
-export function recordArray(value: unknown): JsonRecord[] {
-  if (!Array.isArray(value)) return [];
-  const items: JsonRecord[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!Object.prototype.hasOwnProperty.call(value, index)) continue;
-    const item = record(value[index]);
-    if (item) items.push(item);
-  }
-  return items;
 }
 
 export function embedRouteRefFromSlot(value: unknown): string | undefined {

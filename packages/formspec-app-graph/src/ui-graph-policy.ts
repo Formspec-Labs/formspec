@@ -11,6 +11,7 @@ import {
   appGraphSourceFromModuleSource,
   diagnosticSourceForHandle,
 } from './report.js';
+import { ROUTE_CLASS_THEME_AUTHORITY } from './runtime/route-class-theme-authority.js';
 import { embedRouteRefFromSlot, walkEmbeddedRoutes } from './surface-widgets.js';
 import { satisfies, valid, validRange } from 'semver';
 
@@ -719,15 +720,7 @@ function validateThemeWidgetRefs(
  *
  * `surface-spec.md` §3 Route Class; `ui-graph-policy-spec.md` §5.7.
  */
-export const ROUTE_CLASS_THEME_AUTHORITY = {
-  intake: 'admits',
-  proof: 'refuses',
-  ceremony: 'refuses',
-  verification: 'refuses',
-  attestation: 'refuses',
-  authentication: 'refuses',
-  operation: 'refuses',
-} as const satisfies Record<RouteClass, 'admits' | 'refuses'>;
+export { ROUTE_CLASS_THEME_AUTHORITY };
 
 /**
  * The `refuses` half of {@link ROUTE_CLASS_THEME_AUTHORITY}, derived rather than

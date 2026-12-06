@@ -8,6 +8,7 @@ import {
   type ResolvedArtifactHandle,
 } from './types.js';
 import { diagnosticSourceForHandle } from './report.js';
+import { NEED_ANCHOR } from './runtime/need-anchor.js';
 
 /**
  * Diagnostic codes this module emits (needs-spec S9.4). The reserved codes of
@@ -30,7 +31,7 @@ const ASSERTOR = 'formspec-needs-coverage-checker';
  * `common.schema.json` stays broad by convention; the per-prefix grammar is
  * this spec's, so it is enforced here rather than in the schema.
  */
-export const NEED_ANCHOR = /^need:([a-zA-Z][a-zA-Z0-9_-]*)@([1-9][0-9]*)$/;
+export { NEED_ANCHOR };
 
 /**
  * The in-document schema id every Needs Document carries: needs-spec

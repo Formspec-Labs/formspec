@@ -24,6 +24,9 @@
     "./formspec-layout.css": "./dist/formspec-layout.css",
     "./formspec-default.css": "./dist/formspec-default.css"
   },
+  "sideEffects": [
+    "*.css"
+  ],
   "files": [
     "dist"
   ],

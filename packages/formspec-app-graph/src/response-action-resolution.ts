@@ -9,16 +9,9 @@ import {
   stringProp,
 } from './surface-widgets.js';
 
-/**
- * Closed-core intents a Surface transition may use as an action selector.
- */
-export const CLOSED_RESPONSE_ACTION_INTENTS: ReadonlySet<string> = new Set([
-  'save-draft',
-  'autosave',
-  'review',
-  'submit',
-  'request-evidence',
-]);
+import { CLOSED_RESPONSE_ACTION_INTENTS } from './runtime/response-action-intents.js';
+
+export { CLOSED_RESPONSE_ACTION_INTENTS };
 
 export interface ResponseActionReference {
   id: string;

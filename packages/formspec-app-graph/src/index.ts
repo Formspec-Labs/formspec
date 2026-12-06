@@ -27,11 +27,13 @@ export {
 export {
   APP_MANIFEST_VERSIONS,
   appManifestVersionAtLeast,
+  type AppManifestVersion,
+} from './runtime/app-manifest-version.js';
+export {
   artifactResolutionGraphInput,
   resolveArtifacts,
   resolveBundleExportArtifacts,
   type ArtifactResolutionGraphInput,
-  type AppManifestVersion,
   type ArtifactLoader,
   type ArtifactLoaderDiagnosticInput,
   type ArtifactLoaderInput,
@@ -144,6 +146,8 @@ export {
 } from './surface-experience-units.js';
 export {
   CLOSED_RESPONSE_ACTION_INTENTS,
+} from './runtime/response-action-intents.js';
+export {
   validateSurfaceResponseActionTriggers,
 } from './surface-response-action-triggers.js';
 export {
@@ -151,11 +155,13 @@ export {
   validateSurfaceWidgetActions,
 } from './surface-widget-actions.js';
 export {
-  STRUCTURED_PANEL_CONTRACT_CODES,
   structuredPanelConfirmationAdmission,
-  validateStructuredPanelContracts,
   type AdmittedStructuredPanelConfirmation,
   type StructuredPanelConfirmationAdmission,
+} from './runtime/structured-panel-confirmation.js';
+export {
+  STRUCTURED_PANEL_CONTRACT_CODES,
+  validateStructuredPanelContracts,
 } from './structured-panel-contracts.js';
 export {
   UX_AUTHORING_QUALITY_CODES,
@@ -170,19 +176,21 @@ export {
   PLATFORM_TOKEN_KEYS,
 } from './platform-token-keys.js';
 export {
+  widgetContractMismatchReasons,
+  type WidgetRenderedConfigNodeContract,
+  type WidgetRuntimeContract,
+  type WidgetRuntimeContractEntry,
+  type WidgetRuntimeContractMismatchReason,
+} from './runtime/widget-contract-mismatch.js';
+export {
   HOST_WIDGET_CONTRACT_CODES,
   hostWidgetContractSet,
   hostWidgetContractVariants,
   selectHostWidgetContract,
   validateHostWidgetContracts,
-  widgetContractMismatchReasons,
   type HostWidgetContractSet,
   type HostWidgetContracts,
   type HostWidgetModuleShape,
-  type WidgetRenderedConfigNodeContract,
-  type WidgetRuntimeContract,
-  type WidgetRuntimeContractEntry,
-  type WidgetRuntimeContractMismatchReason,
 } from './widget-runtime-contract.js';
 export {
   resolveWidgetContribution,
@@ -199,6 +207,8 @@ export {
 // restate which classes admit.
 export {
   ROUTE_CLASS_THEME_AUTHORITY,
+} from './runtime/route-class-theme-authority.js';
+export {
   TENANT_THEMING_REFUSING_ROUTE_CLASSES,
   validateUiGraphPolicy,
 } from './ui-graph-policy.js';
@@ -207,16 +217,16 @@ export {
   validateAppGraph,
 } from './validator.js';
 
-export { parseRouteSubjectKey } from './surface-definition-slots.js';
-export { resolveDraftReviewTarget } from './surface-draft-review.js';
+export { parseRouteSubjectKey } from './runtime/route-subject-key.js';
+export { resolveDraftReviewTarget } from './runtime/draft-review-target.js';
 export {
   formStatusRepeatFieldsValid,
   formStatusRepeatSubjectBound,
   formStatusEntries,
   resolveFormStatusTargets,
-  validateFormStatusTargets,
   type FormStatusIssue,
   type FormStatusTarget,
   type ResolvedFormStatusPredicate,
-} from './form-status-targets.js';
-export { resolveDraftStartTarget } from './draft-start-target.js';
+} from './runtime/form-status-targets.js';
+export { validateFormStatusTargets } from './form-status-targets.js';
+export { resolveDraftStartTarget } from './runtime/draft-start-target.js';
