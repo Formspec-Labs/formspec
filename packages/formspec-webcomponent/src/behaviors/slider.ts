@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Slider behavior hook — extracts reactive state for range slider fields. */
 import { effect } from '@preact/signals-core';
 import type { SliderBehavior, FieldRefs, BehaviorContext } from './types';

@@ -48,6 +48,8 @@ import {
     wasmWellKnownRegistryUrl,
 } from '../wasm-bridge-tools.js';
 
+export { initFormspecEngineTools, isFormspecEngineToolsInitialized, loadProjectionLinter } from '../init-tools.js';
+
 export type { ResolvedVocabulary, VocabularyFilter } from '../interfaces.js';
 
 export { analyzeExpressionInDefinition, getDefinitionInstanceReads, checkInstanceProjection, type InstanceProjectionDiagnostic, type ProjectionConsumer } from '../wasm-bridge-tools.js';

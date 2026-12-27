@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Default adapter for Slider — range input with track container and value display. */
 import type { SliderBehavior } from '../../behaviors/types';
 import type { AdapterRenderFn } from '../types';

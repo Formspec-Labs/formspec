@@ -3,7 +3,7 @@ import { effect, untracked, Signal } from '@preact/signals-core';
 import { type PresentationBlock, COMPATIBILITY_MATRIX } from '@formspec-org/layout';
 import type { RegistryEntry } from '@formspec-org/types';
 import type { ResolvedPresentationBlock, FieldRefs, BehaviorContext } from './types';
-import type { FieldViewModel } from '@formspec-org/engine';
+import type { FieldViewModel } from '@formspec-org/engine/render';
 import { writeRichText } from '../adapters/rich-text-dom.js';
 import { createFieldHelpLink, DEFAULT_FIELD_HELP_LABEL } from '../adapters/field-help-link.js';
 import { uiText } from '../adapters/ui-text.js';

@@ -1,7 +1,7 @@
 /** @filedesc Core behavior contract types for the headless component architecture. */
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
 import type { IFormEngine } from '@formspec-org/engine/render';
-import type { FieldViewModel } from '@formspec-org/engine';
+import type { FieldViewModel } from '@formspec-org/engine/render';
 import type { FieldHelpReference, PresentationBlock, ItemDescriptor, LayoutNode } from '@formspec-org/layout';
 import type {
     FormDefinition,

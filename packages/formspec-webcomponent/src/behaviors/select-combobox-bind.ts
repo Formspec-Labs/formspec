@@ -1,8 +1,8 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Bind logic for Select combobox mode (searchable and/or multiple). */
-import { optionMatchesComboboxQuery } from '@formspec-org/engine';
+import { optionMatchesComboboxQuery } from '@formspec-org/engine/render';
 import { effect } from '@preact/signals-core';
-import type { FieldViewModel } from '@formspec-org/engine';
+import type { FieldViewModel } from '@formspec-org/engine/render';
 import type { BehaviorContext, FieldRefs, ResolvedPresentationBlock } from './types';
 import { bindSharedFieldEffects } from './shared';
 

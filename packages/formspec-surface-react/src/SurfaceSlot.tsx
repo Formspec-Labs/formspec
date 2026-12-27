@@ -1061,7 +1061,7 @@ async function executeDefinitionFormMapping({
   value: unknown;
 }) {
   if (mapping.sourceSchema) {
-    const { initFormspecEngineTools } = await import('@formspec-org/engine/init-formspec-engine');
+    const { initFormspecEngineTools } = await import('@formspec-org/engine/fel-tools');
     await initFormspecEngineTools();
   }
   const result = createMappingEngine(mapping).reverse(

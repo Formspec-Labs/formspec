@@ -1,4 +1,4 @@
-import { jsonValueText, clampJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, clampJsonNumber } from '@formspec-org/engine/render';
 /** @filedesc Default DOM for special components — ConditionalGroup and DataTable. */
 import { effect } from '@preact/signals-core';
 import type { AdapterContext } from '../types';

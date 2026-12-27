@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Rating behavior hook — extracts reactive state for icon-rating fields. */
 import { effect } from '@preact/signals-core';
 import type { RatingBehavior, FieldRefs, BehaviorContext } from './types';

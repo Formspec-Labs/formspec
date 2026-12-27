@@ -24,7 +24,7 @@ import type {
     ScreenerDocument,
     ValidationResult,
 } from '@formspec-org/types';
-import type { EngineReplayEvent, FormEngineOptions, Issuer, IssuerSource } from '@formspec-org/engine';
+import type { EngineReplayEvent, FormEngineOptions, Issuer, IssuerSource } from '@formspec-org/engine/render';
 import type {
     ActionHost,
     ResponseActionInvoker,

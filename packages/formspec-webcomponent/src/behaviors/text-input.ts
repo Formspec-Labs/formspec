@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc TextInput behavior hook — extracts reactive state for text/textarea fields. */
 import { effect } from '@preact/signals-core';
 import type { WidthStop } from '@formspec-org/types';

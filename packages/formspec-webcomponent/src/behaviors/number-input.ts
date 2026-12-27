@@ -1,4 +1,4 @@
-import { clampJsonNumber, stepJsonNumber, jsonValueText } from '@formspec-org/engine';
+import { clampJsonNumber, stepJsonNumber, jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc NumberInput behavior hook — extracts reactive state for numeric fields. */
 import { effect } from '@preact/signals-core';
 import type { NumberInputBehavior, FieldRefs, BehaviorContext } from './types';

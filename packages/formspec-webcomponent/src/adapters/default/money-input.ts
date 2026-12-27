@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Default adapter for MoneyInput — renders a compound amount + currency input. */
 import type { MoneyInputBehavior } from '../../behaviors/types';
 import type { AdapterRenderFn } from '../types';
