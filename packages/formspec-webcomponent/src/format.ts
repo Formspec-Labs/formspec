@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /**
  * Format a Formspec money value `{amount, currency}` as a localized currency string.
  * Returns `''` when the amount is missing or not a finite number.

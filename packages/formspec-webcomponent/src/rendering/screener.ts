@@ -1,6 +1,6 @@
-import { jsonValueText, jsonNumberText, parseJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, jsonNumberText, parseJsonNumber } from '@formspec-org/engine/render';
 import type { IFormEngine } from '@formspec-org/engine/render';
-import { wasmEvaluateScreenerDocument } from '@formspec-org/engine';
+import { wasmEvaluateScreenerDocument } from '@formspec-org/engine/render';
 import { FormDefinition, ScreenerDocument, FormItem, ScreenerBind, DeterminationRecord, PhaseResult } from '@formspec-org/types';
 import type { ScreenerRoute } from '../types.js';
 import { uiText } from '../adapters/ui-text.js';

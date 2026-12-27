@@ -12,7 +12,7 @@ export {
     initFormspecEngineTools,
     isFormspecEngineToolsInitialized,
     loadProjectionLinter,
-} from './init-formspec-engine.js';
+} from './init-tools.js';
 
 export {
     normalizeIndexedPath,

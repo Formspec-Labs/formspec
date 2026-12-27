@@ -30,8 +30,8 @@ import {
   validateNeedUsableOutcomes,
   validateRenderedNeedTrace,
 } from '@formspec-org/app-graph';
-import { initFormspecEngine, initFormspecEngineTools } from '@formspec-org/engine/init-formspec-engine';
-import { lintDocument } from '@formspec-org/engine/fel-tools';
+import { initFormspecEngine } from '@formspec-org/engine/init-formspec-engine';
+import { initFormspecEngineTools, lintDocument } from '@formspec-org/engine/fel-tools';
 import {
   createWidgetRegistry,
   flattenRegistryEntries,

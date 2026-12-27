@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { invokeResponseAction, invokeResponseActionAsync } from '../dist/response-actions.js';
 import { evaluateResponseActionEffectExpression } from '../dist/response-action-effect-expression.js';
-import { initFormspecEngine, initFormspecEngineTools } from '../dist/init-formspec-engine.js';
+import { initFormspecEngine } from '../dist/init-formspec-engine.js';
+import { initFormspecEngineTools } from '../dist/init-tools.js';
 
 await initFormspecEngine();
 await initFormspecEngineTools();

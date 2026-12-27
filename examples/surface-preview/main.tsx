@@ -1,7 +1,8 @@
 /** @filedesc Load declared preview files and mount the maintained browser app in hash mode. */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { initFormspecEngine, initFormspecEngineTools } from '@formspec-org/engine/init-formspec-engine';
+import { initFormspecEngineTools } from '@formspec-org/engine/fel-tools';
+import { initFormspecEngine } from '@formspec-org/engine/init-formspec-engine';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import type { BundleExport } from '@formspec-org/surface';
 import { BrowserSurfaceApp, createSurfacePreviewEdition } from '@formspec-org/surface-react';

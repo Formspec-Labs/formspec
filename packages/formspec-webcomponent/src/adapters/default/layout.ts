@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Default DOM for layout components — used by default adapter and as reference for design-system adapters. */
 import { effect } from '@preact/signals-core';
 import {

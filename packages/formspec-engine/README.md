@@ -475,7 +475,7 @@ produces lint error `E313` and evaluation error
 - Call **`await initFormspecEngineTools()`** before sync tooling APIs (`lintDocument`, `tokenizeFEL`, `assembleDefinitionSync`, `RuntimeMappingEngine`, …). **`await assembleDefinition()`** loads tools lazily on first use.
 - Paired artifacts expose **`formspecWasmSplitAbiVersion()`**; the JS bridge rejects mismatched runtime/tools builds.
 
-**Runtime-only startup (smaller static graph):** `init-formspec-engine.ts` imports only `wasm-bridge-runtime` and uses `import('./wasm-bridge-tools.js')` when tools init runs. The **`FormEngine`** implementation imports **runtime bridge only** (not the compatibility barrel). The package root (`import 'formspec-engine'`) still **re-exports `fel-api`**, which composes **`fel-runtime`** + **`fel-tools`** (both bridges), so a full **`index`** load still parses tools glue. Use **`formspec-engine/fel-runtime`** (and **`/fel-tools`** only where needed) to avoid that — e.g. **`formspec-core`** does. For embedders that only need startup + runtime WASM, import the subpath:
+**Runtime-only startup (smaller static graph):** `init-formspec-engine.ts` reaches only `wasm-bridge-runtime`. Tools init lives in `init-tools.ts` (exported from **`/fel-tools`** and the package root), because Vite emits a `.wasm` file for every module it reaches, even behind an unused `import()`: a form-only site must import from `/render` or `/init-formspec-engine`, or its build carries the 4.7 MB tools WASM. The **`FormEngine`** implementation imports **runtime bridge only** (not the compatibility barrel). The package root (`import 'formspec-engine'`) still **re-exports `fel-api`**, which composes **`fel-runtime`** + **`fel-tools`** (both bridges), so a full **`index`** load still parses tools glue. Use **`formspec-engine/fel-runtime`** (and **`/fel-tools`** only where needed) to avoid that — e.g. **`formspec-core`** does. For embedders that only need startup + runtime WASM, import the subpath:
 
 ```ts
 import { initFormspecEngine, isFormspecEngineInitialized } from 'formspec-engine/init-formspec-engine';
@@ -483,7 +483,7 @@ import { initFormspecEngine, isFormspecEngineInitialized } from 'formspec-engine
 
 **Render / `<formspec-render>` surface:** import **`formspec-engine/render`** for **`createFormEngine`**, **`FormEngine`**, **`IFormEngine`**, response helpers, and inits — same runtime WASM path as above, **without** the FEL tooling facade (`fel-api`) or static tools bridge. `formspec-webcomponent` uses this subpath.
 
-(`package.json` **`exports`** exposes `./init-formspec-engine`, `./render`, **`./fel-runtime`** (path + `analyzeFEL` / `evaluateDefinition` / runtime WASM only), and **`./fel-tools`** (lint, registry, tokenize, rewrites, etc.). **`formspec-core`** imports **`fel-runtime`** / **`fel-tools`** so handlers that only need path helpers do not pull tools glue through the main package entry.)
+(`package.json` **`exports`** exposes `./init-formspec-engine`, `./render`, **`./fel-runtime`** (path + `analyzeFEL` / `evaluateDefinition` / runtime WASM only), and **`./fel-tools`** (lint, registry, tokenize, rewrites, `initFormspecEngineTools`, etc.). **`formspec-core`** imports **`fel-runtime`** / **`fel-tools`** so handlers that only need path helpers do not pull tools glue through the main package entry.)
 
 Run `npm run build` in this package (or the monorepo root) to produce `wasm-pkg-runtime/` and `wasm-pkg-tools/`.
 

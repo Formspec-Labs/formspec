@@ -1,4 +1,4 @@
-import { clampJsonNumber, jsonValueText } from '@formspec-org/engine';
+import { clampJsonNumber, jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc MoneyInput behavior hook — extracts reactive state for compound money (amount + currency) fields. */
 import { effect } from '@preact/signals-core';
 import type { MoneyInputBehavior, FieldRefs, BehaviorContext } from './types';

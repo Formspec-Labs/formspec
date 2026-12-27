@@ -1,4 +1,4 @@
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 /** @filedesc Default DOM for display components — Heading through ValidationSummary. */
 import { effect } from '@preact/signals-core';
 import type { AdapterContext } from '../types';

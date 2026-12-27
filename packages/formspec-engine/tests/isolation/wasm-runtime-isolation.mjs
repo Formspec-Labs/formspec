@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { afterEach, before, describe, it } from 'node:test';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
-import {
-    initFormspecEngine,
-    initFormspecEngineTools,
-    isFormspecEngineToolsInitialized,
-} from '../../dist/init-formspec-engine.js';
+import { initFormspecEngine } from '../../dist/init-formspec-engine.js';
+import { initFormspecEngineTools, isFormspecEngineToolsInitialized } from '../../dist/init-tools.js';
 import {
     getToolsWasmDynamicImportCountForTest,
     isWasmToolsReady,
