@@ -6,20 +6,10 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { isJsonRecord as isPlainObject } from '../dist/json-values.js';
+import { CANONICAL_SCHEMAS, SUITE_SCHEMA } from './suite-schemas.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MANIFEST_NAME = 'real-examples.manifest.json';
-
-/** Canonical Response schema graph required to compile `expectedCandidate` in `conformance-suite.schema.json`. */
-const CANONICAL_SCHEMAS = [
-  'common.schema.json',
-  'issuer.schema.json',
-  'validation-result.schema.json',
-  'verification-receipt.schema.json',
-  'definition.schema.json',
-  'response-selection.schema.json',
-  'response.schema.json',
-];
 
 let cachedValidators = null;
 
@@ -29,7 +19,7 @@ function resolveSchemaDir() {
     path.resolve(__dirname, '..', 'schemas'),
   ];
   for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'conformance-suite.schema.json'))) {
+    if (fs.existsSync(path.join(dir, SUITE_SCHEMA))) {
       return dir;
     }
   }
@@ -44,7 +34,7 @@ function getValidators() {
   for (const name of CANONICAL_SCHEMAS) {
     ajv.addSchema(JSON.parse(fs.readFileSync(path.join(schemaDir, name), 'utf8')));
   }
-  const suiteSchema = JSON.parse(fs.readFileSync(path.join(schemaDir, 'conformance-suite.schema.json'), 'utf8'));
+  const suiteSchema = JSON.parse(fs.readFileSync(path.join(schemaDir, SUITE_SCHEMA), 'utf8'));
   const validateDoc = ajv.compile(suiteSchema);
   const validateCase = ajv.compile({
     $schema: suiteSchema.$schema,
