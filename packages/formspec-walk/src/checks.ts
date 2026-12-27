@@ -1159,7 +1159,9 @@ export class Walk {
             if (!f || !f.required || !f.empty || f.readonly || !f.relevant) continue;
             const label = want(r.label);
             const trimmedLabel = label.text.replace(/[:.]+$/, '') || label.text;
-            const summaryLabel = label.text === trimmedLabel ? label : expected(trimmedLabel);
+            // The link may open with the field's group and row breadcrumb (`Offices 2 — Work email`). `target` pins the field.
+            const summaryLabel: ExpectedText = { text: trimmedLabel, pattern: new RegExp(
+                `(?:\\S.* — )?${loose(label.text === trimmedLabel ? label : expected(trimmedLabel)).source}`) };
             // A field can have several links to the same control, one for each distinct finding.
             const required = requiredFields[f.path];
             const message = r.message ?? (required?.message && (stripSeverityPrefix(required.message) || required.message));

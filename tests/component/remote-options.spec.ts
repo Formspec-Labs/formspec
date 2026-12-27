@@ -100,6 +100,8 @@ test.describe('Components: Remote Options Binding', () => {
       };
     });
 
-    await expect(page.locator('.formspec-remote-options-status')).toContainText('500');
+    // The respondent reads the Locale's sentence (`select.remoteFailed`); the engine keeps the HTTP cause.
+    await expect(page.locator('.formspec-remote-options-status')).toHaveText('Failed to load options.');
+    expect(await page.evaluate(() => (document.querySelector('formspec-render') as any).getEngine().getOptionsState('country').error)).toContain('500');
   });
 });

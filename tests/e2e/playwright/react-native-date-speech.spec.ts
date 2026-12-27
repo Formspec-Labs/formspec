@@ -27,7 +27,7 @@ async function submit(page: Page, root: Locator): Promise<Locator> {
   await root.evaluate(el => (el as HTMLElement & { submit(options: { emitEvent: boolean }): void }).submit({ emitEvent: false }));
   const summary = root.locator('.formspec-validation-summary');
   await expect(summary.getByRole('link', { name: /Follow-up date/i })).toHaveCount(0);
-  const jump = summary.getByRole('link', { name: `Due date: ${errorText}`, exact: true });
+  const jump = summary.getByRole('link', { name: `Introduction — Due date: ${errorText}`, exact: true });
   await expect(jump).toBeVisible();
   return jump;
 }
