@@ -401,6 +401,16 @@ export async function runAxePass(page: Page, options: AxePassOptions = {}): Prom
     const settleDom = () => page.evaluate(() =>
         new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
+    /** Let running transitions end, so contrast is measured on the colors a reader is left with. Endless animations never do. */
+    const settleAnimations = () => page.evaluate(async (capMs) => {
+        const running = document.getAnimations().filter(a =>
+            a.playState === 'running' && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+        await Promise.race([
+            Promise.allSettled(running.map(a => a.finished)),
+            new Promise<void>(resolve => setTimeout(resolve, capMs)),
+        ]);
+    }, 1000);
+
     /** Wait up to 150 ms for the active panel index to change after a navigation click. */
     const waitForPageChange = (fromIndex: number) => page.evaluate(({ sel, panelSel, from }) => {
         const currentIndex = () => {
@@ -499,6 +509,7 @@ export async function runAxePass(page: Page, options: AxePassOptions = {}): Prom
     // through AxeBuilder so child frames are scanned identically.
     let axeInjected = false;
     const analyse = async (id: string, kind: AxeState['kind'], step: number) => {
+        await settleAnimations();
         const started = performance.now();
         let axe: AxeResultsLike;
         let before: Set<string>;

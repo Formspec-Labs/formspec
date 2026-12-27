@@ -168,8 +168,16 @@ it('matches the required finding when fields share a name and findings share a d
     try {
         expect(await walk.summary(summaryRows)).toBe(2);
         expect(await page.locator('.formspec-validation-summary a[href="#field-first-visit"]').allTextContents())
-            .toEqual(expect.arrayContaining(['Visit date: Required', 'Visit date: Check availability']));
+            .toEqual(expect.arrayContaining(['first — Visit date: Required', 'first — Visit date: Check availability']));
         walk.expectClean();
+    } finally { await page.close(); }
+});
+
+it('accepts a breadcrumb before the authored label, never a different label', async () => {
+    const { page, walk } = await open();
+    try {
+        expect(await walk.summary([{ path: 'second.visit', label: 'date:' }])).toBe(0);
+        expect(walk.findings).toEqual([expect.stringMatching(/^second\.visit: required and empty, but no unique summary link/)]);
     } finally { await page.close(); }
 });
 

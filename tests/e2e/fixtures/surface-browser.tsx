@@ -310,7 +310,13 @@ createRoot(document.getElementById('root')!).render(
         }] : undefined,
         readSummaries: showsTracker ? readTracker : undefined,
         resolveDefinitionComponent: ({ definition: target }) => !workspace && !alternatingMode && target.url === definition ? componentDocument : undefined,
-        definitionActionInvoker: ({ document, actionRef, nodeId, ports }) => invokeResponseAction(document, actionRef, ports, nodeId),
+        definitionActionInvoker: ({ document, actionRef, nodeId, ports }) => {
+          const result = invokeResponseAction(document, actionRef, ports, nodeId);
+          // A host that files answers with a receipt; without one the Surface reports the Submit as failed.
+          return prefillMapping && result.status === 'completed' && result.detail && result.resolution.action?.intent === 'submit'
+            ? { ...result, detail: { ...result.detail, filing: { receiptRef: 'cold-prefill-1' } } }
+            : result;
+        },
         renderDefinitionForm: fixtureOptions.has('displayFirst') ? input => renderDefaultDefinitionForm({
       ...input,
       componentDocument: { ...componentDocument, tree: { component: 'Stack', children: [

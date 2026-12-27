@@ -155,7 +155,7 @@ test.describe('default skin reserved message line', () => {
       const textTop = text.getBoundingClientRect().top;
       return [...element.querySelectorAll(':focus-within')].flatMap(node => {
         const style = getComputedStyle(node);
-        if (style.outlineStyle === 'none' || parseFloat(style.outlineWidth) < 3) return [];
+        if (style.outlineStyle === 'none' || parseFloat(style.outlineWidth) < 2) return [];
         const ringBottom = node.getBoundingClientRect().bottom + parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
         return [textTop - ringBottom];
       });

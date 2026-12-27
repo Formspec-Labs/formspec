@@ -115,6 +115,27 @@ describe('failure is never a pass', () => {
         await page.close();
     });
 
+    it('measures contrast after a tab color transition ends, not during it', async () => {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            const tabs = { ...CLEAN, formPresentation: { pageMode: 'tabs' } };
+            const report = await checkAccessibility(page, {
+                open: async page => {
+                    await page.route('http://form.test/', route => route.fulfill({ contentType: 'text/html', body: renderHostPage({ definition: tabs } as never) }));
+                    await page.goto('http://form.test/');
+                    // The negative delay starts each transition halfway, where the blended colors fail contrast.
+                    await page.addStyleTag({ content: '.formspec-tab { transition: color 1s linear -0.5s, background-color 1s linear -0.5s !important; }' });
+                },
+                timeoutMs: 30_000,
+            });
+            expect(report, report.failure?.message).toMatchObject({ status: 'completed', pages: { kind: 'tabs', visited: 2 } });
+            expect(report.violations).toEqual([]);
+        } finally {
+            await context.close();
+        }
+    });
+
     it('waits for the mounted form when the host first draws a loading skeleton', async () => {
         const context = await browser.newContext();
         try {

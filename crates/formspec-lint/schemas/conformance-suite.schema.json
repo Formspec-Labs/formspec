@@ -258,6 +258,7 @@
         "MIN_REPEAT",
         "MAX_REPEAT",
         "CONSTRAINT_FAILED",
+        "REFERENCED_ROW_REMOVED",
         "UNDEFINED_FUNCTION",
         "SYNTAX_ERROR",
         "ARITY_MISMATCH",
