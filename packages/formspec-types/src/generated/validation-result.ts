@@ -44,7 +44,7 @@ export interface ValidationResult {
     | 'explanation'
     | 'definition';
   /**
-   * A human-readable description of the finding, suitable for display to end users. All '{{expression}}' interpolation sequences from Shape messages MUST be fully resolved before this value is surfaced — consumers receive final text, never templates. Processors SHOULD support localization of messages but the mechanism is implementation-defined. For required violations, a processor-generated default (e.g., 'This field is required.') is used unless the Bind declares a requiredMessage. For constraint violations, the Bind's constraintMessage is used. For Shape violations, the Shape's message (with interpolation resolved) is used.
+   * A human-readable description of the finding, suitable for display to end users. All '{{expression}}' interpolation sequences from Shape messages MUST be fully resolved before this value is surfaced — consumers receive final text, never templates. Processors SHOULD support localization of messages but the mechanism is implementation-defined. For required violations, a processor-generated default (e.g., 'This field is required.') is used; a Bind has no required message of its own, and a Locale Document may replace the default with '<key>.requiredMessage' (Locale spec §3.1.4). For constraint violations, the Bind's constraintMessage is used. For Shape violations, the Shape's message (with interpolation resolved) is used.
    */
   message: string;
   /**
