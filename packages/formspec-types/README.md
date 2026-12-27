@@ -18,6 +18,15 @@ import type { FormDefinition, FormItem, IntakeHandoff, ValidationReport } from '
 
 Packages that depend on `@formspec-org/core` or `formspec-studio-core` receive these types as re-exports. Import directly from `@formspec-org/types` only when you need the schema types without pulling in runtime code.
 
+TypeScript reads `"type": "field"` in an imported `.json` file as `string`, which `FormDefinition` refuses. Pass the file through `definitionFromJson` instead of casting; missing keys and wrong value types still fail to compile.
+
+```ts
+import { definitionFromJson } from '@formspec-org/types';
+import contact from './contact.json';
+
+const definition = definitionFromJson(contact);
+```
+
 ## Exported types
 
 ### Definition (`schemas/definition.schema.json`)

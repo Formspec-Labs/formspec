@@ -178,6 +178,9 @@ export type FormDefinition = FormDefinitionKnownFields & {
   [k: `x-${string}`]: unknown;
 };
 
+export { definitionFromJson } from './definition-json.js';
+export type { FormDefinitionJson } from './definition-json.js';
+
 // ─── ProjectBundle ──────────────────────────────────────────────────
 // The exportable artifacts an authoring project produces, shaped to mirror
 // the App Manifest envelope (ADR 0150 §5.2/§5.3/§11.2 — formerly Bundle Manifest):
