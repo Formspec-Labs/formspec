@@ -57,6 +57,7 @@ target/
 packages/formspec-engine/wasm-pkg/
 packages/formspec-engine/wasm-pkg-runtime/
 packages/formspec-engine/wasm-pkg-tools/
+packages/formspec-engine/schemas/
 # npm pack safety: formspec-engine/.npmignore exists so npm uses it instead of this file.
 thoughts/private/
 storybook-static/
