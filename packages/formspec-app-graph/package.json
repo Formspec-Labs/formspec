@@ -1,7 +1,7 @@
 {
   "name": "@formspec-org/app-graph",
   "description": "Shared AppGraphValidator report kernel and interface types",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -30,8 +30,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@formspec-org/engine": "^3.0.0",
-    "@formspec-org/layout": "^3.0.0",
+    "@formspec-org/engine": "^3.0.1",
+    "@formspec-org/layout": "^3.0.1",
     "@formspec-org/types": "^0.3.0",
     "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",

@@ -1,7 +1,7 @@
 {
   "name": "@formspec-org/walk",
   "description": "The Definition walk: Playwright + Guidepup checks derived from a Definition, Locale and Theme, and an axe-core accessibility check of the reference renderer — run generically, emitted as a readable spec, or served",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -42,10 +42,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@formspec-org/engine": "^3.0.0",
-    "@formspec-org/layout": "^3.0.0",
+    "@formspec-org/engine": "^3.0.1",
+    "@formspec-org/layout": "^3.0.1",
     "@formspec-org/types": "^0.3.0",
-    "@formspec-org/webcomponent": "^3.0.0",
+    "@formspec-org/webcomponent": "^3.0.1",
     "@guidepup/virtual-screen-reader": "^0.32.1"
   },
   "peerDependencies": {

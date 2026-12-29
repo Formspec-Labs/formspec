@@ -1,7 +1,7 @@
 {
   "name": "@formspec-org/react",
   "description": "React hooks and auto-renderer for Formspec — use any component library with FormEngine",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "sideEffects": false,
   "engines": {

@@ -1,5 +1,13 @@
 # @formspec-org/app-graph
 
+## 3.0.1
+
+### Patch Changes
+
+- Updated dependencies [9dc252e]
+  - @formspec-org/engine@3.0.1
+  - @formspec-org/layout@3.0.1
+
 ## 3.0.0
 
 ### Major Changes
