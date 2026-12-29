@@ -289,6 +289,26 @@ fn test_expression_with_calculation() {
     assert_eq!(result.output["total"], 50);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_expression_plural_category_uses_cldr_on_native() {
+    let rules = vec![MappingRule {
+        source_path: None,
+        target_path: "cat".to_string(),
+        transform: TransformType::Expression("pluralCategory($n, 'pl')".to_string()),
+        condition: None,
+        priority: 0,
+        reverse_priority: None,
+        default: None,
+        bidirectional: true,
+        array: None,
+        reverse: None,
+    }];
+    let source = json!({ "n": 2 });
+    let result = execute_mapping(&rules, &source, MappingDirection::Forward);
+    assert_eq!(result.output["cat"], "few");
+}
+
 #[test]
 fn test_coerce_boolean() {
     let rules = vec![MappingRule {
