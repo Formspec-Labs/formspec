@@ -15,7 +15,7 @@ response-selection = ["dep:chrono"]
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std"], optional = true }
 integrity-canonical = { version = "0.1.0", path = "../../../integrity-stack/crates/integrity-canonical" }
-fel-core = { version = "0.4.0", path = "../../../fel-core" }
+fel-core = { version = "0.4.0", path = "../../../fel-core", default-features = false }
 rust_decimal = "~1.41"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }

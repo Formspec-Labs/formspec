@@ -267,7 +267,7 @@ pub(crate) fn interpolate_template_inner(
     mut evaluate: impl FnMut(&str) -> Result<String, String>,
 ) -> Result<String, String> {
     interpolated_json(&interpolate_template(template, |expression| {
-        let envelope: fel_core::exact_json::Value = serde_json::from_str(&evaluate(expression)?)
+        let envelope: fel_core::exact_json::Value = fel_core::exact_json::from_str(&evaluate(expression)?)
             .map_err(|e| format!("evaluator result is not JSON: {e}"))?;
         interpolation_text(
             expression,
