@@ -1061,7 +1061,7 @@ async function executeDefinitionFormMapping({
   definition: FormDefinition;
   value: unknown;
 }) {
-  if (mapping.sourceSchema) {
+  if (Object.hasOwn(mapping, 'sourceSchema') && mapping.sourceSchema !== undefined) {
     return {
       status: 'unavailable' as const,
       reason: 'Mapping declares sourceSchema alongside definitionRef; Definition form prefill Mappings cannot use external sourceSchema.',
