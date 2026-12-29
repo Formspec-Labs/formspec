@@ -1,5 +1,13 @@
 # @formspec-org/webcomponent
 
+## 3.0.1
+
+### Patch Changes
+
+- Updated dependencies [9dc252e]
+  - @formspec-org/engine@3.0.1
+  - @formspec-org/layout@3.0.1
+
 ## 3.0.0
 
 ### Minor Changes

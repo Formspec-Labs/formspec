@@ -1,7 +1,7 @@
 {
   "name": "@formspec-org/surface-react",
   "description": "React binding for the Surface shell — renders route plans, slots, and the starter module-widget set",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "sideEffects": [
     "*.css"

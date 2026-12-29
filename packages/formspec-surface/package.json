@@ -1,7 +1,7 @@
 {
   "name": "@formspec-org/surface",
   "description": "Renderer-independent Surface shell — reads a bundle export's routes and slots and plans a navigable app",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -34,10 +34,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@formspec-org/app-graph": "^3.0.0",
-    "@formspec-org/engine": "^3.0.0",
+    "@formspec-org/app-graph": "^3.0.1",
+    "@formspec-org/engine": "^3.0.1",
     "@formspec-org/integrity-canonical": "^0.1.1",
-    "@formspec-org/layout": "^3.0.0",
+    "@formspec-org/layout": "^3.0.1",
     "@formspec-org/types": "^0.3.0",
     "semver": "^7.8.1"
   },
