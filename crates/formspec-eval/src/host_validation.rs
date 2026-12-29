@@ -1,49 +1,38 @@
-//! Platform-adapted regex pattern and URI validation primitives.
+//! Regex pattern and URI validation primitives shared across native and `wasm32`.
 //!
-//! On native targets, delegates to `fancy-regex` (ECMA-262 lookarounds/backreferences)
-//! and `url` (WHATWG URL parser). On `wasm32`, delegates to the host JavaScript
-//! engine's built-in `RegExp` and `URL` constructors so the WASM bundle does not
-//! duplicate regex engines or ICU/IDNA Unicode tables.
+//! Regex matching uses linear-time `regex-lite` on all targets so native Rust,
+//! Python (PyO3), and browser WASM share identical NFA semantics without ReDoS
+//! backtracking risk. URI validation delegates to `url` natively and the browser's
+//! WHATWG `URL` constructor on `wasm32` so WASM avoids duplicating IDNA/ICU tables.
 // Rust guideline compliant 2026-02-21
+
+use regex_lite::RegexBuilder;
+
+/// Compiled NFA byte cap preventing oversized regex allocations on untrusted patterns.
+const REGEX_SIZE_LIMIT_BYTES: usize = 1_000_000;
+
+/// Compiles a linear-time `regex-lite` pattern under the workspace size cap.
+fn compile_pattern(pattern: &str) -> Result<regex_lite::Regex, String> {
+    RegexBuilder::new(pattern)
+        .size_limit(REGEX_SIZE_LIMIT_BYTES)
+        .build()
+        .map_err(|err| err.to_string())
+}
 
 /// Validates that `pattern` is a syntactically valid regular expression.
 ///
 /// # Errors
 ///
-/// Returns an error message describing the syntax failure when `pattern` cannot
-/// be compiled.
-#[cfg(not(target_arch = "wasm32"))]
+/// Returns an error message describing the syntax or size-limit failure when
+/// `pattern` cannot be compiled.
 pub(crate) fn validate_pattern(pattern: &str) -> Result<(), String> {
-    fancy_regex::Regex::new(pattern)
-        .map(|_| ())
-        .map_err(|err| err.to_string())
-}
-
-/// Validates that `pattern` is a syntactically valid ECMA-262 regular expression.
-///
-/// # Errors
-///
-/// Returns the host JavaScript `SyntaxError` description when `pattern` cannot
-/// be compiled by `new RegExp(pattern, "u")`.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn validate_pattern(pattern: &str) -> Result<(), String> {
-    wasm_host::JsRegExp::new(pattern, "u")
-        .map(|_| ())
-        .map_err(|err| wasm_host::js_error_message(&err))
+    compile_pattern(pattern).map(|_| ())
 }
 
 /// Reports whether `text` matches `pattern`, or `None` if `pattern` is invalid.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn pattern_matches(pattern: &str, text: &str) -> Option<bool> {
-    let re = fancy_regex::Regex::new(pattern).ok()?;
-    Some(re.is_match(text).unwrap_or(false))
-}
-
-/// Reports whether `text` matches `pattern`, or `None` if `pattern` is invalid.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn pattern_matches(pattern: &str, text: &str) -> Option<bool> {
-    let re = wasm_host::JsRegExp::new(pattern, "u").ok()?;
-    Some(re.test(text))
+    let re = compile_pattern(pattern).ok()?;
+    Some(re.is_match(text))
 }
 
 /// Reports whether `s` is a valid non-empty WHATWG URL / RFC 3986 URI.
@@ -58,25 +47,13 @@ pub(crate) fn is_valid_uri(s: &str) -> bool {
     !s.is_empty() && wasm_host::JsUrl::new(s).is_ok()
 }
 
-/// Minimal `wasm-bindgen` host bindings for `RegExp` and `URL`.
+/// Minimal `wasm-bindgen` host binding for WHATWG `URL`.
 #[cfg(target_arch = "wasm32")]
 mod wasm_host {
     use wasm_bindgen::prelude::*;
 
     #[wasm_bindgen]
     extern "C" {
-        /// JavaScript `RegExp` instance.
-        #[wasm_bindgen(js_name = RegExp)]
-        pub(super) type JsRegExp;
-
-        /// Compiles a JavaScript regular expression, catching `SyntaxError`.
-        #[wasm_bindgen(catch, constructor, js_class = "RegExp")]
-        pub(super) fn new(pattern: &str, flags: &str) -> Result<JsRegExp, JsValue>;
-
-        /// Evaluates `RegExp.prototype.test(text)`.
-        #[wasm_bindgen(method)]
-        pub(super) fn test(this: &JsRegExp, text: &str) -> bool;
-
         /// JavaScript `URL` instance.
         #[wasm_bindgen(js_name = URL)]
         pub(super) type JsUrl;
@@ -84,14 +61,63 @@ mod wasm_host {
         /// Parses a WHATWG URL string, catching `TypeError`.
         #[wasm_bindgen(catch, constructor, js_class = "URL")]
         pub(super) fn new(input: &str) -> Result<JsUrl, JsValue>;
+    }
+}
 
-        /// Converts an arbitrary JS value to its string representation via `String(val)`.
-        #[wasm_bindgen(js_name = String)]
-        fn js_string(val: &JsValue) -> String;
+#[cfg(test)]
+mod tests {
+    use super::{pattern_matches, validate_pattern};
+
+    const SSN_PATTERN: &str = r"^(?:0(?:0[1-9]|[1-9]\d)|[1-578]\d{2}|6(?:[0-57-9]\d|6[0-57-9]))-(?:0[1-9]|[1-9]\d)-(?:000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})$";
+
+    #[test]
+    fn ssn_pattern_matches_exact_valid_domain_without_lookahead() {
+        assert!(validate_pattern(SSN_PATTERN).is_ok());
+        // Exhaustively verify all 1,000 area codes (000..=999).
+        for area in 0..=999u16 {
+            let candidate = format!("{area:03}-12-3456");
+            let expected = area != 0 && area != 666 && area < 900;
+            assert_eq!(
+                pattern_matches(SSN_PATTERN, &candidate),
+                Some(expected),
+                "area {area:03}"
+            );
+        }
+        // Exhaustively verify all 100 group codes (00..=99).
+        for group in 0..=99u8 {
+            let candidate = format!("123-{group:02}-3456");
+            let expected = group != 0;
+            assert_eq!(
+                pattern_matches(SSN_PATTERN, &candidate),
+                Some(expected),
+                "group {group:02}"
+            );
+        }
+        // Verify boundary serial codes (0000 rejected; 0001, 0010, 0100, 1000, 9999 accepted).
+        for (serial, expected) in [
+            ("0000", false),
+            ("0001", true),
+            ("0010", true),
+            ("0100", true),
+            ("1000", true),
+            ("9999", true),
+        ] {
+            let candidate = format!("123-45-{serial}");
+            assert_eq!(
+                pattern_matches(SSN_PATTERN, &candidate),
+                Some(expected),
+                "serial {serial}"
+            );
+        }
     }
 
-    /// Formats a caught JS exception value into a readable message.
-    pub(super) fn js_error_message(err: &JsValue) -> String {
-        err.as_string().unwrap_or_else(|| js_string(err))
+    #[test]
+    fn pattern_matches_is_redos_safe_and_ascii_digit_consistent() {
+        let adversarial = format!("{}!", "a".repeat(60));
+        assert_eq!(pattern_matches("^(a+)+$", &adversarial), Some(false));
+        assert_eq!(pattern_matches(r"^\d$", "١"), Some(false));
+        assert_eq!(pattern_matches(r"^\d$", "1"), Some(true));
+        assert!(validate_pattern("[invalid").is_err());
+        assert_eq!(pattern_matches("[invalid", "abc"), None);
     }
 }

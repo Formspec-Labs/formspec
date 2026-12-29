@@ -29,7 +29,9 @@ afterEach(() => {
         // Already unmounted by the test. Fine.
       }
     }
-    document.body.innerHTML = '';
-    document.documentElement.removeAttribute('style');
+    if (typeof document !== 'undefined') {
+      document.body.innerHTML = '';
+      document.documentElement.removeAttribute('style');
+    }
   });
 });

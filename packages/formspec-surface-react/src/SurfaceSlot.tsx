@@ -1048,9 +1048,10 @@ type DefinitionFormDataState =
   | DefinitionFormInitialDataDelivery;
 
 /**
- * Standard prefill Mappings execute in runtime WASM (fs-tco0) without requesting the tools WASM.
- * Only a Mapping declaring an external `sourceSchema` loads tools WASM on demand for JSON Schema validation.
- * A failed load rejects, and the loader reports the slot unavailable instead of dropping the prefill.
+ * Definition form prefill Mappings are always Definition-associated (`definitionRef`, enforced
+ * by `planDefinitionFormInitialData`) and execute in runtime WASM (fs-tco0) without loading or
+ * bundling tools WASM. `sourceSchema` is mutually exclusive with `definitionRef` in Mapping
+ * documents, so refuse any malformed document combining both without touching tools WASM.
  */
 async function executeDefinitionFormMapping({
   mapping,
@@ -1061,8 +1062,10 @@ async function executeDefinitionFormMapping({
   value: unknown;
 }) {
   if (mapping.sourceSchema) {
-    const { initFormspecEngineTools } = await import('@formspec-org/engine/fel-tools');
-    await initFormspecEngineTools();
+    return {
+      status: 'unavailable' as const,
+      reason: 'Mapping declares sourceSchema alongside definitionRef; Definition form prefill Mappings cannot use external sourceSchema.',
+    };
   }
   const result = createMappingEngine(mapping).reverse(
     value as Parameters<ReturnType<typeof createMappingEngine>['reverse']>[0],

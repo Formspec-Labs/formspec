@@ -325,6 +325,35 @@ describe('mapped initial data on a cold page', () => {
       host.remove();
     }
   });
+
+  it('refuses a malformed prefill Mapping combining definitionRef and sourceSchema without loading tools WASM', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const candidate = unitBundle(false);
+    candidate.mappings![0] = {
+      ...candidate.mappings![0]!,
+      document: {
+        ...candidate.mappings![0]!.document,
+        sourceSchema: {
+          url: 'urn:example:profile-source',
+          version: '1.0.0',
+          schema: { type: 'object', properties: { displayName: { type: 'string' } } },
+        },
+      } as MappingDocument,
+    };
+    vi.mocked(initFormspecEngineTools).mockClear();
+    try {
+      await open(root, candidate, '/units/D');
+      expect(initFormspecEngineTools).not.toHaveBeenCalled();
+      expect(isFormspecEngineToolsInitialized()).toBe(false);
+      expect(host.querySelector('input[name="displayName"]')).toBeNull();
+      expect(host.querySelector('[data-probe="slot-unavailable"]')?.textContent)
+        .toBe('This part of the page cannot load the information it needs.');
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
 });
 
 describe('definition-form initial data rendering', () => {

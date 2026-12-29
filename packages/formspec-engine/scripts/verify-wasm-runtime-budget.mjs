@@ -3,8 +3,9 @@
  * @filedesc Assert `formspec_wasm_runtime_bg.wasm` gzipped size stays under budget.
  *
  * Baseline before Tier 3 slimming: 2,444.6 KiB raw / 987.9 KiB gzip.
- * Post-slimming measured size: ~1,314.6 KiB raw / ~470.1 KiB gzip (-9) (~366.4 KiB brotli).
- * Budget is set to 520 KiB gzip (~10% headroom above measured, catching any accidental
+ * Post-slimming measured size (with linear-time `regex-lite` in Rust, no JS `RegExp` bridge):
+ * ~1,356.6 KiB raw / ~488.4 KiB gzip (-9) (~380.9 KiB brotli).
+ * Budget is set to 520 KiB gzip (~6.5% headroom above measured, catching any accidental
  * re-introduction of `regex`/`semver_rs`/`fancy-regex`, `url`/`idna`/ICU tables,
  * `intl_pluralrules`, `formspec-changeset`, or `-Oz` cross-function inlining bloat).
  */
