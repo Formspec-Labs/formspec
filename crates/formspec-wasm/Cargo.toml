@@ -63,7 +63,7 @@ changeset-api = ["dep:formspec-changeset"]
 fel-authoring = []
 
 [dependencies]
-fel-core = { path = "../../../fel-core" }
+fel-core = { path = "../../../fel-core", features = ["wasm-js-plural"] }
 formspec-changeset = { path = "../formspec-changeset", optional = true }
 formspec-core = { path = "../formspec-core" }
 formspec-eval = { path = "../formspec-eval", features = ["create"] }

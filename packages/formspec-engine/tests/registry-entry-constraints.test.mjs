@@ -216,6 +216,28 @@ test('x-formspec-ssn: invalid SSNs fail', () => {
   }
 });
 
+test('WASM regex engine is linear-time (ReDoS-safe) and uses ASCII \\d semantics', () => {
+  const engine = makeEngine('x-formspec-ssn', 'string');
+  // Arabic-Indic digits must not match ASCII \d in SSN pattern.
+  engine.setValue('v', '١٢٣-٤٥-٦٧٨٩');
+  assert.ok(hasCode(engine, 'PATTERN_MISMATCH'));
+  // Pathological nested quantifier must terminate immediately in linear time via FEL matches().
+  const def = {
+    $formspec: '1.0',
+    url: 'test://redos-guard',
+    version: '1.0.0',
+    title: 'ReDoS guard',
+    items: [{ key: 's', type: 'field', dataType: 'string', label: 'S' }],
+    binds: [{ path: 's', constraint: "matches($s, '^(a+)+$')", constraintMessage: 'no match' }],
+  };
+  const redosEngine = new FormEngine(def);
+  const start = performance.now();
+  redosEngine.setValue('s', `${'a'.repeat(60)}!`);
+  const elapsedMs = performance.now() - start;
+  assert.ok(elapsedMs < 500, `Expected linear-time regex evaluation, took ${elapsedMs.toFixed(1)}ms`);
+  assert.ok(hasCode(redosEngine, 'CONSTRAINT_FAILED'));
+});
+
 // ── x-formspec-ein ──────────────────────────────────────────────────
 test('x-formspec-ein: random valid EINs pass', () => {
   const engine = makeEngine('x-formspec-ein', 'string');

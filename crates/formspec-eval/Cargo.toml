@@ -14,13 +14,13 @@ integrity-canonical = { version = "0.1.0", path = "../../../integrity-stack/crat
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 fel-core = { version = "0.4.0", path = "../../../fel-core" }
 formspec-core = { version = "0.3.0", path = "../formspec-core", default-features = false }
+regex-lite = "0.1"
 rust_decimal = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-fancy-regex = "0.14"
 url = "2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
