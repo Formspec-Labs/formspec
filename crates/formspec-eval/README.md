@@ -126,7 +126,7 @@ cargo nextest run -p formspec-eval
 
 - **`fel-core`** — FEL and `FormspecEnvironment`.
 - **`formspec-core`** — Definition walks, registry version checks, wire keys.
-- **`serde_json`**, **`rust_decimal`**, **`fancy-regex`**.
+- **`serde_json`**, **`rust_decimal`**, **`regex-lite`**.
 
 `fel-core` is also a **dev-dependency** so integration tests can assert `json_to_fel` / `fel_to_json` round-trips.
 
