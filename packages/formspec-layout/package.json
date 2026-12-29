@@ -1,7 +1,7 @@
 {
   "name": "@formspec-org/layout",
   "description": "Layout algorithm for resolving Formspec theme pages, grids, and component arrangements",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
