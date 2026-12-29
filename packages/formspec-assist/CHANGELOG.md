@@ -1,5 +1,17 @@
 # @formspec-org/assist
 
+## 3.0.2
+
+### Patch Changes
+
+- 03bc0c0: <!-- tier: foundation -->
+
+  Stop `@formspec-org/assist` from pulling the 4.66 MiB authoring tools WASM by importing `deepEqual` from `@formspec-org/engine/render`, switch WASM template interpolation to `exact_json::from_str` (`serde_json >= 1.0.157` safety), harden `SurfaceSlot` `sourceSchema` rejection, and add source-entrypoint bundle isolation gates across `@formspec-org/{assist,react,surface,surface-react}`.
+
+- Updated dependencies [03bc0c0]
+  - @formspec-org/engine@3.0.2
+  - @formspec-org/layout@3.0.2
+
 ## 3.0.1
 
 ### Patch Changes
