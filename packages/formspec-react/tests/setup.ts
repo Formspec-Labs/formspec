@@ -36,6 +36,8 @@ afterEach(() => {
                 // Root may already be unmounted by the test itself; ignore.
             }
         }
-        document.body.innerHTML = '';
+        if (typeof document !== 'undefined') {
+            document.body.innerHTML = '';
+        }
     });
 });

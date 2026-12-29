@@ -1,5 +1,5 @@
 /** @filedesc Guarded Assist writes, respondent value protection, and choice label resolution. */
-import { deepEqual } from '@formspec-org/engine';
+import { deepEqual } from '@formspec-org/engine/render';
 import type { IFormEngine } from '@formspec-org/engine';
 import { normalizeFieldPath } from './context-resolver.js';
 import { jsonResult, toolError } from './errors.js';
